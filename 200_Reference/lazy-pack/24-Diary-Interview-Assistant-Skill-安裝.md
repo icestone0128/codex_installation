@@ -168,6 +168,7 @@ scripts/journal_template.py
 scripts/save_diary.py
 tests/test_b3_recheck.py
 tests/test_collect_day.py
+tests/test_concurrent_save.py
 tests/test_footprint_sources.py
 tests/test_real_run_fixes.py
 tests/test_save_diary.py
@@ -255,7 +256,7 @@ name: diary-interview-assistant
 description: "觸發：寫今天的日記、每日日記、日記訪談助手、間歇式日記訪談、learning journal。收足跡寫成日記存進筆記庫，或訪談出寫作亮點。"
 metadata:
   short-description: Write the day's diary from its footprint, or interview a diary into writing insights
-  version: "0.5.4"
+  version: "0.5.5"
   last-updated: "2027-01-02"
 ---
 
@@ -716,7 +717,8 @@ python3 scripts/save_diary.py --vault "{{OBSIDIAN_VAULT}}" --date 2026-03-02 \
 - 當天筆記不存在：新建一篇再放日記。筆記庫有每日筆記範本時加 `--template <範本檔>`，範本裡的 `YYYY-MM-DD` 會換成日期（筆記已存在時這個參數沒有作用）。範本去哪找照 `references/footprint-sources.md`〈每日筆記的位置與範本〉的順序。新建時沒有原檔可備份，腳本印 `BACKUP none (new note, there was no earlier file to copy)`，這是正常的。
 - 當天筆記已存在：先把原檔複製到 `--backup-dir`，再**只在檔尾追加**一個「## 日記（自動整理）」段落。原有的內容一個字都不改，腳本寫完會自己核對，印 `VERIFIED`。
 - 每一版的最後一行是結束標記 `<!-- 日記（自動整理）到這裡結束 -->`（閱讀模式看不到），腳本自己加，內文不用寫。沒有標記、又停在檔尾一行的中間的段落是寫到一半斷掉的，不算一版：`collect_day.py` 會提醒，照常重寫，來源段註明，那半段留給本人決定要不要刪。標記出現以前寫的舊日記沒有標記，只要是完整的一行結尾就照樣算一版。
-- 寫入前先看筆記庫所在磁碟的可用空間，不夠就不寫（結束碼 1，訊息寫差多少）。寫到一半失敗（磁碟滿、同步中斷）時腳本會把筆記還原成寫入前的樣子並印 `RESTORED`，錯誤訊息裡有「已還原」；新建到一半的檔不會留下。沒有 `ACTION` 就是沒寫成。還原是把檔案截回寫入前的長度，截之前會先確認檔案開頭仍然是寫入前的內容；不是（這段時間本人或同步改過這篇）就不截、不動檔案，印 `NOT-RESTORED`、結束碼 1，錯誤訊息寫「沒有截回、沒有動檔案」並附備份路徑：這時筆記裡可能留著寫到一半的日記，告訴使用者、請他對照備份，不要自己再動那篇筆記。
+- 寫入前先看筆記庫所在磁碟的可用空間，不夠就不寫（結束碼 1，訊息寫差多少）。寫到一半失敗（磁碟滿、同步中斷）時腳本會把筆記還原成寫入前的樣子並印 `RESTORED`，錯誤訊息裡有「已還原」；新建到一半的檔不會留下。沒有 `ACTION` 就是沒寫成。還原是把檔案截回寫入前的長度，截之前會先確認檔案正好是「寫入前的內容＋這次寫的那段」；不是（這段時間筆記軟體、同步或別的程式改過或接著寫了這篇）就不截、不動檔案，印 `NOT-RESTORED`、結束碼 1，錯誤訊息寫「沒有截回、沒有動檔案」並附備份路徑：這時筆記裡可能留著寫到一半的日記，告訴使用者、請他對照備份，不要自己再動那篇筆記。
+- 同一個筆記庫一次只讓一個 `save_diary.py` 寫：腳本對筆記庫資料夾上鎖（不產生鎖檔，程序結束或被中斷就自動放開），另一個在寫時最多等 `--lock-wait` 秒（預設 30），等不到就結束碼 1、什麼都不寫，稍後再存一次。印 `LOCK none` 表示這個磁碟不支援上鎖，照常寫入。開始寫之前發現筆記已被別的程式改過，印「nothing was added」、結束碼 1，再存一次即可；這次的日記寫完整、後面又被別的程式接了內容時照常成功，多印一行 `ALSO-ADDED`，兩邊的內容都留著。同一秒存兩次時第二份備份檔名加 `-2`，不覆蓋前一份。
 - 同一天再跑一次（互動模式）：不取代舊的那一段，改成追加「## 日記（自動整理）第 2 版 HH:MM」，兩版並存，由本人決定留哪一版。（要取代就得刪改既有內容；追加比較保守，也不會誤傷本人在那一段手寫補的字。）寫第 2 版前先告訴使用者當天已經有一版；舊版「我自己說的」三格可以拿給他看、問要不要沿用，其餘內容不讀回來當足跡。
 - 無人值守遇到當天已經有寫完的一版：不會走到這一段，在第一段結尾就結束了（沒有人能補那三格，再寫只會多一篇比較薄的）。只有「未完成」那一行時照常寫。
 - 內文出現一級或二級標題時腳本會拒絕（結束碼 2）：改成三級再存。一般文字的下一行是 `---` 或 `===` 也算（那會把上一行變成標題，粗體行、`#標籤` 行也一樣），在它前面空一行就是分隔線。
@@ -2987,6 +2989,11 @@ still has to sit under the vault. An existing note that is a hard link (the
 same file also has a name somewhere else, possibly outside the vault) is
 refused too, because adding to it would change that other file. Anything else
 is refused before any write.
+
+Only one run at a time writes in a vault: the run holds a lock on the vault folder (no lock file is
+made; the lock ends with the process, also when it is killed). Undoing a failed write cuts the note
+back only when the note is exactly "the old text + what this run wrote"; text added meanwhile by
+anything else (the notes app, cloud sync) is never cut away.
 """
 from __future__ import annotations
 
@@ -2996,7 +3003,13 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # no such module on Windows: the run goes on without a lock and says so
+    fcntl = None
 
 DIARY_HEADING = "日記（自動整理）"
 UNFINISHED = "未完成"
@@ -3233,28 +3246,89 @@ def note_target(vault: Path, daily_dir: str, daily_name: str, day: dt.date) -> t
 
 
 RESTORED, CHANGED_MEANWHILE, NOT_RESTORED = "restored", "changed-meanwhile", "not-restored"
+LOCK_HELD, LOCK_NONE, LOCK_BUSY = "held", "none", "busy"
+LOCK_WAIT = 30.0  # seconds to wait for another run in the same vault before giving up
 
 
-def put_back(note: Path, old_bytes: bytes, existed: bool, created: bool) -> str:
+def take_lock(folder: Path, wait: float):
+    """Let one run at a time write in this vault. Returns (handle or None, LOCK_*).
+
+    The lock is an flock on the vault folder itself: no lock file is made (nothing for cloud sync to
+    pick up), it works between processes, and the system drops it when the process ends, also when it
+    is killed, so a dead run cannot block the next one. LOCK_NONE: this disk or system has no such
+    lock and the run goes on without one (the cut-back rule in put_back still protects other text).
+    LOCK_BUSY: another run still held it after ``wait`` seconds."""
+    if fcntl is None:
+        return None, LOCK_NONE
+    try:
+        handle = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return None, LOCK_NONE
+    deadline = time.monotonic() + max(wait, 0.0)
+    while True:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return handle, LOCK_HELD
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                os.close(handle)
+                return None, LOCK_BUSY
+            time.sleep(0.02)
+        except OSError:
+            os.close(handle)
+            return None, LOCK_NONE
+
+
+def drop_lock(handle) -> None:
+    if handle is None:
+        return
+    try:
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    os.close(handle)
+
+
+def put_back(note: Path, old_bytes: bytes, existed: bool, created: bool, added: bytes) -> str:
     """Undo a failed write: cut an existing note back to its old length, or take away the new file this
     run made. RESTORED when the note is exactly as it was. Needs no free space.
 
-    An existing note is cut back only while its first len(old_bytes) bytes are still the old text. When
-    they are not, someone else saved the note during this run; cutting would throw their text away, so
-    the file is left untouched and the answer is CHANGED_MEANWHILE."""
+    The note is cut back (or the new file taken away) only when it is exactly the old text followed by
+    what this run wrote: all of ``added`` or, after a write that stopped half way, its beginning.
+    Anything else means someone else (another program, the notes app, cloud sync) saved or added to the
+    note during this run; cutting would throw their text away, so the file is left untouched and the
+    answer is CHANGED_MEANWHILE."""
     try:
         if existed:
-            with note.open("rb") as handle:
-                head = handle.read(len(old_bytes))
-            if head != old_bytes:
+            now = note.read_bytes()
+            tail = now[len(old_bytes):]
+            if not now.startswith(old_bytes) or not added.startswith(tail):
                 return CHANGED_MEANWHILE
-            os.truncate(note, len(old_bytes))
+            if tail:
+                os.truncate(note, len(old_bytes))
             return RESTORED if note.read_bytes() == old_bytes else NOT_RESTORED
-        if created:
-            note.unlink()
+        if not created:
+            # This run made no file. One that is there now was made by someone else: leave it.
+            return CHANGED_MEANWHILE if (note.exists() or note.is_symlink()) else RESTORED
+        if not added.startswith(note.read_bytes()):
+            return CHANGED_MEANWHILE
+        note.unlink()
         return NOT_RESTORED if note.exists() else RESTORED
     except OSError:
         return NOT_RESTORED
+
+
+def free_backup_name(folder: Path, stem: str) -> Path:
+    """Reserve a backup name nobody has yet: ``stem``, then ``stem-2``, ``stem-3``... Two runs in the
+    same second each get their own file; an existing backup is never written over."""
+    for number in range(1, 1000):
+        target = folder / (stem if number == 1 else f"{stem}-{number}")
+        try:
+            os.close(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
+            return target
+        except FileExistsError:
+            continue
+    raise OSError(f"no free backup name left for {stem}")
 
 
 def new_note_head(day: dt.date, template: Path | None) -> str:
@@ -3285,13 +3359,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--template", help="starting text for a new note; YYYY-MM-DD becomes the date")
     parser.add_argument("--now", type=parse_now, help="clock time to print in headings (tests)")
     parser.add_argument("--dry-run", action="store_true", help="say what would happen, write nothing")
+    parser.add_argument("--lock-wait", type=float, default=LOCK_WAIT, metavar="SECONDS",
+                        help="how long to wait for another run that is writing in the same vault "
+                             f"(default {LOCK_WAIT:g})")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     now = args.now or dt.datetime.now()
-    clock = now.strftime("%H:%M")
     vault = Path(args.vault)
     if not vault.is_dir():
         print("error: vault folder not found", file=sys.stderr)
@@ -3300,6 +3376,25 @@ def main(argv: list[str] | None = None) -> int:
     if note is None:
         print(f"error: {refused}", file=sys.stderr)
         return 2
+    if args.dry_run:
+        return save(args, now, note)
+    lock, state = take_lock(vault, args.lock_wait)
+    if state == LOCK_BUSY:
+        print(f"error: another run was still writing in this vault after {args.lock_wait:g} seconds; "
+              "nothing was written. 另一個存日記的程序還在寫這個筆記庫，這次什麼都沒寫，稍後再存一次",
+              file=sys.stderr)
+        return 1
+    if state == LOCK_NONE:
+        print("LOCK none (this disk or system has no file lock; the run goes on without one)")
+    try:
+        return save(args, now, note)
+    finally:
+        drop_lock(lock)
+
+
+def save(args, now: dt.datetime, note: Path) -> int:
+    """Everything that reads and writes the note. main() calls it while holding the vault lock."""
+    clock = now.strftime("%H:%M")
     try:
         exists = note.is_file()
         taken = not exists and (note.exists() or note.is_symlink())
@@ -3315,7 +3410,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {HARD_LINK_REFUSAL}", file=sys.stderr)
         return 2
     try:
-        old = note.read_text(encoding="utf-8") if exists else ""
+        # Read once: the same bytes decide the heading, are backed up, and are what a cut-back returns to.
+        old_bytes = note.read_bytes() if exists else b""
+        old = old_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     except UnicodeDecodeError:
         print("error: the existing note is not UTF-8 text, so adding to it could damage it; "
               "nothing was changed. Convert the note to UTF-8 first.", file=sys.stderr)
@@ -3382,7 +3479,7 @@ def main(argv: list[str] | None = None) -> int:
             keep_failure_line(args.date, reason, note, args.backup_dir, now)
         return 1
 
-    old_bytes = note.read_bytes() if exists else b""
+    added = addition.encode("utf-8")
     created = False
     backup = None
     try:
@@ -3390,42 +3487,50 @@ def main(argv: list[str] | None = None) -> int:
             if args.backup_dir:
                 backup_dir = Path(args.backup_dir)
                 backup_dir.mkdir(parents=True, exist_ok=True)
-                backup = backup_dir / f"{note.name}.bak.{now.strftime('%Y%m%d-%H%M%S')}"
-                if backup.exists():
-                    print(f"error: backup name already taken: {backup}", file=sys.stderr)
-                    return 1
+                backup = free_backup_name(backup_dir, f"{note.name}.bak.{now.strftime('%Y%m%d-%H%M%S')}")
                 shutil.copyfile(note, backup)
-                if backup.read_bytes() != note.read_bytes():
-                    print("error: the backup does not match the note; nothing was added", file=sys.stderr)
+                if backup.read_bytes() != old_bytes or note.read_bytes() != old_bytes:
+                    print("error: the backup does not match the note as it was read (the note changed "
+                          "during this run, or the copy failed); nothing was added", file=sys.stderr)
                     return 1
                 print(f"BACKUP {backup}")
             else:
                 print("BACKUP none (--no-backup)")
-            with note.open("a", encoding="utf-8") as handle:
+            with note.open("a", encoding="utf-8", newline="") as handle:
                 # Checked again on the open file: a link made after the first check must not be written through.
                 if os.fstat(handle.fileno()).st_nlink > 1:
                     print(f"error: {HARD_LINK_REFUSAL}", file=sys.stderr)
                     return 2
+                # Last look before writing: the heading and the cut-back point were worked out from
+                # old_bytes, so a note that is no longer those bytes gets nothing added.
+                if note.read_bytes() != old_bytes:
+                    print("error: the note was changed by another program while this run was getting "
+                          "ready; nothing was added. 存之前這篇筆記被別的程式（筆記軟體或同步）改過，"
+                          "這次沒有寫入，請再存一次", file=sys.stderr)
+                    return 1
                 write_text(handle, addition)
         else:
             note.parent.mkdir(parents=True, exist_ok=True)
-            with note.open("x", encoding="utf-8") as handle:
+            with note.open("x", encoding="utf-8", newline="") as handle:
                 created = True
                 write_text(handle, addition)
             print("BACKUP none (new note, there was no earlier file to copy)")
-        after = note.read_text(encoding="utf-8")
-        if not after.startswith(old) or not after.endswith(section):
+        after = note.read_bytes()
+        # The old text, then all of what this run wrote. More text behind that was added by someone
+        # else during the run: this run's section is whole and theirs stays, so it is not a failure.
+        if not after.startswith(old_bytes + added):
             raise OSError("the note does not read back as expected")
+        also = len(after) - len(old_bytes) - len(added)
     except (OSError, UnicodeDecodeError) as exc:
         # A write that stopped half way must not stay: a torn diary section would read as "already written".
-        result = put_back(note, old_bytes, exists, created)
+        result = put_back(note, old_bytes, exists, created, added)
         check = f"：請用備份 {backup} 對照" if backup else "，請人工檢查這篇筆記"
         if result == RESTORED:
             print("RESTORED the note is as it was before this run")
             said = "筆記已還原成寫入前的樣子（已還原），這次什麼都沒留下"
         elif result == CHANGED_MEANWHILE:
             print("NOT-RESTORED the note was changed by someone else during this run; it was left untouched")
-            said = ("筆記開頭已經不是寫入前的內容，表示這段時間有別人（或同步）改過這篇；"
+            said = ("筆記現在不是「寫入前的內容＋這次寫的那段」，表示這段時間有別人（筆記軟體或同步）改過或接著寫了這篇；"
                     "為了不截掉那些內容，沒有截回、沒有動檔案，裡面可能留有這次寫到一半的日記" + check)
         else:
             said = "筆記可能留下寫到一半的內容，而且還原失敗" + check
@@ -3436,6 +3541,9 @@ def main(argv: list[str] | None = None) -> int:
     # Only now: ACTION says what was done, so it is never printed for a write that failed.
     print(f"ACTION {action}")
     print("VERIFIED earlier text unchanged" if exists else "VERIFIED new note written")
+    if also:
+        print(f"ALSO-ADDED {also} bytes were added after this section by another program during the run; "
+              "they were left as they are")
     return 0
 
 
@@ -4140,6 +4248,264 @@ class WrongInputTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DIARY_INTERVIEW_ASSISTANT_TESTS_TEST_COLLECT_DAY_PY_21E3087816
+
+# diary-interview-assistant/tests/test_concurrent_save.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/diary-interview-assistant/tests/test_concurrent_save.py")"
+cat > "{{SYNC_ROOT}}/skills/diary-interview-assistant/tests/test_concurrent_save.py" <<'AGENT_LAZYPACK_DIARY_INTERVIEW_ASSISTANT_TESTS_TEST_CONCURRENT_SAVE_PY_FEF4433F8C'
+"""兩個程序同時存同一篇、或別的程式（筆記軟體、雲端同步）同時接著寫時，誰的內容都不可以不見。"""
+import errno
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import save_diary  # noqa: E402
+
+DAY = "2026-03-02"
+HOLDER = (
+    "import fcntl, os, sys, time\n"
+    "fd = os.open(sys.argv[1], os.O_RDONLY)\n"
+    "fcntl.flock(fd, fcntl.LOCK_EX)\n"
+    "print('held', flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def save(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = save_diary.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="diary-race-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.vault = self.tmp / "vault"
+        (self.vault / "每日筆記").mkdir(parents=True)
+        self.note = self.vault / "每日筆記" / f"{DAY}.md"
+        self.body = self.tmp / "body.md"
+        self.body.write_text("### 今天\n\n" + "我的日記內容。" * 50 + "\n", encoding="utf-8")
+        self.backups = self.tmp / "backups"
+
+    def base(self, *extra):
+        return ["--vault", str(self.vault), "--date", DAY, "--body-file", str(self.body),
+                "--backup-dir", str(self.backups), *extra]
+
+    def patch(self, name, value):
+        keep = getattr(save_diary, name)
+        self.addCleanup(setattr, save_diary, name, keep)
+        setattr(save_diary, name, value)
+
+
+class SomeoneElseAddsTextTest(Case):
+    ORIGINAL = "# 筆記\n\n手寫的內容。\n"
+    THEIRS = "\n別的程式在這時候接著寫的一段，不可以被截掉。\n"
+
+    def test_cut_back_leaves_text_someone_added_behind_my_half_written_part(self):
+        """舊內容＋我寫的半段＋別人接的：開頭沒變，但不是「舊內容＋我的」，不能截。"""
+        self.note.write_text(self.ORIGINAL, encoding="utf-8")
+
+        def half_then_they_add_then_fail(handle, text):
+            handle.write(text[: len(text) // 2])
+            handle.flush()
+            with self.note.open("a", encoding="utf-8") as other:
+                other.write(self.THEIRS)
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        self.patch("write_text", half_then_they_add_then_fail)
+        code, out, err = save(self.base())
+        self.assertEqual(code, 1)
+        now = self.note.read_text(encoding="utf-8")
+        self.assertTrue(now.startswith(self.ORIGINAL))
+        self.assertTrue(now.endswith(self.THEIRS))                # 別人的那段還在
+        self.assertIn("NOT-RESTORED", out)
+        self.assertNotIn("RESTORED the note is as it was", out)
+        self.assertIn("沒有截回、沒有動檔案", err)
+        self.assertNotIn("ACTION", out)
+
+    def test_text_added_behind_my_whole_section_is_kept_and_the_run_succeeds(self):
+        """舊內容＋我的整段＋別人接的：我的寫完整了，不算失敗，也不截。"""
+        self.note.write_text(self.ORIGINAL, encoding="utf-8")
+
+        def write_then_they_add(handle, text):
+            handle.write(text)
+            handle.flush()
+            with self.note.open("a", encoding="utf-8") as other:
+                other.write(self.THEIRS)
+
+        self.patch("write_text", write_then_they_add)
+        code, out, err = save(self.base())
+        self.assertEqual(code, 0, err)
+        now = self.note.read_text(encoding="utf-8")
+        self.assertTrue(now.startswith(self.ORIGINAL))
+        self.assertIn("我的日記內容。", now)
+        self.assertTrue(now.endswith(self.THEIRS))
+        self.assertIn("ACTION appended", out)
+        self.assertIn("ALSO-ADDED", out)
+        self.assertNotIn("RESTORED", out)
+
+    def test_put_back_cuts_only_old_text_plus_my_own_bytes(self):
+        old, mine = b"old text\n", b"## mine\n\nall of my section\n"
+        for tail, answer, left in (
+            (mine, save_diary.RESTORED, old),                                   # 我的整段
+            (mine[:9], save_diary.RESTORED, old),                               # 我的前半段
+            (b"", save_diary.RESTORED, old),                                    # 什麼都還沒寫進去
+            (mine + b"theirs\n", save_diary.CHANGED_MEANWHILE, None),           # 我的後面有別人的
+            (mine[:9] + b"theirs\n", save_diary.CHANGED_MEANWHILE, None),       # 半段後面有別人的
+            (b"theirs only\n", save_diary.CHANGED_MEANWHILE, None),             # 只有別人的
+        ):
+            self.note.write_bytes(old + tail)
+            self.assertEqual(save_diary.put_back(self.note, old, True, False, mine), answer, tail)
+            self.assertEqual(self.note.read_bytes(), old + tail if left is None else left, tail)
+
+    def test_a_new_note_someone_else_wrote_into_is_not_taken_away(self):
+        mine = b"head\n\n## mine\n"
+        self.note.write_bytes(mine[:6] + b"theirs")
+        self.assertEqual(save_diary.put_back(self.note, b"", False, True, mine), save_diary.CHANGED_MEANWHILE)
+        self.assertTrue(self.note.exists())
+        self.note.write_bytes(mine[:6])
+        self.assertEqual(save_diary.put_back(self.note, b"", False, True, mine), save_diary.RESTORED)
+        self.assertFalse(self.note.exists())
+        # 這次沒有建立檔案，現在卻有一個：是別人建的，不動它。
+        self.note.write_bytes(b"made by someone else")
+        self.assertEqual(save_diary.put_back(self.note, b"", False, False, mine), save_diary.CHANGED_MEANWHILE)
+        self.assertEqual(self.note.read_bytes(), b"made by someone else")
+
+    def test_a_note_changed_just_before_the_write_gets_nothing_added(self):
+        self.note.write_text(self.ORIGINAL, encoding="utf-8")
+
+        def they_save_now(_folder):
+            with self.note.open("a", encoding="utf-8") as other:
+                other.write(self.THEIRS)
+            return None
+
+        self.patch("free_bytes", they_save_now)
+        code, out, err = save(self.base("--no-backup")[:6] + ["--no-backup"])
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was added", err)
+        self.assertEqual(self.note.read_text(encoding="utf-8"), self.ORIGINAL + self.THEIRS)
+        self.assertNotIn("ACTION", out)
+        self.assertNotIn("RESTORED", out)
+
+    def test_a_note_changed_between_reading_and_backing_up_is_not_added_to(self):
+        self.note.write_text(self.ORIGINAL, encoding="utf-8")
+        real = shutil.copyfile
+
+        def they_save_first(source, target):
+            with self.note.open("a", encoding="utf-8") as other:
+                other.write(self.THEIRS)
+            return real(source, target)
+
+        self.patch("shutil", type("S", (), {"copyfile": staticmethod(they_save_first),
+                                            "disk_usage": staticmethod(shutil.disk_usage)}))
+        code, out, err = save(self.base())
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was added", err)
+        self.assertEqual(self.note.read_text(encoding="utf-8"), self.ORIGINAL + self.THEIRS)
+        self.assertNotIn("ACTION", out)
+
+
+class BackupNameTest(Case):
+    def test_two_saves_in_the_same_second_each_get_their_own_backup(self):
+        self.note.write_text("# 筆記\n", encoding="utf-8")
+        stamp = ("--now", "2026-03-02 22:00")
+        self.assertEqual(save(self.base(*stamp))[0], 0)
+        first = self.note.read_text(encoding="utf-8")
+        code, out, err = save(self.base(*stamp))
+        self.assertEqual(code, 0, err)
+        names = sorted(p.name for p in self.backups.iterdir())
+        self.assertEqual(names, [f"{DAY}.md.bak.20260302-220000", f"{DAY}.md.bak.20260302-220000-2"])
+        self.assertEqual((self.backups / names[0]).read_text(encoding="utf-8"), "# 筆記\n")   # 第一份沒被蓋掉
+        self.assertEqual((self.backups / names[1]).read_text(encoding="utf-8"), first)
+
+
+@unittest.skipIf(save_diary.fcntl is None, "no flock on this system")
+class VaultLockTest(Case):
+    def hold(self):
+        holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(self.vault)], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        self.assertEqual(holder.stdout.readline().strip(), "held")
+        self.addCleanup(holder.stdout.close)
+        return holder
+
+    def test_a_run_waits_for_the_lock_and_writes_nothing_when_it_stays_taken(self):
+        self.note.write_text("# 筆記\n", encoding="utf-8")
+        self.hold()
+        code, out, err = save(self.base("--lock-wait", "0.2"))
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was written", err)
+        self.assertEqual(self.note.read_text(encoding="utf-8"), "# 筆記\n")
+        self.assertFalse(self.backups.exists())
+        self.assertNotIn("ACTION", out)
+
+    def test_a_killed_holder_does_not_block_the_next_run(self):
+        self.note.write_text("# 筆記\n", encoding="utf-8")
+        holder = self.hold()
+        holder.kill()
+        holder.wait()
+        started = time.monotonic()
+        code, out, err = save(self.base("--lock-wait", "10"))
+        self.assertEqual(code, 0, err)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIn("VERIFIED", out)
+
+    def test_dry_run_does_not_wait_for_the_lock(self):
+        self.hold()
+        code, out, _ = save(self.base("--dry-run", "--lock-wait", "0"))
+        self.assertEqual(code, 0)
+        self.assertIn("DRY-RUN nothing written", out)
+
+    def test_the_lock_is_let_go_after_each_run_and_leaves_no_file(self):
+        before = sorted(p.name for p in self.vault.iterdir())
+        self.assertEqual(save(self.base("--lock-wait", "0"))[0], 0)
+        self.assertEqual(save(self.base("--lock-wait", "0", "--now", "2026-03-02 22:00"))[0], 0)
+        self.assertEqual(sorted(p.name for p in self.vault.iterdir()), before)
+        self.assertEqual(sorted(p.name for p in self.note.parent.iterdir()), [self.note.name])
+
+    def test_a_disk_without_locks_still_saves_and_says_so(self):
+        self.patch("fcntl", None)
+        code, out, err = save(self.base())
+        self.assertEqual(code, 0, err)
+        self.assertIn("LOCK none", out)
+
+    def test_two_processes_saving_the_same_note_both_land(self):
+        script = str(SCRIPTS / "save_diary.py")
+        for round_number in range(12):
+            note = self.vault / "每日筆記" / f"2026-04-{round_number + 1:02d}.md"
+            start = f"# 筆記\n\n原本的內容 {round_number}\n"
+            note.write_text(start, encoding="utf-8")
+            runs = []
+            for tag in "AB":
+                body = self.tmp / f"body-{tag}.md"
+                body.write_text(f"{tag}{tag}{tag} 第 {round_number} 輪的日記內容。\n" * 40, encoding="utf-8")
+                runs.append(subprocess.Popen(
+                    [sys.executable, "-B", script, "--vault", str(self.vault), "--date", note.stem,
+                     "--body-file", str(body), "--no-backup"],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+            results = [(run.communicate(), run.returncode) for run in runs]
+            final = note.read_text(encoding="utf-8")
+            self.assertTrue(final.startswith(start))
+            for tag, ((out, err), code) in zip("AB", results):
+                self.assertEqual(code, 0, err)
+                self.assertIn(f"{tag}{tag}{tag} 第 {round_number} 輪", final)
+            self.assertEqual(final.count(save_diary.END_MARK), 2)
+            self.assertIn("第 2 版", final)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DIARY_INTERVIEW_ASSISTANT_TESTS_TEST_CONCURRENT_SAVE_PY_FEF4433F8C
 
 # diary-interview-assistant/tests/test_footprint_sources.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/diary-interview-assistant/tests/test_footprint_sources.py")"
@@ -5430,8 +5796,8 @@ class DiskFullTest(TempCase):
         self.assertNotIn("ACTION", out)
 
     def bad_read_back(self, handle, text):
-        """寫進去的不是要寫的那一段，讀回檢查會不符。"""
-        handle.write("寫壞的半段")
+        """只寫進前半段、沒有報錯，讀回檢查會不符。"""
+        handle.write(text[: len(text) // 2])
         handle.flush()
 
     def test_read_back_mismatch_with_the_old_text_still_in_front_is_cut_back(self):
@@ -5470,15 +5836,17 @@ class DiskFullTest(TempCase):
 
     def test_put_back_answers_three_ways(self):
         self.note.write_bytes(b"old text" + b" torn half")
-        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False), save_diary.RESTORED)
+        mine = b" torn half and the rest"
+        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False, mine), save_diary.RESTORED)
         self.assertEqual(self.note.read_bytes(), b"old text")
         self.note.write_bytes(b"new text that is longer")
-        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False), save_diary.CHANGED_MEANWHILE)
+        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False, mine), save_diary.CHANGED_MEANWHILE)
         self.assertEqual(self.note.read_bytes(), b"new text that is longer")
         self.note.write_bytes(b"old")                                    # 比舊內容還短：也算被改過
-        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False), save_diary.CHANGED_MEANWHILE)
+        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False, mine), save_diary.CHANGED_MEANWHILE)
         self.assertEqual(self.note.read_bytes(), b"old")
-        self.assertEqual(save_diary.put_back(self.tmp / "沒有這個檔.md", b"x", True, False), save_diary.NOT_RESTORED)
+        self.assertEqual(save_diary.put_back(self.tmp / "沒有這個檔.md", b"x", True, False, mine),
+                         save_diary.NOT_RESTORED)
 
     def test_not_enough_room_is_refused_before_anything_is_written(self):
         original = "# 筆記\n"

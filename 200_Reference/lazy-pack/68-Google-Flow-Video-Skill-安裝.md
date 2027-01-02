@@ -209,7 +209,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
   last-updated: "2027-01-02"
 ---
 
@@ -643,7 +643,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; the master list of voices is `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
@@ -1323,7 +1323,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.6.4"
+  version: "0.7.0"
   last-updated: "2027-01-02"
 ---
 
@@ -1403,7 +1403,7 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 - **影格鏡要寫明沒有人說話**（`nobody speaks, no spoken dialogue`），否則常自己冒出含糊人聲；每鏡都加 `no new people appear, no extra text, no cuts`；角色中途入鏡時改寫成 `no people other than @角色`。
 - **首幀只畫動作開始前的單一姿勢**：寫兩個時間點的動作會生成上下或左右分割的拼貼圖。
 - **畫面上要清楚的中文字，不交給 Flow 畫**：黑板寫明「上面沒有字」，字用字幕或後製字卡；提示詞加 `no text, no watermark`。
-- **字幕與字卡的中英文間距**：`dialogue`、`caption` 與後製字卡裡，中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 集」；`prompt` 裡照念的那一句同步改），全形標點旁不留；使用者指定的原句照原樣。`flow_stage.py plan` 會列出漏掉的（只提醒）。
+- **字幕與字卡的中英文間距**：`dialogue`、`caption` 與後製字卡裡，中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 集」；`prompt` 裡照念的那一句同步改），全形標點旁不留。`flow_stage.py plan` 漏掉的會擋（`[ERROR]`，2027-01-02 起）：自己寫的加 `--fix-spacing` 直接補進分鏡檔（`prompt` 裡同一句一起改）；使用者指定的原句在那一鏡加 `"spacing_ok": "<理由>"` 照原樣（理由是空的不算）。判斷和做片技能的 `spacing_check.py` 是同一段程式。
 - **`collect` 不會檢查念得對不對**，也看不出手指、臉或糊掉的動作：它只量檔案、長度、音軌數與畫面跳動；沒音軌的鏡預設也會收（應有聲的鏡加 `--expect-audio`）。
 - **點數以設定面板為準，不要等確認框**：實測圖片 0 點、Omni 1.2 Flash 720p 每秒 3 點（4 秒 12 點）；確認框不一定出現，按下「開始生成」就扣。每日額度與價格隨時會改，每次送出前讀面板上的數字。
 - **提示詞裡的 `@角色`、`@Voice` 只是文字**：素材與聲音要從「+ 新增素材」掛（聲音綁在角色上就會一起帶入）；切換素材／影格模式時素材會被自動帶來帶去，每次切完逐格確認。
@@ -2389,30 +2389,115 @@ def screen_text(shot: dict) -> str:
     return line or caption
 
 
-UNSPACED = re.compile(r"(?=[\u3400-\u4dbf\u4e00-\u9fff][A-Za-z0-9]|[A-Za-z0-9][\u3400-\u4dbf\u4e00-\u9fff])")
+# --- spacing core: the same text in spacing_check.py, check_video_spec.py and assemble_flow.py ---
+CJK = "\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f\U00030000-\U0003134f"
+LATIN = "A-Za-z0-9\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u00b2\u00b3\u00b9\u2070-\u209c"
+MASK, EDGE = "\ue001", "\ue002"       # where something exempt was; the first and last character of a URL, path, flag or colour
+HAS_CJK = re.compile(f"[{CJK}]")
+MISSING = re.compile(f"(?=[{CJK}][{LATIN}{EDGE}]|[{LATIN}{EDGE}][{CJK}])")
+SPANS = re.compile(
+    r"(?P<hide>`[^`\n]*`"                                                       # inline code
+    rf"|\$[^$\n{CJK}]+\$"                                                       # $math$: no Chinese inside
+    r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
+    r"|\{\{[^{}\n]*\}\})"                                                       # {{placeholder}}
+    r"|(?P<unit>(?:https?://|www\.)[!#-&(-;=?-~]+"                              # URL
+    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"  # path
+    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*"                             # command flag
+    rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # hashtag
+
+
+def _masked(text: str) -> str:
+    """`text` with what is exempt masked, the same length: every regular expression here runs in linear time."""
+    def put(m):
+        s = m.group(0)
+        return (EDGE + s[1:-1] + EDGE if len(s) > 1 else EDGE) if m.lastgroup == "unit" else MASK * len(s)
+    return SPANS.sub(put, text)
+
+
+def find(text: str, check: str | None = None) -> list[tuple[int, int]]:
+    """Every (start, end) in `text` where Chinese touches a letter or a digit: the two characters that need a space
+    between. `check`: the same words with more of them masked already (same length)."""
+    check = text if check is None else check
+    if not HAS_CJK.search(check):
+        return []
+    return [(m.start(), m.start() + 2) for m in MISSING.finditer(_masked(check))]
+
+
+def fix(text: str) -> str:
+    """`text` with the missing spaces put in. For strings a skill wrote itself; never for the person's own words."""
+    out, last = [], 0
+    for start, _ in find(text):
+        out.append(text[last:start + 1] + " ")
+        last = start + 1
+    return "".join(out) + text[last:]
+# --- end of spacing core ---
 
 
 def unspaced(text: str) -> list[str]:
     """Where a subtitle line has Chinese touching a Latin letter or a digit with no half-width space (either order):
-    short pieces of the line, one per place (places right beside each other count once)."""
+    the line itself when it is short, else one short piece per place. The rule is spacing_check.py's, word for word
+    (the block above is a copy of its core; video-spec-builder's check carries the same copy)."""
+    text = text or ""
+    places = find(text)
+    if places and len(text) <= 40:
+        return [text.strip()]
     out, last = [], -99
-    for m in UNSPACED.finditer(text or ""):
-        if m.start() - last > 10:
-            out.append(text[max(0, m.start() - 5):m.start() + 7].strip())
-        last = m.start()
+    for start, _ in places:
+        if start - last > 2:
+            out.append(text[max(0, start - 5):start + 7].strip())
+        last = start
     return out
 
 
+def spacing_reason(shot: dict) -> str:
+    """Why this shot's words stay as given (`"spacing_ok": "<reason>"`), or "": a reason has two letters or more."""
+    why = str(shot.get("spacing_ok") or "").strip()
+    return why if sum(1 for c in why if c.isalpha()) >= 2 else ""
+
+
 def spacing_note(shot: dict) -> str | None:
-    """The reminder for one shot's subtitle (dialogue or caption), or None. Only a reminder: nothing is rewritten."""
+    """What is wrong with the spacing of one shot's subtitle (dialogue or caption), or None. `plan` stops on it since
+    2027-01-02 (a reminder before). Not for a shot that says why its words stay as given: `"spacing_ok": "<reason>"`."""
     try:
         found = unspaced(screen_text(shot))
     except AssembleError:
         return None
-    if not found:
+    if not found or spacing_reason(shot):
         return None
+    empty = "（spacing_ok 是空的，不算理由）" if "spacing_ok" in shot else ""
     return ("字幕裡中文和英文、數字之間沒有半形空白：" + "、".join(f"「{piece}」" for piece in found[:3]) + ("…" if len(found) > 3 else "")
-            + "；補上（台詞同時寫在 prompt 裡的那一句一起改），使用者指定的原句照原樣")
+            + f"{empty}；自己寫的字補上（plan 加 --fix-spacing 會直接補進分鏡檔，prompt 裡照念的那一句一起改），"
+            "使用者指定的原句在這一鏡加 \"spacing_ok\": \"<理由>\" 照原樣")
+
+
+def fix_spacing_file(path: Path) -> list[str]:
+    """Put the missing spaces into the dialogue and caption of a shots file; what was changed, one line a shot.
+
+    Only those two strings change, and the same sentence where the prompt quotes it; a shot with a `spacing_ok`
+    reason is left as given. The file is changed as text, so every other byte (layout, key order, escapes) stays; a
+    string that is not in the file the way JSON writes it is left for `plan` to list."""
+    path = Path(path)
+    raw = path.read_bytes().decode("utf-8")
+    data = json.loads(raw.lstrip("\ufeff"))
+    shots = data.get("shots") if isinstance(data, dict) else data
+    fresh, said = raw, []
+    for shot in shots if isinstance(shots, list) else []:
+        if not isinstance(shot, dict) or spacing_reason(shot):
+            continue
+        for key in ("dialogue", "caption"):
+            old = shot.get(key)
+            if not isinstance(old, str) or fix(old) == old:
+                continue
+            was, now = json.dumps(old, ensure_ascii=False)[1:-1], json.dumps(fix(old), ensure_ascii=False)[1:-1]
+            if was not in fresh:
+                continue
+            fresh = fresh.replace(was, now)
+            said.append(f"{shot.get('shot_id') or '?'} {key}：「{old}」→「{fix(old)}」")
+    if fresh != raw:
+        json.loads(fresh.lstrip("\ufeff"))            # still JSON, or nothing is written
+        path.write_bytes(fresh.encode("utf-8"))
+    return said
 
 
 def kept_window(shot: dict, sid: str, raw: Path) -> tuple[float, float, float | None, float]:
@@ -4846,6 +4931,9 @@ def cmd_check_lines(ns: argparse.Namespace) -> int:
 def cmd_plan(args: argparse.Namespace) -> int:
     src = Path(args.shots).expanduser()
     try:
+        if getattr(args, "fix_spacing", False):      # the skill wrote these lines: put the half-width spaces in first
+            for line in AF.fix_spacing_file(src):
+                say(f"[FIXED] 補上半形空白 {line}")
         spec, shots = load_shots(src)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         err(f"[error] {src} 讀不懂：{exc}")
@@ -4914,8 +5002,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
             if "@voice" not in low and "@語音" not in prompt:
                 warns.append(tag + "講話鏡的 prompt 沒寫 @Voice；記得從「+ 新增素材」掛聲音，沒掛每一鏡的聲音都不一樣")
         note = AF.spacing_note(shot)
-        if note:
-            warns.append(tag + note)
+        if note:                                     # blocks since 2027-01-02: the subtitle would be burned in as it stands
+            errors.append(tag + note)
         limit = char_limit(secs, args.max_chars)
         n = spoken_chars(said)
         if n > limit:
@@ -5279,6 +5367,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("shots")
     s.add_argument("--max-chars", default=12, type=int, help="4 秒鏡的台詞上限（預設 12，其他片長照比例）")
     s.add_argument("--strict", action="store_true", help="有 WARN 也算失敗")
+    s.add_argument("--fix-spacing", action="store_true",
+                   help="先把 dialogue、caption 裡中文和英文、數字之間缺的半形空白補進分鏡檔（prompt 裡同一句一起改），再檢查")
     s.set_defaults(func=cmd_plan)
 
     s = sub.add_parser("check-lines", help="只檢查台詞字數")
@@ -8152,8 +8242,9 @@ class SpacingTests(unittest.TestCase):
             for key in ("dialogue", "caption"):
                 with self.subTest(text=text, key=key):
                     code, found = self.plan(**{key: text + "好"})
-                    self.assertEqual((code, len(found)), (0, 1), found)
-        self.assertIn("「打開Claude」、「e Code的設定」", self.plan(caption="打開Claude Code的設定")[1][0])
+                    self.assertEqual((code, len(found)), (1, 1), found)            # 2027-01-02 起會擋
+                    self.assertTrue(found[0].startswith("[ERROR]"), found)
+        self.assertIn("「打開Claude Code的設定」", self.plan(caption="打開Claude Code的設定")[1][0])
 
     def test_well_spaced_lines_and_prompts_stay_quiet(self):
         for text in ("打開 Claude Code 的設定", "第 3 章", "4K 與 MP4", "大家好", "Hello there"):
@@ -8161,9 +8252,45 @@ class SpacingTests(unittest.TestCase):
                 self.assertEqual(self.plan(caption=text), (0, []))
         self.assertEqual(self.plan(prompt="主角mia走進room，nobody speaks"), (0, []))       # 提示詞不是給觀眾看的字
 
-    def test_the_helper_counts_neighbouring_places_once(self):
+    def test_the_helper_shows_a_short_line_whole_and_a_long_one_place_by_place(self):
         self.assertEqual(assemble_flow.unspaced("第3章"), ["第3章"])
         self.assertEqual(assemble_flow.unspaced("第 3 章"), [])
+        self.assertEqual(len(assemble_flow.unspaced("打開Claude" + "，這一句很長" * 8 + "最後才是Code的設定")), 3)
+
+    def test_the_rule_is_the_one_the_other_film_checks_use(self):
+        """L7：之前這裡沒有任何豁免（網址會被報成兩段亂碼、#hashtag 也報），另外兩支各有各的漏報。"""
+        cases = {"2026/12/31截止": "2026/12/31 截止", "用Node.js的": "用 Node.js 的", "看https://example.com/abc的說明": "看 https://example.com/abc 的說明",
+                 "色碼#ff0000的": "色碼 #ff0000 的", "信箱a@example.com的": "信箱 a@example.com 的", "加--strict後": "加 --strict 後",
+                 "到~/Desktop看": "到 ~/Desktop 看", "#AI工具": "#AI工具", "算$x^2$的值": "算$x^2$的值"}
+        for tight, right in cases.items():
+            with self.subTest(tight=tight):
+                self.assertEqual(assemble_flow.fix(tight), right)
+                self.assertEqual(self.plan(caption=tight)[0], 0 if tight == right else 1)
+        core = lambda path: (lambda t: t[t.index("# --- spacing core:"):t.index("# --- end of spacing core ---")])(path.read_text(encoding="utf-8"))  # noqa: E731
+        mine = HERE.parent / "scripts" / "assemble_flow.py"
+        for other in (HERE.parents[1] / "code-animation-video" / "scripts" / "spacing_check.py", HERE.parents[1] / "video-spec-builder" / "scripts" / "check_video_spec.py"):
+            if other.is_file():
+                self.assertEqual(core(other), core(mine), other.name)
+
+    def test_a_reason_keeps_the_words_and_an_empty_one_does_not(self):
+        self.assertEqual(self.plan(caption="打開Claude的設定", spacing_ok="客戶指定的字幕原句"), (0, []))
+        for empty in ("", "  ", "。"):
+            with self.subTest(empty=empty):
+                code, found = self.plan(caption="打開Claude的設定", spacing_ok=empty)
+                self.assertEqual(code, 1)
+                self.assertIn("spacing_ok 是空的", found[0])
+
+    def test_fix_spacing_changes_only_the_lines_and_the_quoted_sentence(self):
+        shots = [{"shot_id": "S01", "video_mode": "ingredients", "dialogue": "今天用AI做第3集", "prompt": "@teacher says 今天用AI做第3集 with @Voice", "note": "內部v2版"},
+                 {"shot_id": "S02", "video_mode": "ingredients", "prompt": "a desk by a window, nobody speaks", "caption": "原文ABC照抄", "spacing_ok": "客戶指定的原句"}]
+        path = self.write({"shots": shots})
+        before = path.read_text(encoding="utf-8")
+        code, out, _ = call("plan", str(path), "--fix-spacing")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[FIXED] 補上半形空白 S01 dialogue：「今天用AI做第3集」→「今天用 AI 做第 3 集」", out)
+        self.assertEqual(path.read_text(encoding="utf-8"), before.replace("今天用AI做第3集", "今天用 AI 做第 3 集"))      # prompt 裡同一句也改了，其他不動
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["shots"][1], shots[1])
+        self.assertNotIn("[FIXED]", call("plan", str(path), "--fix-spacing")[1])
 
 
 if __name__ == "__main__":
@@ -8206,6 +8333,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/tests/write_sites.js
 cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/write_sites.json" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_WRITE_SITES_JSON_887CB1B871'
 {
  "assemble_flow.py": {
+  "fix_spacing_file | Path.write_bytes": [1, "plan --fix-spacing 指的分鏡檔（技能自己寫的）", "只把 dialogue、caption 與 prompt 裡同一句補上半形空白，其他位元組不變；補完不是合法 JSON 就不寫", "test_fix_spacing_changes_only_the_lines_and_the_quoted_sentence"],
   "assemble | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "assemble | Path.write_bytes": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
   "assemble | Path.write_text": [1, "assemble_report.json", "上一版整套已先移走", "test_a_new_cut_keeps_the_last_one"],

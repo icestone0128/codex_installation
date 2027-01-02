@@ -5,6 +5,9 @@ macOS opens zsh, where an interactive shell does not treat `#` as a comment: a l
 starts with `#` runs a command named `#`, and `command  # note` hands the note to the
 command as extra arguments. So the notes live in the prose around a fence, never inside it.
 Embedded skills and scripts are files, not pasted commands, and are left out.
+
+Not covered: a fence without a language, or with one that is not a shell (`text`, `powershell`), is not read, so a
+command pasted from such a fence is not checked. Give every fence of commands a shell language.
 """
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ import unittest
 from pathlib import Path
 
 PACK = Path(__file__).resolve().parents[2] / "lazy-pack"
-FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})\s*([\w+-]*)\s*$")
+FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})\s*([\w+-]*)(?:[ \t]+[^`]*)?$")   # a fence may carry words after its language
 EMBEDDED = re.compile(r"<!-- BEGIN EMBEDDED_(SKILLS|SCRIPT:[^ ]+) -->.*?<!-- END EMBEDDED_\1 -->", re.DOTALL)
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 SHELLS = ("bash", "sh", "zsh", "shell", "console")
@@ -47,7 +50,7 @@ def trailing_comment(row: str) -> bool:
             quote = None if char == quote else quote
         elif char in "'\"":
             quote = char
-        elif char == "#" and before in " \t;":
+        elif char == "#" and before in " \t;&|()":
             return True
         before = char
     return False
@@ -73,6 +76,27 @@ def comments(body: list) -> list:
     return found
 
 
+def open_here_documents(body: list) -> list:
+    """The closing words of here-documents that begin in this fence and do not end in it.
+
+    A here-document whose text holds a fence of its own ends the outer fence early on the page: what is shown
+    stops halfway and a paste waits for input. The outer fence then needs more backticks than the inner one."""
+    first = next((row.strip() for row in body if row.strip()), "")
+    if first.startswith("#!"):
+        return []
+    closing, left = None, []
+    for row in body:
+        if closing is not None:
+            closing = None if row.strip() == closing else closing
+            continue
+        opened = HEREDOC.search(row)
+        if opened:
+            closing = opened.group(2)
+    if closing is not None:
+        left.append(closing)
+    return left
+
+
 class DetectorTest(unittest.TestCase):
     def test_both_kinds_are_found(self):
         body = ["# 先檢查", "tool check   # 不夠就停", "tool plan"]
@@ -91,7 +115,29 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual([(2, ["ls"])], list(shell_fences(text)))
 
 
+    def test_comments_glued_to_an_operator_or_a_bracket_are_found(self):
+        self.assertEqual(["end of line", "end of line"], [hit[1] for hit in comments(["a &&# note", "(cd x; ls)# note"])])
+
+    def test_a_fence_with_words_after_its_language_is_read_and_does_not_shift_the_next(self):
+        text = "```bash title=\"setup\"\nls  # a\n```\ntext\n~~~bash\npwd\n~~~\n"
+        self.assertEqual([(2, ["ls  # a"]), (6, ["pwd"])], list(shell_fences(text)))
+
+    def test_a_here_document_cut_off_by_an_inner_fence_is_found(self):
+        text = "```bash\ncat > f <<'EOF'\n## title\n```bash\nls\n```\nEOF\n```\n"
+        self.assertEqual([["EOF"]], [open_here_documents(body) for _, body in shell_fences(text)][:1])
+        fixed = "````bash\ncat > f <<'EOF'\n## title\n```bash\nls\n```\nEOF\n````\n"
+        self.assertEqual([[]], [open_here_documents(body) for _, body in shell_fences(fixed)])
+
+
 class HandWrittenFencesTest(unittest.TestCase):
+    def test_every_here_document_ends_inside_its_fence(self):
+        found = []
+        for item in sorted(PACK.glob("*.md")):
+            for line, body in shell_fences(item.read_text(encoding="utf-8")):
+                for word in open_here_documents(body):
+                    found.append(f"{item.name}:{line}: here-document {word} does not end inside this fence")
+        self.assertEqual([], found, "外層區塊改用比內層多的反引號：\n" + "\n".join(found))
+
     def test_no_comment_is_left_inside_a_pasted_shell_fence(self):
         found = []
         for item in sorted(PACK.glob("*.md")):

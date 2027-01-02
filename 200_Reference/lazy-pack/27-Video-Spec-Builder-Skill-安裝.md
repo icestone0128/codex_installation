@@ -236,7 +236,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
   last-updated: "2027-01-02"
 ---
 
@@ -670,7 +670,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; the master list of voices is `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
@@ -1863,7 +1863,7 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 metadata:
   short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
-  version: "1.4.3"
+  version: "1.5.0"
   last-updated: "2026-12-30"
 ---
 
@@ -10779,7 +10779,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - **時間**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暫停頓」；下一鏡的開始 = 上一鏡的結束，中間不留空隙也不重疊（轉場的時間算進前後鏡，或獨立成一鏡）
 - **型別**：A-roll（主線講解）/ B-roll（輔助鏡頭）/ 轉場（獨立成鏡的過場如反白閃屏）
 - **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記。這一格只放元件 ID（多個用 `+` 連接，括號裡可加一句用途）；檔案路徑寫到「素材依賴」，不寫在這裡。照片、實拍、螢幕錄影為主的鏡頭用 `media.*`，要疊字幕、關鍵詞、大字就用 `+` 接疊加層元件（`components-catalog.md` [使用方式]、[實拍與照片]）
-- **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）；兩格裡給觀眾看的中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 章」，字幕跟著旁白走），全形標點旁不留，使用者指定的原句與引文照原樣
+- **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）；兩格裡給觀眾看的中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 章」；旁白文案這一格也是字幕的來源，字幕跟著它走），全形標點旁不留。送進語音引擎的朗讀稿由 `voice-reply` 自己處理：這裡不檢查那一份，也不必為了念法把這兩格的空白拿掉。自己寫的用 `check_video_spec.py --fix-spacing` 直接補；使用者指定的原句與引文照原樣，用 `--allow-tight "<原文>=<理由>"` 或規格旁的 `spacing-allow.txt`（一行一條「原文 = 理由」）放行
 - **期待內容**：這一鏡傳達的具體資訊（資料 / 概念 / 情緒 / 動作），不接受空話
 - **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
 - **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來。用了 `media.*` 的鏡頭要寫取景：預設保持原比例、原取景，整張放進畫面；要裁切、改比例、推近到切掉人或物，在同一句寫明誰要求的（「使用者要求裁成 9:16」「依王老師要求推近到臉」），沒要求就不做；沒寫的檢查程式會擋（保留原取景是常設規則）。使用者給過常設同意的素材，同一句寫「依使用者常設同意：…」引用，不必每支片重問；涵蓋範圍見 `components-catalog.md`〈實拍與照片〉
@@ -10845,7 +10845,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 | 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上（`media.*` 不算）；用了佔位元件 |
 | 實拍與照片（`media.*`） | 一鏡有兩個以上 media 主體（`media.archival-footage` 不算）；畫面描述寫了裁切、改比例、重新取景、拉伸，同一句卻沒寫誰要求的（「使用者／本人／客戶／委託人／業主（的）要求或同意」「Alex 要求」這類英文名字、「王老師的要求」這類帶稱謂的名字、「依 某某 要求／指示」都算；常設同意要在「常設」前面寫是誰的：「依使用者常設同意：…」「（使用者常設同意）」「依 Alex 常設同意」算，「依常設同意」「依先前的常設同意」「依常設之同意」不算；主體和常設之間可以寫時間（「依使用者 2026 年 12 月的常設同意」算），寫了「以外」「撤回」「撤銷」這類排除或收回的字不算；括號裡的逗號不切句；「不裁切」「無裁切」「不拉伸變形」「裁切：無」這類否定不算裁切；「非使用者要求」「未經使用者同意」不算同意）；素材依賴寫「無」（「無，…」也算）；用了 `media.archival-footage` 卻在屏顯文案、畫面描述、素材依賴都找不到明確的出處寫法：出處、來源：／來源加名稱或網址／來源頁、版權、授權：、©、credit、courtesy、畫面提供／提供：，或「畫面：」後面接英文名稱（「左畫面：發射塔」「光線來源在左」「素材：a.mp4」不算）。素材依賴整格是待補標記時，出處這條跟著待補規則走（`--draft` 時警告） | 播影片的 media 元件沒寫入出點：「入點」「出點」「原片 …」「整段」「定格」或原片的時間區間（`00:12–00:22`、`12.0s–22.0s`；寫在聲音檔或旁白後面的區間不算）都算；照片元件不必寫，`media.archival-footage` 只接照片元件時也不必 |
 | A-roll 旁白 | 寫「無」或用省略號 | — |
-| 中英文間距 | — | 旁白文案、屏顯文案（有引號時只看引號裡的字）裡中文貼著英文字母或數字、中間沒有半形空白；程式碼、網址、檔名、算式、色碼不算 |
+| 中英文間距 | 旁白文案、屏顯文案（有引號時只看引號裡的字）裡中文貼著英文字母或數字、中間沒有半形空白（2027-01-02 起會擋；判斷和做片技能的 `spacing_check.py` 是同一段程式：行內程式碼、算式、`{{…}}`、hashtag 不算，網址、路徑、旗標、色碼只有內部不算、兩頭貼著中文照算）。補：`--fix-spacing`；放行：`--allow-tight "<原文>=<理由>"` 或規格旁的 `spacing-allow.txt` | 放行寫法有問題（沒有理由、不是「原文=理由」） |
 | 動效、轉場 | 出現 ms、ease、cubic-bezier 這類動畫參數 | — |
 | 反白閃屏 | 超過 2 次；兩次間隔不到 8s（轉場欄、元件、畫面描述、動效要點都算；同一鏡重複描述同一次不重複算，「不用反白閃屏」不算） | — |
 | TTS | 沒寫男聲或女聲；寫了但還是待定（含只寫一種、後面標待確認，或寫都可以） | 沒寫 `voice-reply` 路線；出現 voice ID |
@@ -11708,27 +11708,140 @@ def text_units(value: str) -> int:
     return len(re.findall(r"[㐀-鿿]", value)) + len(re.findall(r"[A-Za-z0-9]+", value))
 
 
-SPACING_GAP = re.compile(r"(?=[㐀-䶿一-鿿][A-Za-z0-9]|[A-Za-z0-9][㐀-䶿一-鿿])")
-SPACING_EXEMPT = re.compile(r"`[^`\n]*`|(?:https?://|www\.)[^\s\"'「」，。）]+|\$[^$\n]+\$|#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])"
-                            r"|[A-Za-z0-9_./-]*[A-Za-z0-9_]\.(?:md|txt|json|html|js|css|srt|mp4|mov|mp3|wav|png|jpe?g|svg|pdf)(?![A-Za-z0-9])")
+# --- spacing core: the same text in spacing_check.py, check_video_spec.py and assemble_flow.py ---
+CJK = "\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f\U00030000-\U0003134f"
+LATIN = "A-Za-z0-9\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u00b2\u00b3\u00b9\u2070-\u209c"
+MASK, EDGE = "\ue001", "\ue002"       # where something exempt was; the first and last character of a URL, path, flag or colour
+HAS_CJK = re.compile(f"[{CJK}]")
+MISSING = re.compile(f"(?=[{CJK}][{LATIN}{EDGE}]|[{LATIN}{EDGE}][{CJK}])")
+SPANS = re.compile(
+    r"(?P<hide>`[^`\n]*`"                                                       # inline code
+    rf"|\$[^$\n{CJK}]+\$"                                                       # $math$: no Chinese inside
+    r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
+    r"|\{\{[^{}\n]*\}\})"                                                       # {{placeholder}}
+    r"|(?P<unit>(?:https?://|www\.)[!#-&(-;=?-~]+"                              # URL
+    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"  # path
+    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*"                             # command flag
+    rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # hashtag
+
+
+def _masked(text: str) -> str:
+    """`text` with what is exempt masked, the same length: every regular expression here runs in linear time."""
+    def put(m):
+        s = m.group(0)
+        return (EDGE + s[1:-1] + EDGE if len(s) > 1 else EDGE) if m.lastgroup == "unit" else MASK * len(s)
+    return SPANS.sub(put, text)
+
+
+def find(text: str, check: str | None = None) -> list[tuple[int, int]]:
+    """Every (start, end) in `text` where Chinese touches a letter or a digit: the two characters that need a space
+    between. `check`: the same words with more of them masked already (same length)."""
+    check = text if check is None else check
+    if not HAS_CJK.search(check):
+        return []
+    return [(m.start(), m.start() + 2) for m in MISSING.finditer(_masked(check))]
+
+
+def fix(text: str) -> str:
+    """`text` with the missing spaces put in. For strings a skill wrote itself; never for the person's own words."""
+    out, last = [], 0
+    for start, _ in find(text):
+        out.append(text[last:start + 1] + " ")
+        last = start + 1
+    return "".join(out) + text[last:]
+# --- end of spacing core ---
+
+
 SHOWN_QUOTE = re.compile(r"[\"“]([^\"“”\n]+)[\"”]|「([^「」\n]+)」")
+SPACING_ALLOW_FILE = "spacing-allow.txt"       # beside the spec: one `<words as they stand> = <why>` a line
+SPACED_FIELDS = ("旁白文案", "屏顯文案")
 
 
-def unspaced(value: str | None, quoted_only: bool = False) -> list[str]:
+def spacing_reason(why: str) -> bool:
+    """A reason has at least two letters or characters; punctuation, digits and spaces are none."""
+    return sum(1 for c in str(why) if c.isalpha()) >= 2
+
+
+def spacing_allowances(lines) -> tuple[list[tuple[str, str]], list[str]]:
+    """([(words, why)], [what was wrong]) of `<words> = <why>` lines; the last = divides, # starts a comment."""
+    good, bad = [], []
+    for raw in lines:
+        line = str(raw).strip()
+        if not line or line.startswith("#"):
+            continue
+        key, mark, why = line.rpartition("=")
+        if not mark or not key.strip():
+            bad.append(f"「{line}」不是「原文=理由」的寫法，不算放行")
+        elif not spacing_reason(why):
+            bad.append(f"「{key.strip()}」的放行沒有寫理由，不算放行")
+        else:
+            good.append((key.strip(), why.strip()))
+    return good, bad
+
+
+def tight_places(part: str, allow=()) -> list[tuple[int, int]]:
+    """The places of find() that no allowance covers: an allowance covers the places inside its own words."""
+    spans = []
+    for key, _why in allow:
+        at = part.find(key) if key else -1
+        while at >= 0:
+            spans.append((at, at + len(key)))
+            at = part.find(key, at + 1)
+    return [(s, e) for s, e in find(part) if not any(a <= s and e <= b for a, b in spans)]
+
+
+def spaced(part: str, allow=()) -> str:
+    """`part` with one half-width space at every place tight_places() names."""
+    out, last = [], 0
+    for start, _ in tight_places(part, allow):
+        out.append(part[last:start + 1] + " ")
+        last = start + 1
+    return "".join(out) + part[last:]
+
+
+def unspaced(value: str | None, quoted_only: bool = False, allow=()) -> list[str]:
     """Where Chinese touches a Latin letter or a digit with no half-width space between (either order), as short
-    snippets. Code spans, URLs, $math$, colour codes and file names are left out. `quoted_only`: a cell that mixes
-    directions with the words shown on screen (屏顯文案) is read inside its quotation marks when it has any."""
+    snippets, each place shown (「打開Claude Code的設定」 names both). The rule is spacing_check.py's, word for word
+    (the block above is a copy of its core): inline code, $math$, {{placeholders}} and #hashtags are left alone, a URL,
+    a path, a flag and a colour code only on their inside. `quoted_only`: a cell that mixes directions with the words
+    shown on screen (屏顯文案) is read inside its quotation marks when it has any. `allow`: [(words, why)] let through."""
     value = value or ""
     parts = [a or b for a, b in SHOWN_QUOTE.findall(value)] if quoted_only and SHOWN_QUOTE.search(value) else [value]
     out = []
     for part in parts:
-        masked = SPACING_EXEMPT.sub(lambda m: "\ue001" * len(m.group(0)), part)
+        places = tight_places(part, allow)
+        if places and len(part) <= 40:
+            out.append(part.strip())
+            continue
         last = -99
-        for m in SPACING_GAP.finditer(masked):
-            if m.start() - last > 12:
-                out.append(part[max(0, m.start() - 6):m.start() + 8].strip())
-            last = m.start()
+        for s, _ in places:
+            if s - last > 2:
+                out.append(part[max(0, s - 6):s + 8].strip())
+            last = s
     return out
+
+
+def fix_spec_spacing(text: str, allow=()) -> tuple[str, int]:
+    """(the spec with the missing spaces put into its 旁白文案 and 屏顯文案 rows, how many rows changed). Only the row
+    that starts the field is changed (`- 旁白文案：…`), in 屏顯文案 only inside quotation marks when it has any; the
+    words an allowance covers stay. Nothing else in the file moves."""
+    head = re.compile(r"^(\s*" + BULLET + r"\*{0,2}(" + "|".join(SPACED_FIELDS) + r")\*{0,2}\s*[：:]\s*\*{0,2}\s*)(.*)$")
+    lines, changed = text.split("\n"), 0
+    for i, line in enumerate(lines):
+        m = head.match(line.rstrip("\r"))
+        if not m:
+            continue
+        tail = "\r" if line.endswith("\r") else ""
+        value = m.group(3)
+        if m.group(2) == "屏顯文案" and SHOWN_QUOTE.search(value):
+            fresh = SHOWN_QUOTE.sub(lambda q: q.group(0).replace(q.group(1) or q.group(2), spaced(q.group(1) or q.group(2), allow)), value)
+        else:
+            fresh = spaced(value, allow)
+        if fresh != value:
+            lines[i] = m.group(1) + fresh + tail
+            changed += 1
+    return "\n".join(lines), changed
 
 
 def spoken_or_shown(value: str | None) -> str:
@@ -12107,7 +12220,7 @@ def check_narration(s7: list[str], scenes: list[tuple[str, int, float]], rep: Re
 
 
 def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report,
-               draft: bool = False, basic_fields: list[str] | None = None) -> dict:
+               draft: bool = False, basic_fields: list[str] | None = None, allow=()) -> dict:
     text = text.lstrip("﻿")
     lines = text.splitlines()
     info: dict = {"scenes": 0, "duration": None, "narration": None, "_assets": []}
@@ -12323,7 +12436,7 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
                          f"{LAST_LINE_SECONDS:g}s（line_unread），進場和淡出還要佔時間，這一鏡要比 {LAST_LINE_SECONDS:g}s 長")
         # Half-width space between Chinese and English words or numbers: what the viewer reads (captions follow the narration).
         for name, text, quoted in (("旁白文案", said, False), ("屏顯文案", shown_text, True)):
-            gaps = unspaced(text, quoted)
+            gaps = unspaced(text, quoted, allow)
             if gaps:
                 unspaced_cells.append(f"{tag}「{name}」{'、'.join('「' + g + '」' for g in gaps[:3])}{'…' if len(gaps) > 3 else ''}")
         # Narration length, compared with the declared rate after the loop.
@@ -12380,10 +12493,11 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
         rep.warn(f"元件欄有 catalog 以外的文字「{part[:30]}」（{where}，共 {len(tags)} 鏡）；"
                  "是素材就寫到「素材依賴」，是 catalog 沒有的元件就用 broll-abstract.placeholder 並在 § 9 登記")
 
-    if unspaced_cells:
-        rep.warn(f"中文和英文、數字之間沒有半形空白（{len(unspaced_cells)} 格）：" + "；".join(unspaced_cells[:6])
-                 + ("…" if len(unspaced_cells) > 6 else "") + "。自己寫的字補上（「打開 Claude Code 的設定」「第 3 章」）；"
-                 "使用者指定的原句、引文照原樣")
+    if unspaced_cells:          # an error since 2027-01-02 (a warning before): the renderer's own gate stops on the same places
+        rep.error(f"中文和英文、數字之間沒有半形空白（{len(unspaced_cells)} 格）：" + "；".join(unspaced_cells[:6])
+                  + ("…" if len(unspaced_cells) > 6 else "") + "。自己寫的字補上（「打開 Claude Code 的設定」「第 3 章」；"
+                  "--fix-spacing 會直接補進這兩欄）；使用者指定的原句、引文照原樣：加 --allow-tight \"<原文>=<理由>\"，"
+                  f"或在規格旁的 {SPACING_ALLOW_FILE} 一行寫一條「原文 = 理由」（理由是空的不算）")
     if have_no_path:
         where = "、".join(have_no_path[:4]) + ("…" if len(have_no_path) > 4 else "")
         rep.warn(f"「素材依賴」寫了已有素材卻沒有路徑（{where}），§ 5「已有素材」也沒列；補上相對路徑")
@@ -12509,6 +12623,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--draft", action="store_true",
                     help="draft stage: a required cell that is only [待補充] warns instead of failing")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
+    ap.add_argument("--fix-spacing", action="store_true",
+                    help="put the missing half-width spaces into the 旁白文案 and 屏顯文案 rows of the spec (words the skill wrote), then check")
+    ap.add_argument("--allow-tight", action="append", default=[], metavar="WORDS=WHY",
+                    help="words to keep as given although Chinese touches English or a number in them, with the reason (repeatable)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # a non-UTF-8 console must not turn a report into a traceback
         if hasattr(stream, "reconfigure"):
@@ -12527,7 +12645,22 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     rep = Report()
-    info = check_spec(text, catalog, placeholders, rep, draft=args.draft)
+    allow, wrong = spacing_allowances(args.allow_tight)
+    try:
+        listed = (spec_path.parent / SPACING_ALLOW_FILE).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError):
+        listed = []
+    more, more_wrong = spacing_allowances(listed)
+    allow += more
+    for line in wrong + more_wrong:
+        rep.warn("中英文間距的放行：" + line)
+    if args.fix_spacing:
+        fresh, rows = fix_spec_spacing(spec_path.read_bytes().decode("utf-8"), allow)     # the bytes as they are: line ends stay
+        if rows:
+            spec_path.write_bytes(fresh.encode("utf-8"))
+            text = spec_path.read_text(encoding="utf-8")
+            print(f"FIXED {spec_path.name}：{rows} 格旁白文案／屏顯文案補上半形空白", file=sys.stderr)
+    info = check_spec(text, catalog, placeholders, rep, draft=args.draft, allow=allow)
     assets = info.pop("_assets")
     if not args.spec_only:
         check_project_files(spec_path, text, rep, assets)
@@ -14541,36 +14674,89 @@ class CliTests(unittest.TestCase):
 
 
 class SpacingTests(unittest.TestCase):
-    """Chinese touching an English word or a number in what the viewer reads: a warning, never an error."""
+    """Chinese touching an English word or a number in what the viewer reads: an error since 2027-01-02 (a warning
+    before), with three ways out: the space itself (--fix-spacing), or the words kept as given for a reason."""
 
-    def warned(self, narr="無", shown="開張"):
-        text = spec([scene("01", "0.0", "4.0", narr=narr).replace("屏顯文案：開張", f"屏顯文案：{shown}"),
+    def text(self, narr="無", shown="開張"):
+        return spec([scene("01", "0.0", "4.0", narr=narr).replace("屏顯文案：開張", f"屏顯文案：{shown}"),
                      scene("02", "4.0", "10.0", comp="broll-hero.big-number")])
-        rep, _ = run(text)
-        self.assertEqual(rep.errors, [])
-        return [w for w in rep.warnings if "半形空白" in w]
+
+    def found(self, narr="無", shown="開張", allow=()):
+        rep = cvs.Report()
+        cvs.check_spec(self.text(narr, shown), cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep, allow=allow)
+        self.assertEqual([e for e in rep.errors if "半形空白" not in e], [])
+        return [e for e in rep.errors if "半形空白" in e]
 
     def test_all_four_directions_are_reported(self):
         for cell in ("打開Claude", "Claude的設定", "第3", "3章"):
             with self.subTest(cell=cell):
-                self.assertEqual(len(self.warned(shown=cell)), 1)
-                self.assertEqual(len(self.warned(narr=cell + "今天開張")), 1)
+                self.assertEqual(len(self.found(shown=cell)), 1)
+                self.assertEqual(len(self.found(narr=cell + "今天開張")), 1)
 
-    def test_one_warning_names_each_cell(self):
-        found = self.warned(narr="今天用AI做麵包", shown='hero 大字 "第3家店"，accent 色')
+    def test_one_error_names_each_cell(self):
+        found = self.found(narr="今天用AI做麵包", shown='hero 大字 "第3家店"，accent 色')
         self.assertEqual(len(found), 1)
         self.assertIn("Scene 01「旁白文案」「今天用AI做麵包」", found[0])
         self.assertIn("Scene 01「屏顯文案」「第3家店」", found[0])
 
     def test_what_is_written_right_or_is_not_prose_stays_quiet(self):
-        for cell in ("打開 Claude Code 的設定", "第 3 章", "4K 與 MP4、1080p", "見`npm run build`的輸出", "網址https://example.com/a在這",
-                     "檔名是index.html喔", "算$x^2$的值", "主色#FF7A1A很亮", 'hero大字 "第 3 家店"，用accent色'):
+        for cell in ("打開 Claude Code 的設定", "第 3 章", "4K 與 MP4、1080p", "見`npm run build`的輸出", "網址 https://example.com/a 在這",
+                     "檔名是 index.html 喔", "算$x^2$的值", "主色 #FF7A1A 很亮", "#AI工具 #3步驟", 'hero大字 "第 3 家店"，用accent色'):
             with self.subTest(cell=cell):
-                self.assertEqual(self.warned(shown=cell), [])
+                self.assertEqual(self.found(shown=cell), [])
+
+    def test_the_rule_is_the_one_the_film_checks_use(self):
+        """L7：同一句話，三支檢查的答案一樣（之前各寫各的，日期、Node.js、網址、hashtag、旗標各有一支不報或多報）。"""
+        cases = {"2026/12/31截止": "2026/12/31 截止", "用Node.js的": "用 Node.js 的", "看https://example.com/abc的說明": "看 https://example.com/abc 的說明",
+                 "色碼#ff0000的": "色碼 #ff0000 的", "信箱a@example.com的": "信箱 a@example.com 的", "加--strict後": "加 --strict 後",
+                 "到~/Desktop看": "到 ~/Desktop 看", "打開Claude Code的設定": "打開 Claude Code 的設定", "#AI工具": "#AI工具",
+                 "原價$100現在用Claude只要$50": "原價$100 現在用 Claude 只要$50"}
+        for tight, right in cases.items():
+            with self.subTest(tight=tight):
+                self.assertEqual(cvs.fix(tight), right)
+                self.assertEqual(bool(self.found(shown=tight)), tight != right)
+        self.assertIn("「打開Claude Code的設定」", self.found(shown="打開Claude Code的設定")[0])          # 兩處都看得到
+        far = "打開Claude" + "，這一句很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長，最後才是" + "Code的設定"
+        self.assertEqual(len(cvs.unspaced(far)), 3)                                        # 長句：每一處各列一段
+        for other in (SKILL.parent / "code-animation-video" / "scripts" / "spacing_check.py", SKILL.parent / "google-flow-video" / "scripts" / "assemble_flow.py"):
+            if other.is_file():                                                   # 判斷核心是同一段字
+                self.assertEqual(core_of(other), core_of(SCRIPT), other.name)
 
     def test_the_bundled_example_has_none(self):
         rep, _ = run((SKILL / "examples" / "video-spec-spacex.md").read_text(encoding="utf-8"))
-        self.assertEqual([w for w in rep.warnings if "半形空白" in w], [])
+        self.assertEqual([w for w in rep.errors + rep.warnings if "半形空白" in w], [])
+
+    def test_the_command_stops_fixes_or_keeps_words_for_a_reason(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "video-spec.md"
+            before = self.text(narr="今天用AI做麵包，用Node.js的框架", shown='hero 大字 "第3家店"，accent色')
+            path.write_bytes(before.replace("\n", "\r\n").encode("utf-8"))
+            tool = lambda *more: subprocess.run([sys.executable, str(SCRIPT), str(path), "--spec-only", *more],  # noqa: E731
+                                                capture_output=True, text=True, encoding="utf-8")
+            r = tool()
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("ERROR 中文和英文、數字之間沒有半形空白（2 格）", r.stdout)
+            self.assertEqual(path.read_bytes().decode("utf-8"), before.replace("\n", "\r\n"))       # 沒加 --fix-spacing 不改檔
+            r = tool("--allow-tight", "今天用AI做麵包，用Node.js的框架=客戶給的旁白原句", "--allow-tight", "第3家店=")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)                                     # 理由是空的不算
+            self.assertIn("「第3家店」的放行沒有寫理由", r.stdout)
+            self.assertIn("（1 格）", r.stdout)
+            (path.parent / cvs.SPACING_ALLOW_FILE).write_text("# 照原樣\n第3家店 = 招牌上就是這樣寫\n", encoding="utf-8")
+            r = tool("--allow-tight", "今天用AI做麵包，用Node.js的框架=客戶給的旁白原句")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            (path.parent / cvs.SPACING_ALLOW_FILE).rename(path.parent / "unused.txt")
+            r = tool("--fix-spacing", "--allow-tight", "Node.js的框架=產品名照官方寫法")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("FIXED video-spec.md：2 格", r.stderr)
+            after = path.read_bytes().decode("utf-8")
+            self.assertEqual(after, before.replace("今天用AI做麵包，用Node.js的框架", "今天用 AI 做麵包，用 Node.js的框架")
+                             .replace('"第3家店"，accent色', '"第 3 家店"，accent色').replace("\n", "\r\n"))   # 引號外的指示不動
+            self.assertEqual(tool("--allow-tight", "Node.js的框架=產品名照官方寫法").returncode, 0)
+
+
+def core_of(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    return text[text.index("# --- spacing core:"):text.index("# --- end of spacing core ---")]
 
 
 if __name__ == "__main__":

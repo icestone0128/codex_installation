@@ -351,7 +351,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
   last-updated: "2027-01-02"
 ---
 
@@ -785,7 +785,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; the master list of voices is `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
@@ -1548,7 +1548,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.43.2"
+  version: "0.43.4"
   last-updated: "2027-01-02"
 ---
 
@@ -1718,7 +1718,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 ## 判斷與規則
 
 - **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；同一個指令已經做好片子又再跑，也以 3 停下，真的要重抽才加 `--again`（會再付一次）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。任務已建立（已計費）、片子還沒到手是 exit 5（不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
-- **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。送出結果不明以 7 結束、不重送，先到 kie.ai 後台查任務（`kie_suno.py` 同）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
+- **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。送出結果不明以 7 結束、不重送，先到 kie.ai 後台查任務（`kie_suno.py` 同）。分不出眼前這一鏡（或這首歌）是不是付過的那一個時不送、以 1 結束，訊息會說怎麼指定（影片 `--paid-as`、歌 `--again`，都要先問使用者）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
 - **讀音換字**：`ming_tts.py`、`breezyvoice_tts.py`、`drama3_tts.py` 合成前套用 `pron_rules.json` 裡這個引擎的 `auto` 規則（只改送進模型的文字，參考音逐字稿不換，`MEDIA_KIT_PRON_RULES=0`／`false`／`off`／`no` 關掉）；`auto: false` 的只列成建議，由人看語境。**行為改變（0.25.0）**：使用者自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json` 以前只用在 `film_mac` 的讀音自審，現在標 `auto: true` 的條目也會在這三個引擎合成前自動換字。內建規則表壞掉時合成停下（不會沒換字就念）。`film_mac` 把同一份規則（只取短片會用到的引擎、一律不自動換）併進上游 `pron_guard` 的自審。
 - **工具評估**：MiniMax 與 Kie.ai 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。程式會擋（`tool_eval_gate.py`）：`minimax_h3.py run／regen` 與 `kie_suno.py submit／replace` 加 `--yes` 時，從 `--out`（與 `--shot`、歌詞檔、任務檔）往上找這份檔案（找到專案根，也就是有 `AGENTS.md`、`.git` 或 `HANDOFF.md` 的那層就停，不撿上層別專案的），或用 `--tool-evaluation <檔案或資料夾>` 指定，跑共用驗證腳本，並要求 `gen-minimax-h3-cloud`（MiniMax）或 `audio-song-generation`（Kie.ai）那一列是 `selected` 或 `fallback`；不通過就 `STOP：` 並以 6 結束，不送出。用過的評估記在 `meta.json`／任務檔，`regen`、`replace` 自動沿用。不是影片工作的單首歌，`kie_suno.py` 加 `--not-for-video`。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
@@ -2710,13 +2710,22 @@ python3 "$K" poll --out out/sd25                                  # 不用 --yes
 - 擋下時印出的範本列裡有 `<…>` 佔位文字，原樣貼上一定驗證不過，要改成這支片的理由與使用者同意的價格。
 - 加 `--yes` 時依序擋下：沒有 key（`NO_KEY`，exit 2）、`TOOL_EVALUATION.md` 沒過，或 `paid-seedance-kie` 這一列沒寫、寫成 `excluded`／`fallback`，只有 `selected` 放行（exit 6，訊息會印出要加的那一列）、Kie.ai 點數不夠整批（exit 1）。三關都在第一次上傳之前，擋下就是沒送出、沒扣款。
 - 送件模式：有台詞而且 spec 有 `audio.voice_ref`（或 `audio.fixed`）→ 參考模式（首幀當參考圖、角色參考音只當音色）；有台詞但沒有參考音 → 擋下，角色真的沒有參考音才在 spec 寫 `"self_voice": true`；沒有台詞 → 首幀模式。Kie.ai 規定首幀與參考素材不能混用，所以參考模式的首幀不會被釘成第 0 格，提示詞改成要求照首幀構圖開場。
-- 送過的鏡記在 `<out>/tasks.json` 的 `shots`（點數與工具評估記在 `about`；舊格式的檔照樣讀得懂）。鏡名是 `spec.json` 所在的資料夾名，不能用 `_`、`.` 開頭或含 `=`、`:` 這類字；同一批裡同名、只差大小寫或重複的 spec，估價前就擋。
+- 送過的鏡記在 `<out>/tasks.json` 的 `shots`（點數與工具評估記在 `about`；舊格式的檔照樣讀得懂）。鏡名是 `spec.json` 所在的資料夾名，不能用 `_`、`.` 開頭或含 `=`、`:` 這類字；同一批裡同名、只差大小寫或字的寫法、重複的 spec、同一份 spec 經連結用了兩個名字，估價前就擋。新鏡的 spec 讀不出來或格式不對，整批以一句 `STOP：` 結束，不估價也不送。
 - 每一鏡送出後是下面其中一種，重跑同一個 `submit` 時各自處理：
   - **送出了**（有任務編號）：不再送，用 `poll` 取回。
   - **被拒收**（點數不夠、限速、內容被拒）或**沒有送到**（連不上）：沒有建立任務、沒有扣點；處理好原因，重跑同一個指令就會送。
   - **結果不明**（見下一條）：不再送。
   - **任務失敗**（Kie.ai 收下後沒做成）：不再送；要重送先刪掉 `shots` 裡那一鏡，會再收一次，先問過使用者。
-- **認的是內容，不是位置**：專案搬家、改資料夾名（連鏡的資料夾也算）、從捷徑進去、雲端硬碟換掛載點之後再跑，內容（spec、提示詞與設定、首幀、參考音）相同就是「已送過」，不再送。同一個鏡名但內容不同時不送、以 1 結束並說哪裡不同：真的是另一鏡就取別的資料夾名；同一鏡改過要重做，先確認舊的取回了，再告訴使用者價格、取得同意、刪掉 `shots` 裡那一鏡。不要為了讓它送出而換 `--out`，會再付一次。（2027-01-02 以前的紀錄沒有內容可比：同名一律算已送過，改了鏡的資料夾名就認不出來。）
+- **認的是內容，不是位置**：專案搬家、改資料夾名（連鏡的資料夾也算）、從捷徑進去、雲端硬碟換掛載點之後再跑，內容（spec、提示詞、秒數、首幀、參考音）相同就是「已送過」，不再送。同一個鏡名但內容不同時不送、以 1 結束並說哪裡不同：真的是另一鏡就取別的資料夾名；同一鏡改過要重做，先確認舊的取回了，再告訴使用者價格、取得同意、刪掉 `shots` 裡那一鏡。不要為了讓它送出而換 `--out`，會再付一次。
+  - **解析度不算在「是哪一鏡」裡**：同一鏡換 `--resolution`（同名或改過名都一樣）不送、以 1 結束並說解析度不同；要照新解析度重做，照上面「同一鏡改過要重做」的做法。
+  - **重新編號**（中間插入一鏡：付過的 S07 變成 S08、新鏡叫 S07；或幾鏡互換、輪換）認得：S08 不再送、片子仍以 `S07.mp4` 取回，新的那一鏡要取一個沒用過的名字才會送。這時訊息會寫「不要刪紀錄」：刪了，改過名的那一鏡會被當成新鏡再付一次。
+  - **內容相同的兩個鏡**（同一段話拍兩次）各算各的：付過的那一鏡還在原本的名字下，另一個就是第二鏡，會估價、送出（用萬用字元送整個資料夾時，備份用的複本也算第二鏡）。
+  - **分不出來就不送**（以 1 結束，訊息寫明原因與下一步，不估價）：
+    - 付過的名字底下現在那份 spec 讀不出來（寫到一半、空檔、格式不對、沒有權限）：分不出眼前這一鏡是它改了名字還是第二鏡。把那個檔修好或移到別處再跑。
+    - 旁邊沒有付過的那個名字（或它已經是別的鏡），但紀錄上的位置還留著一份相同的（專案複製成新版、搬家後舊的沒刪、另一個場次資料夾放了同內容的鏡）：當成改名，不送。真的要同樣內容再拍一次，把那一鏡的資料夾複製到旁邊、兩鏡並存，再跑。
+    - 對得上同一筆紀錄的鏡比紀錄多，而且沒有一鏡還叫紀錄上的名字（付過的 S07 改名 S09，旁邊還有同內容沒送過的 S08；不管這一批有沒有把兩鏡都列進來）：訊息會列出這幾鏡。**先問使用者哪一鏡是付過的**，再加 `--paid-as <那一鏡現在的名字>=<tasks.json 裡的名字>` 重跑（例如 `--paid-as S09=S07`）；那一鏡不再送，其餘的當第二鏡估價、送出。也可以把付過的那一鏡改回紀錄上的名字。
+  - 改過名的鏡原本的任務失敗時，會說沒有片子可取、要重送先刪紀錄；同內容另有一筆成功的紀錄時，以成功的那一筆為準。被拒收（沒扣點）的鏡改名後送出成功，舊名字那筆沒扣點的紀錄會自動拿掉。
+  - **2027-01-02 以前的紀錄**沒有存內容，只比得了紀錄裡的提示詞與秒數：對得上就算同一鏡（改名也認得，但首幀重畫看不出來）；對不上就不送、說哪裡不同。連提示詞都沒有的紀錄：同名一律算已送過，改了鏡的資料夾名就認不出來。
 - **送出後沒收到回應時不重送**：每一鏡送出前先記 `submitting`；逾時、斷線、回應只來一半、HTTP 408／5xx／轉址、回應裡沒有任務編號，都記成 `submit-unknown`，以 7 結束，後面的鏡也不送（別的程序正在送的鏡會照實說「正在送」，等它做完就好）。任務可能已經建立並扣點，這個資料夾之後的 `submit` 都會擋（exit 1），直到查清楚：到 kie.ai 後台的任務紀錄找時間對得上的任務，用 `poll --out <out> --task <鏡>=<任務編號>` 接回來（會核對模型、提示詞、秒數與建立時間，對不上就不收）；後台確定沒有，才刪掉 `shots` 裡那一鏡再送。「暫時查不到」不等於沒有這個任務。兩個程序同時送同一鏡，只有一個會送出（鎖在這台電腦，擋不住另一台）。
 - **結束碼**：`submit` 0 全部送出、1 有鏡沒送（訊息寫明原因與下一步）、5 送出了但紀錄寫不進去（會印任務編號，記下來）、7 結果不明。`poll` 0 全部拿到、1 有鏡失敗、還在做或還沒送，5 片子做好了還沒拿到，或 Kie.ai 沒有回狀態（不要重送，再跑一次 `poll`；收到的檔不完整時另存成 `<鏡>.unchecked.mp4`）、7 有鏡的送出結果還沒查清楚；另外沒有金鑰是 2、金鑰格式不對或每一鏡都被拒絕（金鑰失效）是 1，紀錄都不動。一鏡查不到或沒有權限（403）不影響其他鏡。
 
@@ -2949,6 +2958,7 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3；�
 ```
 
 - 每次送出生 2 版。不滿意先改曲風再抽，換 `--tag a2`，每次送出前都再報一次點數。
+- **同一首不會不知不覺付兩次**：送出前會比對歌詞與設定（曲風、不要的元素、性別、秒數、模型；歌名與標籤不算），`--out` 裡，或和它同一層的其他資料夾裡（資料夾改了名字），已經有送過同樣內容的任務檔，就 `STOP：`、不估價也不送，並說那一份是還沒取回、已經做好還是失敗了。歌詞和設定都沒改、就是要再抽一次時，會再付一次點數：先告訴使用者、取得同意，再加 `--again`（連同新的 `--tag`）。那一份的送出結果還不明時，加 `--again` 也不送，先照下一條查清楚；`--out` 裡有讀不出來的任務檔也先停。**認不得的情況**：整個資料夾搬到別的地方（不在同一層）之後，用原本的 `--out` 再跑會被當成新的一首、再付一次。任務檔跟著資料夾走，搬家後 `--out` 要指到新位置；同一層的資料夾超過 200 個時也不往旁邊找。
 - **送出後沒收到回應時不重送**（`submit` 和 `replace` 都一樣）：逾時、斷線、回應只來一半、HTTP 408／5xx 或回應裡沒有任務編號，任務檔記 `submit-unknown`、以 7 結束，同一個 `--tag` 不會再送；也不要換 `--tag` 重送，會再付一次。到 kie.ai 後台的任務紀錄找時間對得上的任務，用 `poll <任務檔> --task-id <任務編號>` 接回來（會核對模型、歌名、歌詞與建立時間，也不收別首歌的）；後台確定沒有，才把任務檔移走再送。被拒收或沒有送到的（exit 1，訊息會寫「沒有扣點」）處理好原因就重跑同一個指令。`poll` 以 5 結束表示歌做好了還沒全部拿到，或 Kie.ai 沒有回狀態：不要重送，再跑一次 `poll`；沒有金鑰或金鑰失效是 1，紀錄不動。
 - 金鑰由使用者本人存：在 kie.ai 建立 API key 並複製後，執行 `kie_suno.py save-key --from-clipboard`，再 `key-check`。Agent 不經手金鑰內容。
 
@@ -2964,7 +2974,7 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - 來源一定是已經 `poll` 成功的那份任務檔，`--version` 必填，是定稿那一版（`_v1` 是 1、`_v2` 是 2）。網頁（1b）做的歌沒有任務檔，不能用這個指令。預設的演唱描述是照國語歌寫的，其他語言的歌用 `--prompt` 換掉。
 - **時間是歌曲時間**：`--start`／`--end` 從 `--version` 那一版下載下來的原檔（`_vN.mp3`）的 0 秒算起；不是影片時間，也不是剪接過、改過前奏的定稿檔。影片和歌差一段前奏，弄錯會換到別句。範圍至少 10 秒（Kie.ai 規定），知道整首長度時超過一半也擋。範圍對齊小節線、把要改的字包在中間。
 - `window.txt` 放**範圍內的每一句**（只給要改的那句，人聲會跑到別處），整段只用 Verse 類標籤（上游實測窗內放 `[Breakdown]` 這類標籤會唱慢、句子往後掉，腳本會提醒）。範圍從副歌接主歌的地方開始時，Suno 常整段不開口，標籤改寫成要它第一拍就開口的 Verse，例如 `[Rap Verse: vocals enter on beat one, no pause]`。要改的字直接寫同音常用字。`--swap 原句=新句` 同步改送去的全曲歌詞，同一句出現多次時會全部換，腳本會提醒。字幕檔照樣寫正確的字。同一個字抽了好幾版都唱錯時，換同音字沒用，改一個押同韻的詞。
-- **點數先報**：腳本不知道價格（2027-01-02 官網標 5 點，真的重唱 20.0–30.5 秒一次也扣 5 點；生一首扣 12 點）。價格會變，送出前還是先看 kie.ai 的 Suno API 頁（`kie.ai/suno-api`）上 Replace Section 標的點數，沒有再查價目頁（`/pricing` 目前沒有這一項），把看到的數字報給使用者；兩頁都查不到就照實說價格未知。使用者同意才加 `--yes`。送出前後各跑一次 `key-check`，事後再報實際用量。
+- **點數先報**：不加 `--yes` 時腳本印「約 5 點」（2027-01-02 官網標 5 點，真的重唱 20.0–30.5 秒一次也扣 5 點；生一首扣 12 點）。這是寫在程式裡的數字，價格會變，送出前還是先看 kie.ai 的 Suno API 頁（`kie.ai/suno-api`）上 Replace Section 標的點數，沒有再查價目頁（`/pricing` 目前沒有這一項），把看到的數字報給使用者；兩頁都查不到就說這是 2027-01-02 的數字。使用者同意才加 `--yes`。送出前後各跑一次 `key-check`，事後再報實際用量。
 - **挑版**：候選要在**最終混音**上逐句切窗聽寫（分軌上對了，混音裡可能還是錯；聽寫照全域 STT 路線走 Groq 優先，每句前後各多留約 0.3 秒），句與句之間的空檔也要單獨聽，Suno 可能在那裡多唱聲音。Suno 常從範圍前 6–10 秒就開始和原版不同，所以範圍前面那幾句也要一起比。
 - **接回定稿**：饒舌對決的歌照上游一律用對決範本的 `splice_resing.py` 接回（接點自動搬到兩版都沒在唱的空隙、窗頭窗尾各自對拍子、伴奏音量補平，報告「接完拍子差」要 ≤ 3 ms、「接點還在字上」的逐一聽；Mac 用 `film_mac.py tool <對決資料夾> splice_resing.py <plan.json>`，plan.json 裡的路徑相對它自己的資料夾，2026-11-28 實跑過），接完跑 `gap_check.py` 比人聲有沒有接出空洞；候選先用 `resing_lines.py` 逐句比（Mac 是 `media-asset-kit` 的替身）。下面的 ffmpeg 手工接法給沒有對決範本的一般歌。新版只有重唱範圍內能用，範圍外 Suno 會重生、和定稿不同，所以不能整首替換。接法是**人聲連同音樂整段換**：在範圍內挑出真正需要的那一段（不必是整個範圍），用候選的完整混音蓋回定稿，兩端各做約 25–30 毫秒的交叉淡化；接之前先比兩版的低頻包絡，把時間差對到 10 毫秒以內。第一次一律用這種接法，不要先只換人聲分軌：人聲軌裡常混著音樂底，只換人聲會在停頓處留下無聲的破洞。照下方〈交出試聽前〉檢查或人耳聽接點沒過時，才改用原專案教學的做法（2026-11-15 定案的順序）：`media_kit.py stems` 分出定稿與候選的人聲、伴奏，同一段改用「定稿原本的伴奏分軌＋候選的人聲」取代原混音，兩端一樣交叉淡化、時間差對到 10 毫秒以內，接完重跑〈交出試聽前〉，特別看停頓處有沒有破洞。這種接法沿用定稿的伴奏，只能用在長度沒變、或已照下方用 `atempo` 放回原拍子的候選；整首要少幾小節的情況只能用第一種接法。兩種接法都沒過，照下方〈接點怎麼選〉最後一句停手。本 skill 沒有接回工具，照這幾點用 ffmpeg 做。
 - **長度變了怎麼處理**：候選唱得比原版快、提早進下一句時，就在原版同一句的位置接回去，整首會少那幾小節，接點之後的字幕與鏡頭要整段往前移、重新對齊。只差一點點時，也可以把那段稍微變速（±6% 以內，用 ffmpeg `atempo` 這類不改音高的變速）放回原本的拍子，時間軸就不用動。明顯唱得比原版慢的候選不要硬接，換另一版或再抽。長度沒變時，範圍外的字幕與鏡頭都不動，影片只要重拍唱到改動句的對嘴鏡。
@@ -4586,8 +4596,8 @@ _PART_OF_MANY = re.compile(r"([一二三四五六七八九十百]+)點([一二�
 # A transcriber may write simplified characters, and voice-reply's rules look at the traditional ones around a number.
 # These are all the ones it looks at (test_number_compare.py compares them with its file); both sides go through this.
 _TRADITIONAL = str.maketrans(
-    "来个传伤亿儿内两创单国圆场块学专对层师帐币几张后庆战拨摄数于时会条楼机栏欧岁历气温满热当发码礼种笔节约级组统线编圣万号亲订计话诞课请证议负轮连过达镑钟门开间只双电页项预颗题类余验点务标减测叠给习举华论变资选腾体戏转倾仅价夹写弯损断东现纸经纬练总旧试针错顺",
-    "來個傳傷億兒內兩創單國圓場塊學專對層師帳幣幾張後慶戰撥攝數於時會條樓機欄歐歲歷氣溫滿熱當發碼禮種筆節約級組統線編聖萬號親訂計話誕課請證議負輪連過達鎊鐘門開間隻雙電頁項預顆題類餘驗點務標減測疊給習舉華論變資選騰體戲轉傾僅價夾寫彎損斷東現紙經緯練總舊試針錯順")
+    "来个传伤亿儿内两创单国圆场块学专对层师帐币几张后庆战拨摄数于时会条楼机栏欧岁历气温满热当发码礼种笔节约级组统线编圣万号亲订计话诞课请证议负轮连过达镑钟门开间只双电页项预颗题类余验点务标减测叠给习举华论变资选腾体戏转倾仅价夹写弯损断东现纸经纬练总旧试针错顺冻动区报库从户拟业检净涨为获产积签结维临处亏复视设车邻长顶头额显",
+    "來個傳傷億兒內兩創單國圓場塊學專對層師帳幣幾張後慶戰撥攝數於時會條樓機欄歐歲歷氣溫滿熱當發碼禮種筆節約級組統線編聖萬號親訂計話誕課請證議負輪連過達鎊鐘門開間隻雙電頁項預顆題類餘驗點務標減測疊給習舉華論變資選騰體戲轉傾僅價夾寫彎損斷東現紙經緯練總舊試針錯順凍動區報庫從戶擬業檢淨漲為獲產積簽結維臨處虧複視設車鄰長頂頭額顯")
 
 
 def comparable(text: str) -> str:
@@ -10468,6 +10478,11 @@ clear answer; the task file says "submit-unknown" and the same --tag is not sent
 Kie.ai's own task list). poll ends with 5 when the song is made and paid for but not here, or Kie.ai does not say how it
 stands: run poll again, never send again.
 
+A song is also told by its lyrics and settings (song_content()), not only by its --tag: submit stops when a task file in
+--out, or in a folder next to it, was sent with the same ones, whatever its tag. Drawing the same song once more on
+purpose costs again and takes --again, after the user agreed. A folder that was moved somewhere else is not found: see
+references/song-vocals.md.
+
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 Nothing is sent and nothing is charged unless --yes is given: submit and replace first print the
 estimate and exit 3, and the agent must show it to the user before re-running.
@@ -10489,6 +10504,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import getpass
+import hashlib
 import http.client
 import json
 import math
@@ -10514,6 +10530,8 @@ API = "https://api.kie.ai/api/v1"
 UA = "Mozilla/5.0"
 # upstream note, 2026-10: one submit = 2 versions, about 12 credits; re-check on kie.ai pricing
 CREDITS_PER_SUBMIT = 12
+# 2027-01-02: the Suno API page shows 5 credits for Replace Section, and a real 20.0-30.5 s window was charged 5
+CREDITS_PER_REPLACE = 5
 STYLE_LIMIT = 1000
 EXIT_NEEDS_YES = 3
 ROUTE = "audio-song-generation"
@@ -10847,6 +10865,58 @@ def refuse_existing(task_file: Path) -> None:
                      "直接用它，不用再送；另外再抽一版要再付一次點數，先告訴使用者、取得同意（做法見 references/song-vocals.md）。")
 
 
+SONG_KEYS = ("lyrics", "style", "negative_tags", "vocal_gender", "duration", "model")
+NEAR_MOST = 200          # folders next to --out that are looked into
+
+
+def song_content(task_input) -> str | None:
+    """What makes two submits the same song: the lyrics and the settings Suno sings them with, not the title or the tag.
+    None for what is no submit (a replace, a record without its input)."""
+    if not isinstance(task_input, dict) or not task_input.get("lyrics") or "task_id" in task_input:
+        return None
+    told = {k: task_input.get(k) for k in SONG_KEYS}
+    return hashlib.sha256(json.dumps(told, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def refuse_same_song(task_file: Path, content: str, again: bool) -> None:
+    """The same lyrics and settings were sent before under another tag, or from this folder before it got another name:
+    sending them again pays again. Stops unless the user asked for one more draw (--again); a send whose answer never came
+    stops in any case. A task file here that cannot be read stops too: it may be this very song."""
+    out = task_file.parent
+    here = sorted(out.glob("*.json")) if out.is_dir() else []
+    near = []
+    with contextlib.suppress(OSError):
+        folders = [d for d in sorted(out.resolve().parent.iterdir()) if d.is_dir() and not d.name.startswith(".")]
+        if len(folders) <= NEAR_MOST:
+            near = [f for d in folders if not (out.is_dir() and os.path.samefile(d, out)) for f in sorted(d.glob("kie_task_*.json"))]
+    for other in [*here, *near]:
+        if other.name == task_file.name and other in here:
+            continue
+        try:
+            task = json.loads(other.read_text(encoding="utf-8"))
+            same = (song_content(task.get("input")) or task.get("content")) == content
+            why = unsettled(other, task) if same else None
+        except (OSError, ValueError, AttributeError) as err:
+            if other in here and other.name.startswith("kie_task_"):
+                raise SystemExit(f"STOP：{other} 讀不出內容（{type(err).__name__}），看不出它是不是同一首、付過錢沒有。沒有送出、沒有扣點；先還原這個檔，"
+                                 "或到 kie.ai 後台的任務紀錄核對後把它移到別處再送。") from None
+            continue
+        if not same:
+            continue
+        if why:
+            raise SystemExit(f"STOP：同樣的歌詞與設定已經送過一次，而且{why}。這次沒有送出、沒有扣點。")
+        if again:
+            print(f"[kie_suno] 同樣的歌詞與設定在 {other} 送過；這次是使用者同意的再抽一次（--again），會再付一次點數", flush=True)
+            continue
+        have, state = task.get("taskId"), task.get("state")
+        how = (f"任務失敗了（{(task.get('raw') or {}).get('failMsg') or '沒有說原因'}），沒有歌可以取回" if state == "fail" else
+               f"已經做好（{'、'.join(task.get('files') or []) or '檔名見任務檔'}），直接用它" if state == "success" else
+               f"已扣點、還沒取回，先跑 poll {paid_tasks.shown(other)}")
+        raise SystemExit(f"STOP：同樣的歌詞與設定已經送過一次（{other}，任務 {have}）：{how}。這次沒有送出、沒有扣點。"
+                         "同一首真的要再抽一次，會再付一次點數：先把點數告訴使用者、取得同意，再加 --again 重跑"
+                         "（做法見 references/song-vocals.md）。")
+
+
 def send(task_file: Path, body: dict, record: dict) -> int:
     """Take the task file's name, write down that the request goes out, send it once, and write down what came back."""
     key = require_key()
@@ -10957,6 +11027,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
         "lyrics": lyrics, "style": style, "negative_tags": negative,
         "vocal_gender": args.gender, "duration": args.duration,
     }
+    refuse_same_song(task_file, song_content(task_input), args.again)
     if not args.yes:
         print(f"ESTIMATE 一次送出生 2 版，約 {CREDITS_PER_SUBMIT} 點（上游 2026-10 數字，實際以 kie.ai 為準）。"
               f"歌名「{args.title}」、{args.gender}、{args.duration} 秒、模型 {args.model}。使用者同意後加 --yes。")
@@ -10966,7 +11037,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
     if stop:
         return stop
     return send(task_file, {"model": "ai-music-api/generate", "input": task_input},
-                {"input": task_input, "tool_evaluation": evaluation})
+                {"input": task_input, "content": song_content(task_input), "tool_evaluation": evaluation})
 
 
 def build_replace_input(source: dict, version: int, start: float, end: float,
@@ -11038,8 +11109,8 @@ def cmd_replace(args: argparse.Namespace) -> int:
     task_file = source_file.parent / f"kie_task_{tag}.json"
     refuse_existing(task_file)
     if not args.yes:
-        print(f"ESTIMATE 局部重唱的點數本腳本不知道：先看 {PRICING_URLS[0]} 上 Replace Section 標的點數"
-              f"（沒有再查 {PRICING_URLS[1]}），把數字報給使用者；兩頁都查不到就照實說價格未知（上游經驗是每次回 2 版）。"
+        print(f"ESTIMATE 局部重唱一次約 {CREDITS_PER_REPLACE} 點（2027-01-02 官網標示，實際重唱一次也扣這個數；每次回 2 版）。價格會變：送出前先看 "
+              f"{PRICING_URLS[0]} 上 Replace Section 標的點數（沒有再查 {PRICING_URLS[1]}），把看到的數字報給使用者；兩頁都查不到就說這是 2027-01-02 的數字。"
               f"來源 {source_file.name} 第 {args.version} 版、歌曲時間 {task_input['infill_start_s']}–{task_input['infill_end_s']} 秒"
               f"（不是影片時間）。只有重唱範圍內那段能接回定稿。使用者同意後加 --yes。")
         print(LICENCE_NOTE)
@@ -11184,8 +11255,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--duration", type=positive, default=120, help="秒數，預設 120")
     p.add_argument("--model", default="V6")
     p.add_argument("--out", required=True, help="輸出資料夾")
-    p.add_argument("--tag", default="a1", help="同一首重抽時換標籤，例如 a2")
+    p.add_argument("--tag", default="a1", help="同一首重抽時換標籤，例如 a2（歌詞與設定都沒改的再抽，還要加 --again）")
     p.add_argument("--yes", action="store_true", help="使用者確認點數後才加")
+    p.add_argument("--again", action="store_true", help="同樣的歌詞與設定已經送過，使用者同意再付一次點數、再抽一次時才加")
     add_evaluation_args(p)
     p.set_defaults(func=cmd_submit)
 
@@ -11261,7 +11333,15 @@ Kie.ai took and then failed is not resent unless its entry in tasks.json is remo
 
 A shot that was paid for is told by what was sent for it (content_of()), not by where its spec lies: after the project was
 moved, renamed or opened through a link it is still "already submitted", also when its own folder got another name. Another
-spec under the name of a shot that was paid for is not sent either.
+spec under the name of a shot that was paid for is not sent either. The resolution is no part of what a shot is: the same
+shot asked for at another resolution is not sent, and that is said (exit 1).
+
+Where that cannot be told, nothing is sent and the reason is said (exit 1), rather than paying twice (whose()):
+  - the spec now lying under the name that was paid for cannot be read: mend it or move it away, then run again;
+  - the spec on record is still somewhere else with the same content, and there is no shot of the old name next to this one
+    (a copy of the project, or a move that left the old one behind);
+  - more shots hold what was paid for than there are records, and none of them has the name on record: the user says which
+    one was paid for with --paid-as <the shot's name now>=<the name on record>; the others are then shots of their own.
 
 A shot is known by the name of its folder (or of its spec file). Names that differ only in capitals are one name on a Mac
 and stop the batch, as do the same spec twice and names tasks.json or a file could not hold (see name_problem()).
@@ -11379,10 +11459,16 @@ def names_problem(specs: list[Path], recorded=()) -> str:
     if twice:
         return (f"{'、'.join(twice)} 在這一批出現不只一次（同一份 spec 寫了兩次，或兩個鏡同名、只差大小寫）。一個名字只記一個任務，會多付錢又找不回"
                 "前一個：拿掉重複的；真的是不同的鏡就改資料夾名")
+    files: dict[str, list[str]] = {}
+    for p, n in zip(specs, names):
+        files.setdefault(os.path.realpath(Path(p).expanduser()), []).append(n)
+    linked = [" 和 ".join(g) for g in files.values() if len(g) > 1]
+    if linked:
+        return (f"{'、'.join(linked)} 是同一份 spec（其中一個是連結或捷徑），送兩次就付兩次：只留一個名字再跑")
     near = [f"{n}（已有 {old}）" for n in names for old in recorded if old != n and same_name(old) == same_name(n)]
     if near:
-        return (f"{'、'.join(near)} 和 tasks.json 裡的鏡只差大小寫，片子會寫到同一個檔。是同一鏡就把資料夾名改回 tasks.json 裡的寫法，"
-                "已付費的不會再送；真的是另一鏡才取別的名字")
+        return (f"{'、'.join(near)} 和 tasks.json 裡的鏡只差大小寫或字的寫法（同一個字有兩種存法，例如 é），片子會寫到同一個檔。是同一鏡就把資料夾名改回 "
+                "tasks.json 裡的寫法，已付費的不會再送；真的是另一鏡才取別的名字")
     return ""
 
 
@@ -11496,30 +11582,178 @@ def content_of(path: Path, plan: dict) -> dict:
             "files": {k: sha(Path(f).read_bytes()) for k, f in plan["files"].items() if Path(f).is_file()}}
 
 
+RESOLUTIONS = ("480p", "720p", "1080p", "4k")
+SETTINGS = ("解析度", "設定")      # what_differs(): the same shot, only asked for in another way
+
+
 def what_differs(entry: dict, content: dict, plan: dict) -> str | None:
-    """"" when the shot on record was made from the same; else what is not the same; None when the record does not tell
-    (from before 2027-01-02)."""
-    told = entry.get("content")
+    """"" when the shot on record was made from the same; one of SETTINGS when it is the same shot and only how it is asked
+    for differs; else what is not the same; None when the record does not tell. A record from before 2027-01-02 has no
+    content: it tells by its prompt and seconds, and not at all when it has no prompt."""
+    told, now = entry.get("content"), plan["request"]["input"]
     if not isinstance(told, dict):
-        return None
+        if isinstance(entry.get("prompt"), str) and entry["prompt"] != now["prompt"]:
+            return "提示詞"
+        if isinstance(entry.get("seconds"), (int, float)) and entry["seconds"] != plan["seconds"]:
+            return "秒數"
+        return "" if isinstance(entry.get("prompt"), str) else None
     for field, was in (told.get("files") or {}).items():
         if content["files"].get(field, was) != was:
             return "參考音" if "audio" in field else "首幀"
-    if content["spec"] == told.get("spec") or content["request"] == told.get("request"):
+    if content["request"] == told.get("request"):
         return ""
-    return "提示詞" if entry.get("prompt") != plan["request"]["input"]["prompt"] else "秒數" if entry.get("seconds") != plan["seconds"] else "設定"
+    body = {k: v for k, v in now.items() if k not in plan["files"]}
+    if any(sha({"model": plan["request"]["model"], **body, "resolution": r}) == told.get("request") for r in RESOLUTIONS):
+        return "解析度"
+    if content["spec"] == told.get("spec"):
+        return ""
+    return "提示詞" if entry.get("prompt") != now["prompt"] else "秒數" if entry.get("seconds") != plan["seconds"] else "設定"
 
 
-def renamed_from(shots: dict, spec: Path, content: dict, plan: dict) -> str | None:
-    """The name under which this very shot was sent before its folder got another one: the same content, and the spec on
-    record is gone or is this same file."""
+def same_shot(differs: str | None) -> bool:
+    return differs == "" or differs in SETTINGS
+
+
+def same_file(a: Path, b: Path) -> bool:
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.abspath(a) == os.path.abspath(b)
+
+
+def place_of(name: str, spec: Path) -> Path:
+    """Where the shot of that name would lie next to this spec: S07/spec.json beside S08/spec.json, S07.json beside S08.json."""
+    spec = Path(os.path.abspath(Path(spec).expanduser()))
+    return spec.parent.parent / name / "spec.json" if spec.name == "spec.json" else spec.with_name(name + spec.suffix)
+
+
+def beside(spec: Path, most: int = 400) -> list[Path]:
+    """The other specs of the same film: every <shot>/spec.json next to this one's folder, or every file of its kind next
+    to a spec that lies flat. None when that cannot be listed."""
+    spec = Path(os.path.abspath(Path(spec).expanduser()))
+    try:
+        if spec.name == "spec.json":
+            found = [d / "spec.json" for d in sorted(spec.parent.parent.iterdir())[:most]]
+        else:
+            found = [f for f in sorted(spec.parent.iterdir())[:most] if f.suffix == spec.suffix]
+        return [f for f in found if f.is_file() and not same_file(f, spec)]
+    except OSError:
+        return []
+
+
+class Specs:
+    """What the specs of one run hold. Each is read once; one that cannot be read is known as that, never as "no say"."""
+    CANNOT = (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError)
+
+    def __init__(self, shots: dict, batch: list, route: dict, resolution: str, rate: float):
+        self.shots, self.batch, self.how, self.seen = shots, batch, (route, resolution, rate), {}
+
+    def read(self, path: Path) -> tuple[dict | None, str]:
+        """(the plan with its content, "") or (None, why it cannot be read)."""
+        key = os.path.abspath(path)
+        if key not in self.seen:
+            try:
+                plan = plan_shot(Path(key), *self.how)
+                plan["content"] = content_of(Path(key), plan)
+                self.seen[key] = (plan, "")
+            except self.CANNOT as err:
+                self.seen[key] = (None, f"{type(err).__name__}：{str(err)[:160]}")
+        return self.seen[key]
+
+    def state(self, entry: dict, path: Path) -> str:
+        """What lies at that place, for this record: "absent", "same" (the shot it was paid for), "other" or "unreadable"."""
+        try:
+            os.stat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return "absent"
+        except OSError:
+            return "unreadable"
+        plan, _why = self.read(path)
+        if plan is None:
+            return "unreadable"
+        return "same" if same_shot(what_differs(entry, plan["content"], plan)) else "other"
+
+    def claimed(self, spec: Path) -> bool:
+        """The record under this spec's own name is about this very spec."""
+        own = self.shots.get(shot_name(spec))
+        return not free(own) and self.state(own, spec) == "same"
+
+    def others(self, spec: Path) -> list[Path]:
+        """Every other spec of this batch and of the same film."""
+        found = []
+        for q in [*self.batch, *beside(spec)]:
+            if not same_file(q, spec) and not any(same_file(q, f) for f in found):
+                found.append(q)
+        return found
+
+    def now_called(self, name: str, spec: Path) -> list[str]:
+        """The names under which the shot paid for as `name` lies now, when that is not its own."""
+        entry = self.shots[name]
+        return [shot_name(q) for q in self.others(spec) if shot_name(q) != name and not self.claimed(q) and self.state(entry, q) == "same"]
+
+
+def whose(look: Specs, spec: Path, plan: dict, paid_as: dict) -> tuple:
+    """Whether this shot, under a name nothing was paid for, is one that was paid for under another name.
+      ("send",)                         no: a new shot, or a second take of one that is still there under its own name
+      ("is", name[, unread])            yes: it is the shot on record as `name` (unread: shots next to it that could not be
+                                        read, and so were not looked at)
+      ("unreadable", name, path, why)   no telling: the spec now under `name` cannot be read
+      ("which", names, shots)           no telling: these shots all hold what those records were paid for
+      ("elsewhere", name, path, state)  most likely yes, but the spec on record still lies at `path`
+    A record goes to the shot of its own name first; the user's --paid-as comes before everything. Going by a spec that
+    could not be read, or by a copy somewhere else, sent shots that were paid for a second time (2027-01-02)."""
+    shots, me = look.shots, shot_name(spec)
+    sure, blind, left = None, None, []
     for name, entry in shots.items():
-        if not free(entry) and entry.get("spec") and what_differs(entry, content, plan) == "":
-            with contextlib.suppress(OSError):
-                if Path(entry["spec"]).exists() and not os.path.samefile(entry["spec"], spec):
-                    continue
-            return name
-    return None
+        if name == me or free(entry) or not same_shot(what_differs(entry, plan["content"], plan)):
+            continue
+        if name in paid_as:
+            if same_file(paid_as[name], spec):
+                return "is", name
+            continue                                   # the user said where that one is now: not here
+        home = place_of(name, spec)
+        at = look.state(entry, home)
+        if at != "absent" and same_file(home, spec):
+            sure = sure or name
+        elif at == "unreadable":
+            blind = blind or ("unreadable", name, home, look.read(home)[1] or "打不開")
+        elif at != "same":                             # "same": the shot of that name is still there, this is another take
+            left.append(name)
+    if sure or blind:
+        return ("is", sure) if sure else blind
+    if not left:
+        return ("send",)
+    rivals = [shot_name(q) for q in look.others(spec)
+              if not any(same_file(q, said) for said in paid_as.values()) and not look.claimed(q)
+              and any(look.state(shots[name], q) == "same" for name in left)]
+    if 1 + len(rivals) > len(left):
+        return "which", left, [me, *rivals]
+    ranked = sorted(left, key=lambda name: (shots[name].get("state") == "fail", name))     # a record with a clip first
+    best = ranked[sorted([me, *rivals]).index(me)]                                          # each shot its own record
+    home, on_record = place_of(best, spec), shots[best].get("spec")
+    if on_record and not same_file(Path(on_record), spec) and not same_file(Path(on_record), home):
+        at = look.state(shots[best], Path(on_record))
+        if at in ("same", "unreadable"):
+            return "elsewhere", best, Path(on_record), at
+    return "is", best, [shot_name(q) for q in look.others(spec) if look.read(q)[0] is None]
+
+
+def said_paid_as(pairs: list, look: Specs, specs: list) -> dict:
+    """--paid-as <shot>=<name on record>, as {name on record: that shot's spec}; stops on anything that does not fit."""
+    told = {}
+    for pair in pairs or []:
+        now, sep, before = (x.strip() for x in pair.rpartition("="))
+        entry = look.shots.get(before)
+        if not sep or not now or now == before or free(entry):
+            raise SystemExit(f"STOP：--paid-as 要寫成 <現在的鏡名>=<tasks.json 裡付過的鏡名>：{pair}。沒有送出、沒有扣款。")
+        where = next((q for q in [*specs, *(place_of(now, s) for s in specs)] if shot_name(q) == now and Path(q).is_file()), None)
+        if where is None or look.state(entry, where) != "same":
+            raise SystemExit(f"STOP：--paid-as {pair}：" + ("這一批和它旁邊都找不到 " + now if where is None else f"{now} 的內容和 {before} 付過的那一次不同")
+                             + "。沒有送出、沒有扣款。")
+        if before in told and not same_file(told[before], where):
+            raise SystemExit(f"STOP：--paid-as 把 {before} 指給了兩個鏡。沒有送出、沒有扣款。")
+        told[before] = where
+    return told
 
 
 def print_plan(plans: list[dict], route_name: str, rate: float) -> tuple[float, float]:
@@ -11669,6 +11903,10 @@ def positive(value: str) -> float:
     return v
 
 
+def unreadable(specs: list, read: list) -> str:
+    return "；".join(f"{shot_name(p)} 的 spec 讀不出來或格式不對（{p}：{why}）" for p, (plan, why) in zip(specs, read) if plan is None) + "。修好再跑"
+
+
 def cmd_estimate(args) -> int:
     got = _route(args)
     if isinstance(got, int):
@@ -11682,7 +11920,12 @@ def cmd_estimate(args) -> int:
     if why:
         print(f"STOP：{why}。沒有估價。")
         return 1
-    plans = [plan_shot(p, route, args.resolution, rate) for p in specs]
+    look = Specs({}, specs, route, args.resolution, rate)
+    plans = [look.read(p) for p in specs]
+    if not all(plan for plan, _why in plans):
+        print(f"STOP：{unreadable(specs, plans)}。沒有估價。")
+        return 1
+    plans = [plan for plan, _why in plans]
     print_plan(plans, name, rate)
     return 1 if any(p["problems"] for p in plans) else 0
 
@@ -11711,36 +11954,92 @@ def cmd_submit(args) -> int:
     if waiting:
         print(f"STOP：{settle_first(out, [s for s in waiting if s not in now])}\n這一批都沒有送出。")
         return 1
-    plans, left_out = [], False
+    look = Specs(shots, specs, route, args.resolution, rate)
+    new = [p for p in specs if free(shots.get(shot_name(p)))]
+    if not all(look.read(p)[0] for p in new):      # what it would cost, and whether it was paid for, cannot be told
+        print(f"STOP：{unreadable(new, [look.read(p) for p in new])}。這一批都沒有送出、沒有扣款。")
+        return 1
+    paid_as = said_paid_as(args.paid_as, look, specs)
+    fetch, record = f"poll --out {paid_tasks.shown(out)}", out / "tasks.json"
+    plans, left_out, asked = [], False, {}
     for p in specs:
         shot, entry = shot_name(p), shots.get(shot_name(p))
+        plan, why = look.read(p)
         if free(entry):
-            plan = plan_shot(p, route, args.resolution, rate)
-            plan["content"] = content_of(p, plan)
-            before = renamed_from({k: v for k, v in shots.items() if k != shot}, p, plan["content"], plan)
-            if before:
-                print(f"{shot} 已送過、不再送：它就是 {before}（任務 {shots[before].get('taskId')}），內容相同，只是資料夾改了名字。" +
-                      (f"片子已經取回，檔名是 {before}.mp4。" if shots[before].get("state") == "success" else
-                       f"跑 poll --out {paid_tasks.shown(out)}，取回的檔名會是 {before}.mp4。"))
-            else:
+            found = whose(look, p, plan, paid_as)
+            before = found[1] if found[0] in ("is", "unreadable", "elsewhere") else None
+            was = shots.get(before) or {}
+            if found[0] == "send":
                 plans.append(plan)
+            elif found[0] == "unreadable":
+                left_out = True
+                print(f"{shot} 沒有送：它的內容和付過的 {before}（任務 {was.get('taskId')}）相同，但現在放在 {before} 這個名字的 spec 讀不出來"
+                      f"（{found[2]}：{found[3]}），分不出 {shot} 是 {before} 改了名字，還是同樣內容的另一鏡。付過的那一鏡現在可能就叫 {shot}。"
+                      f"沒有送出、沒有扣款；把那個讀不出來的檔修好，或移到別處，再跑同一個指令。")
+            elif found[0] == "which":
+                left_out = True
+                group, key = "、".join(found[2]), tuple(sorted(found[2]))
+                if key in asked:
+                    print(f"{shot} 沒有送：和 {asked[key]} 同一個原因（見上）。")
+                    continue
+                asked[key] = shot
+                names, one = "、".join(found[1]), found[1][0]
+                print(f"{shot} 沒有送：{group} 這 {len(found[2])} 鏡的內容都和付過的 {names}（任務 "
+                      f"{'、'.join(str(shots[n].get('taskId')) for n in found[1])}）相同，付費紀錄只有 {len(found[1])} 筆，而且沒有一鏡還叫 {names}："
+                      f"分不出哪一鏡是付過的（改了名字）、哪一鏡是還沒送的另一鏡。沒有送出、沒有扣款。先問使用者哪一鏡是當初以 {one} 付過的，"
+                      f"再加 --paid-as <那一鏡現在的名字>={one} 重跑（例如 --paid-as {shot}={one}）：那一鏡不會再送，其餘的當成另一鏡估價、送出。"
+                      f"不要刪 {record} 裡的紀錄。")
+            elif found[0] == "elsewhere":
+                left_out = True
+                print(f"{shot} 沒有送：它的內容和付過的 {before}（任務 {was.get('taskId')}）相同，旁邊又沒有 {before} 那一鏡，看起來就是 {before} "
+                      f"改了名字（或整個專案複製、搬過）；但紀錄上的位置 {found[2]} 還有一份"
+                      + ("相同的" if found[3] == "same" else f"讀不出來的（{look.read(found[2])[1] or '打不開'}）") +
+                      f"，所以沒有當成另一鏡送出。是同一鏡就不用送，片子以 {before}.mp4 取回（{fetch}）。真的要同樣內容再拍一次（會再收一次，先把價格告訴"
+                      f"使用者、取得同意）：把紀錄上那一鏡的資料夾複製到這一鏡旁邊、仍叫 {before}，兩鏡並存時這一鏡才算另一鏡；旁邊的 {before} 已經是別的鏡時，"
+                      f"就在這一鏡的 spec 寫出不同的內容再送。")
+            elif same_shot(what_differs(was, plan["content"], plan)) and what_differs(was, plan["content"], plan):
+                left_out = True
+                print(f"{shot} 沒有送：它就是 {before}（任務 {was.get('taskId')}），只是資料夾改了名字；這次要的{what_differs(was, plan['content'], plan)}"
+                      f"和那次送出的不同。那一版以 {before}.mp4 取回（{fetch}）。要照新的設定重做，會再收一次：先把價格告訴使用者、取得同意，確認那一版取回了，"
+                      f"再刪掉 {record} 的 shots 裡 {before} 那一鏡。")
+            elif was.get("state") == "fail":
+                left_out = True
+                print(f"{shot} 沒有送：它就是 {before}（任務 {was.get('taskId')}），內容相同，只是資料夾改了名字；那次的任務失敗了"
+                      f"（{was.get('failMsg') or '沒有說原因'}），沒有片子可以取回。要重送先刪掉 {record} 的 shots 裡 {before} 那一鏡，"
+                      "會再收一次：先把價格告訴使用者、取得同意。")
+            else:
+                dark = found[2] if len(found) > 2 else []
+                print(f"{shot} 已送過、不再送：它就是 {before}（任務 {was.get('taskId')}），內容相同，只是資料夾改了名字。" +
+                      (f"片子已經取回，檔名是 {before}.mp4。" if was.get("state") == "success" else
+                       f"跑 {fetch}，取回的檔名會是 {before}.mp4。") +
+                      (f"（旁邊的 {'、'.join(dark)} 讀不出來，沒有比對；如果它才是付過的那一鏡、{shot} 是還沒送的另一鏡，把它修好再跑。）" if dark else ""))
             continue
-        try:                     # only to tell whether it is still the same shot; what cannot be read has no say
-            plan = plan_shot(p, route, args.resolution, rate)
-            other = what_differs(entry, content_of(p, plan), plan)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            other = None
+        other = what_differs(entry, plan["content"], plan) if plan else None       # its own spec cannot be read: the name is paid for
+        blind = "" if plan else f"（這份 spec 現在讀不出來，沒有比對內容：{why}）"
         if other and entry.get("state") != "fail":
             left_out = True
-            print(f"{shot} 沒有送：這個名字已經付過一次（任務 {entry['taskId']}），但{other}和那次送出的不同。先用 poll --out {paid_tasks.shown(out)} "
-                  f"確認那一版取回了。真的是另一鏡，就取別的資料夾名；是同一鏡改過要重做，會再收一次：先把價格告訴使用者、取得同意，再刪掉 {out / 'tasks.json'} 的 shots 裡那一鏡。")
+            twin = [] if same_shot(other) else [n for n, e in shots.items() if n != shot and not free(e) and same_shot(what_differs(e, plan["content"], plan))]
+            now = [] if same_shot(other) else look.now_called(shot, p)
+            old = "（這筆是 2027-01-02 以前的紀錄，只比得了提示詞與秒數）" if not isinstance(entry.get("content"), dict) else ""
+            keep = f"不要刪 {record} 裡的紀錄：刪了，改過名字的那一鏡會被當成新鏡再付一次。"
+            if twin:
+                print(f"{shot} 沒有送：{shot} 這個名字付過的是另一鏡（任務 {entry['taskId']}）{old}；現在放在這裡的內容，已經以 {twin[0]} 付過"
+                      f"（任務 {shots[twin[0]].get('taskId')}），片子以 {twin[0]}.mp4 取回（{fetch}），不用再送。"
+                      + (f"{shot} 當初付過的那一鏡現在叫 {now[0]}，片子仍以 {shot}.mp4 取回。" if now else "") + keep)
+            elif now:
+                print(f"{shot} 沒有送：這個名字已經付過一次（任務 {entry['taskId']}），但{other}和那次送出的不同{old}。付過的那一鏡現在叫 {now[0]}"
+                      f"（重新編號過？），它不會再送，片子仍以 {shot}.mp4 取回（{fetch}）。現在放在 {shot} 的是另一鏡：取一個沒用過的資料夾名再送。" + keep)
+            else:
+                print(f"{shot} 沒有送：這個名字已經付過一次（任務 {entry['taskId']}），但{other}和那次送出的不同{old}。先用 {fetch} "
+                      f"確認那一版取回了。真的是另一鏡，就取別的資料夾名；是同一鏡改過要重做，會再收一次：先把價格告訴使用者、取得同意，"
+                      f"確認付過的那一版沒有改了名字放在別處（有的話它會被當成新鏡再付一次），再刪掉 {record} 的 shots 裡那一鏡。")
         elif entry.get("state") == "fail":
             left_out = True
-            print(f"{shot} 沒有送：上次的任務失敗了（{entry.get('failMsg') or '沒有說原因'}）。要重送先刪掉 {out / 'tasks.json'} 的 shots 裡那一鏡，"
+            print(f"{shot} 沒有送：上次的任務失敗了（{entry.get('failMsg') or '沒有說原因'}）。要重送先刪掉 {record} 的 shots 裡那一鏡，"
                   "會再收一次：先把價格告訴使用者、取得同意。")
         else:
             print(f"{shot} 已送過、不再送（任務 {entry['taskId']}）：" + ("片子已經取回。" if entry.get("state") == "success"
-                  else f"還沒取回，跑 poll --out {paid_tasks.shown(out)}。"))
+                  else f"還沒取回，跑 {fetch}。") + blind)
     if not plans:
         print("沒有要送的鏡。")
         return 1 if left_out else 0
@@ -11799,7 +12098,8 @@ def send_shot(out: Path, key: str, p: dict, about: dict) -> int:
         print(f"{shot} 素材上傳沒有成功（{getattr(err, 'reason', None) or err}），這一鏡沒有送出、沒有扣款；再跑一次同一個指令就會送。", flush=True)
         return 1
     told = {"spec": p["spec"], "mode": p["mode"], "seconds": p["seconds"], "estimate_credits": p["credits"], "model": body["model"],
-            "prompt": body["input"].get("prompt"), "content": p["content"], "submitted": time.time()}
+            "prompt": body["input"].get("prompt"), "resolution": body["input"].get("resolution"), "content": p["content"],
+            "submitted": time.time()}
     there = {}
 
     def take(tasks: dict):
@@ -11821,14 +12121,23 @@ def send_shot(out: Path, key: str, p: dict, about: dict) -> int:
         return 1
     outcome, said = kie_suno.create_task(key, body, call)
     after = {"sent": {"taskId": said, **told}, "unknown": {"state": paid_tasks.SUBMIT_UNKNOWN, "error": said, **told}}.get(
-        outcome, {"state": outcome, "why": said, "spec": p["spec"]})
-    unwritten = None
+        outcome, {"state": outcome, "why": said, "spec": p["spec"], "content": p["content"]})
+    unwritten, dropped = None, []
+
+    def write(tasks: dict):
+        tasks["shots"][shot] = after
+        if outcome == "sent":
+            dropped.extend(never_sent_before(tasks["shots"], shot, p))
+            for name in dropped:
+                del tasks["shots"][name]
     try:
-        change_tasks(out, lambda tasks: tasks["shots"].update({shot: after}))      # first this, then the words
+        change_tasks(out, write)      # first this, then the words
     except (OSError, SystemExit) as err:
-        unwritten = err
+        unwritten, dropped = err, []
     if outcome == "sent":
         print(f"{shot} SUBMITTED {said}", flush=True)
+        if dropped:
+            print(f"{'、'.join(dropped)} 那筆「沒有送出、沒有扣點」的舊紀錄拿掉了：那一鏡現在叫 {shot}，已經送出。", flush=True)
         if unwritten:
             print(f"注意：{out / 'tasks.json'} 寫不進去（{unwritten}）。{shot} 已經送出並扣點，不要重送：記下任務編號 {said}，能寫入之後用 "
                   f"poll --out {paid_tasks.shown(out)} --task {paid_tasks.shown(shot)}={said} 取回。", flush=True)
@@ -11841,6 +12150,20 @@ def send_shot(out: Path, key: str, p: dict, about: dict) -> int:
     if unwritten:
         print(f"注意：{out / 'tasks.json'} 寫不進去（{unwritten}），裡面的 {shot} 還寫著 submitting；能寫入之後刪掉那一鏡。", flush=True)
     return 1
+
+
+def never_sent_before(shots: dict, shot: str, plan: dict) -> list[str]:
+    """The records of sends that cost nothing (refused, never got there) and are this very shot under the name it had then:
+    the same content, or, for a record without one, a spec that is gone. No shot of that name lies next to this one any more.
+    Left in place they had poll say for ever that the shot still has to be sent."""
+    gone = []
+    for name, entry in shots.items():
+        if name == shot or entry.get("taskId") or entry.get("state") not in ("refused", "not-sent") or place_of(name, Path(plan["spec"])).exists():
+            continue
+        told, where = entry.get("content"), entry.get("spec")
+        if told.get("spec") == plan["content"]["spec"] if isinstance(told, dict) else bool(where) and not Path(where).exists():
+            gone.append(name)
+    return gone
 
 
 def adopt(out: Path, key: str, pairs: list[str]) -> int:
@@ -12017,6 +12340,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--yes", action="store_true", help="send and pay: only after the user agreed to the shots and the "
                                                               "price (poll needs no --yes: it only checks sent tasks)")
             p.add_argument("--tool-evaluation")
+            p.add_argument("--paid-as", action="append", metavar="SHOT=NAME_ON_RECORD",
+                           help="the user said so: this shot is the one paid for under that name in tasks.json (its folder was renamed). "
+                                "For when several shots hold what one record was paid for; the others then count as shots of their own")
         p.set_defaults(func=cmd_estimate if name == "estimate" else cmd_submit)
     p = sub.add_parser("poll", help="check tasks already submitted and download finished clips: reads the key and goes "
                                     "online, charges nothing (no --yes needed)")
@@ -30129,6 +30455,64 @@ class Clips(Case):
                     self.assertNotIn("不同的 --out", said)
                     self.assertEqual(sorted(self.tasks()), ["S07"])
 
+    def test_shots_numbered_again_after_one_was_put_in_between(self):
+        """S07 was paid for; a new shot took its name and it became S08. The spec on record was still there (now the new
+        shot), so S08 was taken for a shot of its own and sent a second time (2027-01-02, independent check)."""
+        home = self.d / "h3"
+        for moved in (False, True):
+            for layout in ("folders", "files"):
+                with self.subTest(f"{layout} moved={moved}"):
+                    for left in (home, self.d / "moved", self.out):
+                        shutil.rmtree(left, ignore_errors=True)
+                    self.server.sent.clear()
+                    old, = self.spec("S07")
+                    if layout == "files":
+                        old = old.rename(home / "S07.json")
+                        (home / "S07.json").write_text(json.dumps({**json.loads(old.read_text(encoding="utf-8")), "first_frame": "S07/first.png"}), encoding="utf-8")
+                    self.assertEqual(self.submit(old)[0], 0)
+                    if layout == "folders":
+                        (home / "S07").rename(home / "S08")
+                        self.spec("S07", shots=[{"action": "A cat sleeps."}])
+                        new, was = Path("S07/spec.json"), Path("S08/spec.json")
+                    else:
+                        (home / "S07.json").rename(home / "S08.json")
+                        (home / "S07.json").write_text(json.dumps({"first_frame": "S07/first.png", "duration": 4, "style": "film",
+                                                                   "shots": [{"action": "A cat sleeps."}]}), encoding="utf-8")
+                        new, was = Path("S07.json"), Path("S08.json")
+                    root = home
+                    if moved:
+                        root = home.rename(self.d / "moved")
+                    code, said = self.submit(root / new, root / was)
+                    self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (1, 1, ["S07"]), said)
+                    self.assertIn("S08 已送過、不再送：它就是 S07", said)
+                    self.assertIn("付過的那一鏡現在叫 S08", said)
+                    code, said = self.submit(root / was)
+                    self.assertEqual((code, len(self.server.sent)), (0, 1), said)
+
+    def test_a_second_take_with_the_same_words_is_a_shot_of_its_own(self):
+        """S07 and S08 say the same; only S07 was sent. After the project was moved S08 was taken for S07 under another
+        name and could not be sent at all."""
+        s07, s08 = self.spec("S07", "S08")
+        self.assertEqual(self.submit(s07)[0], 0)
+        (self.d / "h3").rename(self.d / "moved")
+        code, said = self.submit(self.d / "moved" / "S08" / "spec.json")
+        self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (0, 2, ["S07", "S08"]), said)
+        code, said = self.submit(self.d / "moved" / "S07" / "spec.json", self.d / "moved" / "S08" / "spec.json")
+        self.assertEqual((code, len(self.server.sent)), (0, 2), said)
+
+    def test_a_renamed_shot_whose_task_failed_has_no_clip_to_fetch(self):
+        s07, = self.spec("S07")
+        self.submit(s07)
+        told = json.loads((self.out / "tasks.json").read_text(encoding="utf-8"))
+        told["shots"]["S07"].update(state="fail", failMsg="content policy")
+        self.write(told)
+        (self.d / "h3" / "S07").rename(self.d / "h3" / "S09")
+        code, said = self.submit(self.d / "h3" / "S09" / "spec.json")
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("那次的任務失敗了（content policy）", said)
+        self.assertIn("會再收一次", said)
+        self.assertNotIn("取回的檔名會是", said)
+
     def test_another_shot_under_a_name_that_was_paid_for(self):
         self.submit(*self.spec("S07"))
         folder = self.d / "h3" / "S07"
@@ -30147,8 +30531,18 @@ class Clips(Case):
         code, said = self.submit(folder / "spec.json")
         self.assertEqual((code, len(self.server.sent)), (0, 1), said)
         (folder / "spec.json").write_text("{", encoding="utf-8")
-        self.assertEqual((self.submit(folder / "spec.json")[0], len(self.server.sent)), (0, 1))
-        two = self.spec("S08")[0]                                                             # the same words, and S07 is still there
+        code, said = self.submit(folder / "spec.json")
+        self.assertEqual((code, len(self.server.sent)), (0, 1), said)
+        self.assertIn("讀不出來", said)
+        two = self.spec("S08")[0]                    # the same words, and what lies under S07 cannot be read: S07 renamed, or a second take?
+        for more in (["--yes"], [], ["--dry-run"]):
+            code, said = self.run_main(kie_video.main, "submit", two, "--out", self.out, *more)
+            self.assertEqual((code, len(self.server.sent)), (1, 1), "no telling: it is not sent, and not priced\n" + said)
+            self.assertIn(str(folder / "spec.json"), said)
+            self.assertIn("付過的那一鏡現在可能就叫 S08", said)
+            self.assertIn("修好，或移到別處", said)
+            self.assertNotIn("US$", said)
+        (folder / "spec.json").write_text(json.dumps(spec), encoding="utf-8")                 # mended: S07 is still there, S08 is a second take
         self.assertEqual((self.submit(two)[0], len(self.server.sent)), (0, 2))
 
     def test_while_another_run_is_sending(self):
@@ -30451,6 +30845,286 @@ class Clips(Case):
         self.assertEqual([p.read_bytes() for p in self.out.glob("S07.before-*.mp4")], [old])
 
 
+    # ---- independent review of 2027-01-02 (second round): rather not sent and said than paid for twice
+
+    def renamed(self, old="S07", new="S08", root=None):
+        root = root or self.d / "h3"
+        (root / old).rename(root / new)
+        return root / new / "spec.json"
+
+    def test_what_lies_under_the_old_name_cannot_be_read(self):
+        """S07 was paid for and became S08; the new S07 was half written, empty, or not a spec at all. That counted as "S07
+        is still there", and S08 was sent a second time."""
+        def locked(spec):
+            spec.write_text("{}", encoding="utf-8")
+            spec.chmod(0)
+            self.addCleanup(lambda: spec.exists() and spec.chmod(0o644))
+        ways = {"half": lambda f: f.write_text('{\n "first_frame": "first.png",\n', encoding="utf-8"), "empty": lambda f: f.write_text("", encoding="utf-8"),
+                "no number": lambda f: f.write_text(json.dumps({"first_frame": "first.png", "duration": "tbd"}), encoding="utf-8"),
+                "no shots": lambda f: f.write_text(json.dumps({"first_frame": None, "shots": "todo"}), encoding="utf-8"),
+                "a list": lambda f: f.write_text("[1]", encoding="utf-8"), "not text": lambda f: f.write_bytes(b"\xff\xfe\x00{"), "locked": locked}
+        for name, spoil in ways.items():
+            if name == "locked" and (sys.platform == "win32" or os.geteuid() == 0):
+                continue
+            for moved in (False, True):
+                with self.subTest(f"{name} moved={moved}"):
+                    for left in (self.d / "h3", self.d / "moved", self.out):
+                        shutil.rmtree(left, ignore_errors=True)
+                    self.server.sent.clear()
+                    self.assertEqual(self.submit(*self.spec("S07"))[0], 0)
+                    was = self.renamed()
+                    (self.d / "h3" / "S07").mkdir()
+                    spoil(self.d / "h3" / "S07" / "spec.json")
+                    root = (self.d / "h3").rename(self.d / "moved") if moved else self.d / "h3"
+                    new, was = root / "S07" / "spec.json", root / "S08" / "spec.json"
+                    for specs in ((new, was), (was,)):
+                        for more in (["--yes"], [], ["--dry-run"]):
+                            code, said = self.run_main(kie_video.main, "submit", *specs, "--out", self.out, *more)
+                            self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (1, 1, ["S07"]), said)
+                            self.assertIn(f"S08 沒有送：它的內容和付過的 S07（任務 T1）相同", said)
+                            self.assertIn(str(new), said)
+                            self.assertIn("付過的那一鏡現在可能就叫 S08", said)
+                            self.assertNotIn("US$", said, "nothing to agree to")
+                            self.assertNotIn("Traceback", said)
+                    new.chmod(0o644)
+                    new.write_text(json.dumps({"first_frame": "first.png", "duration": 4, "shots": [{"action": "A cat sleeps."}]}), encoding="utf-8")
+                    code, said = self.submit(was)                                  # mended: now it can be told
+                    self.assertEqual((code, len(self.server.sent)), (0, 1), said)
+                    self.assertIn("S08 已送過、不再送：它就是 S07", said)
+
+    def test_a_copy_somewhere_else_does_not_make_it_a_new_shot(self):
+        """The project was copied (or moved, and the old one stayed) and a shot renamed in the copy: the spec on record was
+        still there with the same content, so the renamed shot counted as a second take and was sent again."""
+        def inside():                          # tasks.json lies in the project and went along
+            self.out = self.d / "h3" / "out"
+            return self.d / "v2" / "out"
+
+        def outside():
+            return self.out
+        for where in (inside, outside):
+            for put_in in (False, True):
+                with self.subTest(f"{where.__name__} another shot under the old name={put_in}"):
+                    self.out = self.d / "付費 鏡"
+                    for left in (self.d / "h3", self.d / "v2", self.out):
+                        shutil.rmtree(left, ignore_errors=True)
+                    self.server.sent.clear()
+                    out = where()
+                    self.assertEqual(self.submit(*self.spec("S07"))[0], 0)
+                    shutil.copytree(self.d / "h3", self.d / "v2")
+                    self.out = out
+                    was = self.renamed(root=self.d / "v2")
+                    if put_in:
+                        shutil.copytree(self.d / "h3" / "S07", self.d / "v2" / "S07")
+                        (self.d / "v2" / "S07" / "spec.json").write_text(json.dumps({"first_frame": "first.png", "duration": 4, "shots": [{"action": "A cat sleeps."}]}), encoding="utf-8")
+                    for more in (["--yes"], []):
+                        code, said = self.run_main(kie_video.main, "submit", was, "--out", self.out, *more)
+                        self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (1, 1, ["S07"]), said)
+                        self.assertIn(str(self.d / "h3" / "S07" / "spec.json"), said)
+                        self.assertIn("S07.mp4", said)
+                        self.assertIn("會再收一次", said)
+                    if not put_in:                       # the way it names for a real second take: both lie side by side
+                        shutil.copytree(self.d / "h3" / "S07", self.d / "v2" / "S07")
+                        code, said = self.submit(self.d / "v2" / "S07" / "spec.json", was)
+                        self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (0, 2, ["S07", "S08"]), said)
+
+    def test_one_record_is_one_shot(self):
+        """S07 was paid for; S08 says the same and was never sent. After S07 got another name both were "S07 under another
+        name, already sent", exit 0: the second take could not be sent at all, and nobody was told."""
+        def twins():
+            for left in (self.d / "h3", self.out):
+                shutil.rmtree(left, ignore_errors=True)
+            self.server.sent.clear()
+            s07, s08 = self.spec("S07", "S08")
+            self.assertEqual(self.submit(s07)[0], 0)
+            return self.renamed("S07", "S09"), s08
+        s09, s08 = twins()
+        for specs in ((s09, s08), (s08, s09), (s08,), (s09,)):
+            for more in (["--yes"], []):
+                code, said = self.run_main(kie_video.main, "submit", *specs, "--out", self.out, *more)
+                self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (1, 1, ["S07"]), said)
+                self.assertIn("S08", said)
+                self.assertIn("S09", said)
+                self.assertIn("--paid-as", said)
+                self.assertNotIn("已送過", said)
+                self.assertNotIn("US$", said)
+        self.assertEqual(said.count("分不出"), 1)
+        for bad, words in (("S09", "要寫成"), ("S09=S55", "要寫成"), ("S55=S07", "找不到 S55"), ("S07=S07", "要寫成")):
+            code, said = self.run_main(kie_video.main, "submit", s09, s08, "--out", self.out, "--yes", "--paid-as", bad)
+            self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+            self.assertIn(words, said)
+        other, = self.spec("S10", shots=[{"action": "A cat sleeps."}])
+        code, said = self.run_main(kie_video.main, "submit", s08, other, "--out", self.out, "--yes", "--paid-as", "S10=S07")
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("S10 的內容和 S07 付過的那一次不同", said)
+        shutil.rmtree(other.parent)
+        code, said = self.run_main(kie_video.main, "submit", s09, s08, "--out", self.out, "--yes", "--paid-as", "S09=S07")
+        self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (0, 2, ["S07", "S08"]), said)
+        self.assertIn("S09 已送過、不再送：它就是 S07", said)
+        self.assertIn("S08 SUBMITTED T2", said)
+        code, said = self.submit(s09, s08)                                   # and from now on it is told without being said
+        self.assertEqual((code, len(self.server.sent)), (0, 2), said)
+        s09, s08 = twins()                                                   # the shot that was not in the batch says so too
+        code, said = self.run_main(kie_video.main, "submit", s08, "--out", self.out, "--yes", "--paid-as", "S09=S07")
+        self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (0, 2, ["S07", "S08"]), said)
+        s09, s08 = twins()                                                   # a shot put in at S07, both moved on by one
+        self.renamed("S08", "S10")
+        self.renamed("S09", "S08")
+        new, = self.spec("S07", shots=[{"action": "A cat sleeps."}])
+        code, said = self.submit(new, self.d / "h3" / "S08" / "spec.json", self.d / "h3" / "S10" / "spec.json")
+        self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (1, 1, ["S07"]), said)
+        self.assertIn("S08、S10 這 2 鏡", said)
+        s09, s08 = twins()                                                   # two records, two shots: both are paid for
+        self.assertEqual(self.submit(s08)[0], 1)
+        self.renamed("S09", "S07")
+        self.assertEqual((self.submit(s08)[0], len(self.server.sent)), (0, 2))
+        self.renamed("S07", "S11")
+        self.renamed("S08", "S12")
+        code, said = self.submit(self.d / "h3" / "S11" / "spec.json", self.d / "h3" / "S12" / "spec.json")
+        self.assertEqual((code, len(self.server.sent), said.count("已送過、不再送：它就是 S07"), said.count("已送過、不再送：它就是 S08")), (0, 2, 1, 1), said)
+
+    def test_a_record_from_before_tells_by_its_prompt_and_seconds(self):
+        """It has no content to go by. A new shot under its name was "already sent, clip fetched", and the shot it was paid
+        for went out again under its new name."""
+        s07, = self.spec("S07")
+        prompt = "Film. A ball rolls. No music."
+        old = {"S07": {"taskId": "OLD1", "spec": str(s07), "seconds": 4, "prompt": prompt, "state": "success"}}
+        self.write(old)
+        code, said = self.submit(s07)
+        self.assertEqual((code, self.server.sent), (0, []), said)
+        was = self.renamed()
+        for more in (["--yes"], []):
+            code, said = self.run_main(kie_video.main, "submit", was, "--out", self.out, *more)
+            self.assertEqual((code, self.server.sent), (0, []), said)
+            self.assertIn("S08 已送過、不再送：它就是 S07（任務 OLD1）", said)
+        new, = self.spec("S07", shots=[{"action": "A cat sleeps."}])
+        code, said = self.submit(new, was)
+        self.assertEqual((code, self.server.sent, sorted(kie_video.load_tasks(self.out)["shots"])), (1, [], ["S07"]), said)
+        self.assertIn("S07 沒有送：這個名字已經付過一次（任務 OLD1），但提示詞和那次送出的不同", said)
+        self.assertIn("付過的那一鏡現在叫 S08", said)
+        self.assertNotIn("S07 已送過", said)
+        longer, = self.spec("S07", duration=9)
+        code, said = self.submit(longer)
+        self.assertEqual((code, self.server.sent), (1, []), said)
+        self.assertIn("秒數和那次送出的不同", said)
+        self.write({"S07": {"taskId": "OLD1", "state": "success"}})           # nothing to go by at all: the name is all there is
+        code, said = self.submit(longer)
+        self.assertEqual((code, self.server.sent), (0, []), said)
+
+    def test_the_resolution_is_no_part_of_what_a_shot_is(self):
+        """The same name at 1080p was "already sent", exit 0; under another name, with one more field in the spec, it went
+        out (632 credits)."""
+        s07, = self.spec("S07")
+        self.assertEqual(self.submit(s07)[0], 0)
+        self.assertEqual(self.tasks()["S07"]["resolution"], "720p")
+        at = lambda spec, *more: self.run_main(kie_video.main, "submit", spec, "--out", self.out, "--resolution", "1080p", *more)
+        for more in (["--yes"], []):
+            code, said = at(s07, *more)
+            self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+            self.assertIn("解析度和那次送出的不同", said)
+        was = self.renamed()
+        code, said = at(was, "--yes")
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("S08 沒有送：它就是 S07（任務 T1），只是資料夾改了名字；這次要的解析度和那次送出的不同", said)
+        was.write_text(json.dumps({**json.loads(was.read_text(encoding="utf-8")), "id": "S08"}), encoding="utf-8")
+        for more in (["--yes"], []):
+            code, said = at(was, *more)
+            self.assertEqual((code, len(self.server.sent), sorted(self.tasks())), (1, 1, ["S07"]), said)
+            self.assertIn("解析度", said)
+        code, said = self.submit(was)
+        self.assertEqual((code, len(self.server.sent)), (0, 1), said)
+
+    def test_a_refusal_under_the_old_name_goes_when_the_shot_went_out(self):
+        """Refused (nothing charged), renamed, sent: poll went on saying that S07 still had to be sent, exit 1."""
+        self.server.create = [402, "ok", 402, "ok"]
+        s07, s09 = self.spec("S07"), self.spec("S09", shots=[{"action": "A cat sleeps."}])
+        self.assertEqual(self.submit(*s07, *s09)[0], 1)
+        self.assertEqual((self.tasks()["S07"]["state"], self.tasks()["S07"]["content"]["spec"] != "", self.tasks()["S09"]["taskId"]), ("refused", True, "T2"))
+        code, said = self.submit(self.renamed())
+        self.assertEqual((code, sorted(self.tasks())), (1, ["S07", "S08", "S09"]), "refused once more: the record stays\n" + said)
+        code, said = self.submit(self.d / "h3" / "S08" / "spec.json")
+        self.assertEqual((code, sorted(self.tasks())), (0, ["S08", "S09"]), said)
+        self.assertIn("S07 那筆「沒有送出、沒有扣點」的舊紀錄拿掉了", said)
+        code, said = self.poll()
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("沒有送出", said)
+        self.assertEqual(len(self.server.sent), 4)
+
+    def test_of_two_records_the_one_with_a_clip_is_named(self):
+        """S07 failed, its copy S07b went out and was fetched; later S07b was renamed. It was told "that task failed, no
+        clip, remove the record to send again", going by the first record that fitted."""
+        s07, = self.spec("S07")
+        self.submit(s07)
+        told = json.loads((self.out / "tasks.json").read_text(encoding="utf-8"))
+        told["shots"]["S07"].update(state="fail", failMsg="content policy")
+        self.write(told)
+        shutil.copytree(s07.parent, self.d / "h3" / "S07b")
+        self.assertEqual(self.submit(self.d / "h3" / "S07b" / "spec.json")[0], 0)
+        self.assertEqual(self.poll()[0], 1)
+        shutil.rmtree(s07.parent)
+        code, said = self.submit(self.renamed("S07b", "S09"))
+        self.assertEqual((code, len(self.server.sent)), (0, 2), said)
+        self.assertIn("它就是 S07b（任務 T2）", said)
+        self.assertIn("S07b.mp4", said)
+        self.assertNotIn("失敗", said)
+
+    def test_no_word_leads_to_removing_a_record_another_shot_hangs_on(self):
+        """S07 (a ball) and S08 (a cat) were paid for and fetched; then S08 became S09 and S07 became S08. S08 was told that
+        its first frame differed and, last, to remove its record: that sends S09, the cat, a second time."""
+        ball, = self.spec("S07")
+        cat, = self.spec("S08", shots=[{"action": "A cat sleeps."}])
+        self.assertEqual(self.submit(ball, cat)[0], 0)
+        self.assertEqual(self.poll()[0], 0)
+        cat = self.renamed("S08", "S09")
+        ball = self.renamed("S07", "S08")
+        code, said = self.submit(ball, cat)
+        self.assertEqual((code, len(self.server.sent)), (1, 2), said)
+        first = said.splitlines()[0]
+        self.assertIn("已經以 S07 付過（任務 T1）", first)
+        self.assertIn("S07.mp4", first)
+        self.assertIn("付過的那一鏡現在叫 S09", first)
+        self.assertIn("不要刪", first)
+        self.assertNotIn("再刪掉", said)
+        self.assertIn("S09 已送過、不再送：它就是 S08", said)
+        new, = self.spec("S07", shots=[{"action": "A dog runs."}])           # and a new shot under a name whose shot moved on
+        code, said = self.submit(new)
+        self.assertEqual((code, len(self.server.sent)), (1, 2), said)
+        self.assertIn("付過的那一鏡現在叫 S08", said)
+        self.assertIn("不要刪", said)
+        self.assertNotIn("再刪掉", said)
+
+    def test_one_spec_under_two_names(self):
+        """S08 is a link to S07: the first batch sent, and paid for, both."""
+        s07, = self.spec("S07")
+        (self.d / "h3" / "S08").symlink_to(s07.parent)
+        for more in (["submit", "--out", self.out, "--yes"], ["submit", "--out", self.out], ["estimate"]):
+            code, said = self.run_main(kie_video.main, more[0], s07, self.d / "h3" / "S08" / "spec.json", *more[1:])
+            self.assertEqual((code, self.server.sent), (1, []), said)
+            self.assertIn("S07 和 S08 是同一份 spec", said)
+            self.assertNotIn("US$", said)
+        self.assertEqual(self.submit(s07)[0], 0)
+        code, said = self.submit(self.d / "h3" / "S08" / "spec.json")
+        self.assertEqual((code, len(self.server.sent)), (0, 1), said)
+
+    def test_a_new_spec_that_cannot_be_read_is_said_in_one_line(self):
+        """It ended in a traceback. And a name written the other way (é as one sign or two) was said to differ in capitals."""
+        good, = self.spec("S07")
+        (self.d / "h3" / "S09").mkdir()
+        bad = self.d / "h3" / "S09" / "spec.json"
+        for text in ("{", "", "[]", json.dumps({"first_frame": "first.png", "duration": "tbd"})):
+            bad.write_text(text, encoding="utf-8")
+            for more in (["submit", "--out", self.out, "--yes"], ["submit", "--out", self.out, "--dry-run"], ["estimate"]):
+                code, said = self.run_main(kie_video.main, more[0], good, bad, *more[1:])
+                self.assertEqual((code, self.server.sent), (1, []), said)
+                self.assertIn("STOP：S09 的 spec 讀不出來或格式不對", said)
+                self.assertIn(str(bad), said)
+                self.assertNotIn("US$", said)
+        import unicodedata
+        one, = self.spec(unicodedata.normalize("NFC", "café"))
+        self.assertEqual(self.submit(one)[0], 0)
+        code, said = self.submit(self.d / "h3" / unicodedata.normalize("NFD", "café") / "spec.json")
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("字的寫法", said)
+
 class Songs(Case):
     def setUp(self):
         super().setUp()
@@ -30460,8 +31134,9 @@ class Songs(Case):
             (self.d / name).write_text(text, encoding="utf-8")
 
     def submit(self, **more):
-        given = {"lyrics": self.d / "歌詞.txt", "style": self.d / "曲風.txt", "title": "測試歌", "gender": "f", "out": self.out, **more}
-        return self.run_main(kie_suno.main, "submit", *[a for k, v in given.items() for a in (f"--{k}", v)], "--not-for-video", "--yes")
+        given = {"lyrics": self.d / "歌詞.txt", "style": self.d / "曲風.txt", "title": "測試歌", "gender": "f", "out": self.out, "yes": True, **more}
+        return self.run_main(kie_suno.main, "submit", *[a for k, v in given.items() if v is not False for a in ([f"--{k}"] if v is True else (f"--{k}", v))],
+                             "--not-for-video")
 
     def poll(self, *more):
         return self.run_main(kie_suno.main, "poll", self.task, "--timeout", "0", "--interval", "0", *more)
@@ -30525,6 +31200,20 @@ class Songs(Case):
             for r in runs:
                 r.join()
         self.assertEqual((sorted(map(str, ended)), len(self.server.sent)), (["0", "stopped"], 1))
+
+    def test_the_price_of_a_second_chorus_is_said(self):
+        self.submit()
+        self.poll()
+        part = self.d / "part.txt"
+        part.write_text("[Verse]\n測試一句", encoding="utf-8")
+        source = self.record()
+        source["raw"]["resultJson"] = json.dumps({"data": [{"id": "a", "audio_url": "x", "duration": 120}]})
+        self.task.write_text(json.dumps(source), encoding="utf-8")
+        sent = len(self.server.sent)
+        code, said = self.run_main(kie_suno.main, "replace", self.task, "--version", 1, "--start", 10, "--end", 25, "--part-lyrics", part, "--tag", "r1")
+        self.assertEqual((code, len(self.server.sent)), (kie_suno.EXIT_NEEDS_YES, sent), said)
+        self.assertIn(f"約 {kie_suno.CREDITS_PER_REPLACE} 點", said)
+        self.assertNotIn("不知道", said)
 
     def test_a_second_chorus_is_sent_once_too(self):
         self.submit()
@@ -30616,7 +31305,7 @@ class Songs(Case):
         self.poll()
         self.server.create = "drop"
         self.task = self.out / "kie_task_a2.json"
-        self.submit(tag="a2")
+        self.submit(tag="a2", again=True)
         sent = self.record()["submitted"]
         for task, told, words, ends in (("T1", {}, "kie_task_a1.json 的", 1), ("TX", "gone", "這不代表沒有這個任務", 7), ("TX", 404, "說沒有任務 TX", 1), ("TX", 500, "暫時查不到", 7),
                                         ("T2", {"model": "bytedance/seedance-2-5"}, "模型是", 1), ("T2", {"createTime": (sent + 9000) * 1000}, "建立的", 1),
@@ -30701,6 +31390,54 @@ class Songs(Case):
         self.assertEqual((self.server.sent, self.task.exists()), ([], False))
         self.assertEqual(self.submit(duration="90")[0], 0)
 
+
+    def test_the_same_song_under_another_tag_or_from_a_folder_that_was_renamed(self):
+        """A song was told by its --out and --tag alone: the same lyrics and settings went out, and were paid for, again
+        under another tag, and again after the folder had got another name."""
+        self.assertEqual(self.submit()[0], 0)
+        self.assertEqual(self.record()["content"], kie_suno.song_content(self.record()["input"]))
+        for more in ({}, {"yes": False}, {"title": "另一個歌名"}):
+            code, said = self.submit(tag="a2", **more)
+            self.assertEqual((code, len(self.server.sent), (self.out / "kie_task_a2.json").exists()), (1, 1, False), said)
+            self.assertIn("同樣的歌詞與設定已經送過一次", said)
+            self.assertIn("kie_task_a1.json", said)
+            self.assertIn("還沒取回", said)
+            self.assertIn("--again", said)
+            self.assertNotIn("ESTIMATE", said)
+        self.poll()
+        self.assertIn("已經做好", self.submit(tag="a2")[1])
+        record = self.record()
+        self.task.write_text(json.dumps({**{k: v for k, v in record.items() if k != "content"}, "state": "fail", "raw": {"failMsg": "its reason"}}), encoding="utf-8")
+        code, said = self.submit(tag="a2")                                   # a record from before has no content of its own: its input tells
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("its reason", said)
+        self.task.write_text(json.dumps(record), encoding="utf-8")
+        code, said = self.submit(tag="a2", again=True, yes=False)
+        self.assertEqual((code, len(self.server.sent)), (kie_suno.EXIT_NEEDS_YES, 1), said)
+        code, said = self.submit(tag="a2", again=True)                       # the user agreed to pay for one more draw
+        self.assertEqual((code, len(self.server.sent)), (0, 2), said)
+        self.assertIn("--again", said)
+        (self.d / "曲風二.txt").write_text("hard rock", encoding="utf-8")
+        code, said = self.submit(tag="a3", style=self.d / "曲風二.txt")       # another style is another draw, as before
+        self.assertEqual((code, len(self.server.sent)), (0, 3), said)
+        self.out.rename(self.d / "歌 新")                                     # the folder got another name; the same command again
+        code, said = self.submit()
+        self.assertEqual((code, len(self.server.sent), self.out.exists()), (1, 3, False), said)
+        self.assertIn(str(self.d / "歌 新" / "kie_task_a1.json"), said)
+
+    def test_a_send_without_an_answer_is_not_sent_again_under_another_tag(self):
+        self.server.create = "drop"
+        self.assertEqual(self.submit()[0], 7)
+        self.server.create = "ok"
+        for more in ({}, {"again": True}):
+            code, said = self.submit(tag="a2", **more)
+            self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+            self.assertIn("沒有收到回應", said)
+            self.assertIn("--task-id", said)
+        self.task.write_text(self.task.read_text(encoding="utf-8")[:40], encoding="utf-8")
+        code, said = self.submit(tag="a2", again=True)
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("讀不出內容", said)
 
 @unittest.skipIf(sys.platform == "win32", "pipes")
 class OnTheShell(Case):

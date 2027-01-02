@@ -181,7 +181,8 @@ scripts/transcribe.command
 tests/test_audio_notes.py
 tests/test_audio_to_md.py
 tests/test_context_default.py
-tests/test_notes_spacing.py'
+tests/test_notes_spacing.py
+tests/test_spacing_core.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -264,7 +265,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_
 name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用；也把短口述整理成待辦、把錄影或直播整理成精華筆記。"
 metadata:
-  version: "1.2.3"
+  version: "1.2.4"
   last-updated: "2027-01-02"
 ---
 
@@ -623,7 +624,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.m
 - **語音備忘**（幾十秒到幾分鐘的口述）：`audio_notes.py memo <逐字稿或音檔>` → `<名稱>_語音備忘.md`。整理成待辦條列，每項一行（動作、對象、期限有講才寫）；聽不準的詞標 `〔？…〕` 不猜；原始逐字稿附在最後一節。
 - **精華筆記**（錄影、直播、課程）：`audio_notes.py highlights <逐字稿…或音檔>` → `<名稱>_精華筆記.md`。依主題重排，每條重點附 `[時間點]`；講者口誤或事後更正另列在「更正」；原始逐字稿留著。長錄影把所有 part 一起給，一次讀一個 part。
 - 整理完跑 `audio_notes.py check <筆記.md>`，看到 `RESULT=PASS` 才交付；回報附這一行與所有 WARN。
-- 校稿成品與這兩種筆記裡，中文和英文字、數字之間留一個半形空白（「打開 Notion 的資料庫」「買 3 瓶」），全形標點旁邊不留：摘要、重點、待辦是自己寫的照留，逐字行只補空白、不動字（`check_proofread.py` 不把空白算成字）；Phase 1 原稿、「原始逐字稿」一節與引號裡講者的原話不改。`audio_notes.py check` 會把筆記裡沒留的逐處列成 `WARN`。
+- 校稿成品與這兩種筆記裡，中文和英文字、數字之間留一個半形空白（「打開 Notion 的資料庫」「買 3 瓶」），全形標點旁邊不留：摘要、重點、待辦是自己寫的照留，逐字行只補空白、不動字（`check_proofread.py` 不把空白算成字）；Phase 1 原稿、「原始逐字稿」一節與引號裡講者的原話不改。`audio_notes.py check` 遇到筆記裡沒留的會擋（`FAIL`、結束代碼 1）：加 `--fix-spacing` 直接補進筆記（YAML、「原始逐字稿」與「聽錯詞表命中」兩節連同底下的小標題、〔？…〕與引號裡的原話不動）；正式名稱這類確定要照原樣留的，用 `--allow-spacing 片段 理由` 放行（理由不能空）。
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" memo "<口述.m4a>" --local-only
@@ -1888,7 +1889,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" <<'AGENT_LAZYPAC
 
   audio_notes.py memo <逐字稿或音檔> [-o <資料夾>] [--local-only] [--force] [-- <給 router 的其他參數>]
   audio_notes.py highlights <逐字稿…或音檔> [-o <資料夾>] [--local-only] [--force] [-- <給 router 的其他參數>]
-  audio_notes.py check <筆記.md> [--transcript <逐字稿> …]
+  audio_notes.py check <筆記.md> [--transcript <逐字稿> …] [--fix-spacing] [--allow-spacing <片段> <理由> …]
   audio_notes.py traditional <逐字稿> [--out <新檔>]      把含簡體字的行轉成繁體、另存新檔（要 OpenCC；原檔不動）
 
 程式做三件事，「整理」本身由當前 Agent 照骨架裡的規則寫：
@@ -1902,6 +1903,9 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" <<'AGENT_LAZYPAC
    那支程式或那張表不在就印一行說明、略過。
 3. 檢查（check）：
    - 兩種都查：佔位文字都換掉了；來源逐字稿還在。
+     自己寫的摘要、重點、待辦裡，中文字緊貼英文字母或數字算 FAIL：--fix-spacing 直接補上半形空白（只插入空白，其他位元組不動），
+     --allow-spacing <片段> <理由> 放行確定要照原樣留的（理由不能空）。開頭的 YAML、「原始逐字稿」「聽錯詞表命中」兩節
+     （含底下的小標題）、〔？…〕、「」裡講者的原話、檔名與網址不看也不補。摘要裡的說話者代碼（講者A）不特別處理，照樣要補成「講者 A」。
    - 語音備忘：待辦每項一行（- [ ] 開頭），或寫「無」；待辦裡有〔？…〕標記時「不確定的詞」不能是「無」；
      「原始逐字稿」那一節每一行都還和來源一樣（沒被改寫或刪掉）。
    - 精華筆記：至少一個「## 主題：」；每個主題至少一個時間點；筆記裡每一個時間點（[MM:SS] 或 [H:MM:SS]；分鐘可以超過 59）
@@ -2396,51 +2400,251 @@ def check_highlights(text: str, sources: list[Path]) -> tuple[list[str], list[st
     return fails, warns
 
 
-# 整理出來的筆記裡，中文字緊貼英文字母或數字（兩個方向都算）只 WARN。只看中英、中數的交界，A4、MP4、1080p 這類
-# 英數混合的一個詞內部不算。不看的：「原始逐字稿」「聽錯詞表命中」兩節（照抄來源）、開頭的 YAML、〔？…〕裡聽不準的詞、
-# 引號裡講者的原話、程式碼、網址、信箱、路徑與檔名、$…$ 數學式。
-SPACING_CJK = "\u3400-\u9fff"
-SPACING_SKIP = re.compile(
-    r"```.*?```|`[^`\n]*`|\$[^$\n]+\$|〔？[^〕\n]*〕|「[^「」\n]*」|『[^『』\n]*』"
-    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
-    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
-    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*"
-    r"|(?<![A-Za-z0-9])(?=[0-9_.\-/]*[A-Za-z_])[A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)+/?"
-    r"|[A-Za-z0-9_\-\u3400-\u9fff]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|m4a|wav|srt|vtt|sh|zip)(?![A-Za-z0-9])",
-    re.DOTALL | re.IGNORECASE,
-)
-SPACING_GAP = re.compile(rf"(?=([{SPACING_CJK}][A-Za-z0-9]|[A-Za-z0-9][{SPACING_CJK}]))")
-SPACING_STOP = "\x00，。；：！？、,;:!?（）()「」『』"
+# 整理出來的筆記裡，中文字緊貼英文字母或數字（兩個方向都算）算 FAIL，補上半形空白才過（check --fix-spacing 會補）。
+# 判斷用下面這段各技能共用的核心；這支另外不看、也不補的：開頭的 YAML，以及「原始逐字稿」「聽錯詞表命中」兩節
+# （照抄來源；連同底下各層小標題的內容，到下一個同層或更高層的標題為止）。
+# ==== spacing-core:text begin ====
+# 中文和英文字母、數字之間的半形空白：每支檢查逐字相同的一段（各技能自己帶一份，不跨技能匯入）。
+# 改這一段要每一份一起改；各技能的測試用這一段的雜湊與同一張案例表把關。
+# 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
+# 不算的：``` 程式碼區塊、> 引用行、反引號、$…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、
+# 〔？聽不準的詞〕、<!-- 註解 -->、網址、信箱、@帳號與 #標籤（只到中文字前）、路徑、檔名與網域。
+# 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML 這類斜線並列的詞。
+# 每一步都只往前掃一次，長而沒有空白的輸入不會變慢。
+import bisect as _sp_bisect
+import re as _sp_re
+
+SP_CJK = "\u3400-\u4dbf\u4e00-\u9fff"
+SP_WIDE = "\u3000-\u303f\uff00-\uffef"
+SP_SHOWN = 30      # 每次最多列幾處，其餘只報「還有 N 處」
+SP_HALF = {code: code - 0xFEE0 for lo, hi in ((0xFF10, 0xFF1A), (0xFF21, 0xFF3B), (0xFF41, 0xFF5B)) for code in range(lo, hi)}
+SP_FENCE = _sp_re.compile(r"^[ \t]*(```|~~~)[^\n]*", _sp_re.M)
+SP_QUOTE_LINE = _sp_re.compile(r"^[ \t]*>[^\n]*", _sp_re.M)
+# 成對記號：每一條的內文都不含自己的開頭記號，配不到時只掃到下一個開頭就放棄。
+SP_SPANS = _sp_re.compile(
+    r"`[^`\n]*`"
+    r"|\$\$[^$]*\$\$"
+    r"|\$[^$\n" + SP_WIDE + SP_CJK + r"]+\$"
+    r"|\\\([^\\\n]*(?:\\(?![()])[^\\\n]*)*\\\)"
+    r"|\\\[[^\\\n]*(?:\\(?![\[\]])[^\\\n]*)*\\\]"
+    r"|\$?\{\{[^{}\n]*\}\}|\$\{[^{}\n]*\}|\{[^{}\s]+\}"
+    r"|「[^「」\n]*」|『[^『』\n]*』|〔？[^〔〕\n]*〕"
+    r"|<!--[^<\-]*(?:(?:-(?!->)|<(?!!--))[^<\-]*)*-->"
+    r"|(?:https?://|www\.)[^\s" + SP_WIDE + SP_CJK + r"]+", _sp_re.I)
+SP_CHUNK = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%]+")
+SP_MAIL = _sp_re.compile(r"[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+\Z")
+SP_TAG = _sp_re.compile(r"[@#][A-Za-z0-9_.\-]+\Z")
+SP_SEGMENT = _sp_re.compile(r"[a-z][a-z0-9\-]{2,}\Z")
+SP_EXT = _sp_re.compile(r"[A-Za-z][A-Za-z0-9]{1,4}\Z")
+SP_STEM = _sp_re.compile(r"[A-Za-z0-9_\-" + SP_CJK + r"]")
+SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"]\*{0,3}[A-Za-z0-9]|[A-Za-z0-9]\*{0,3}[" + SP_CJK + r"]))")
+SP_STOP = "\x00，。；：！？、,;:!?（）()「」『』｜|"
 
 
-def missing_spaces(note: str) -> list[str]:
-    """筆記裡（不含照抄來源的兩節）中文和英文字母、數字之間沒有半形空白的每一小段。"""
-    body = note.split("\n---", 1)[1] if note.startswith("---") and "\n---" in note else note
-    kept = [f"{title}\n" + "\n".join(lines) for _, title, lines in sections_of(body)
-            if not title.startswith(("原始逐字稿", "聽錯詞表命中"))]
-    text = "\n".join(kept).replace("**", "")
-    masked = SPACING_SKIP.sub(lambda m: "\x00" * len(m.group(0)), text)
-    found, seen_to = [], 0
-    for m in SPACING_GAP.finditer(masked):
-        lo, hi = m.start(), m.start() + 2
-        if lo < seen_to:
-            continue  # 已經在上一小段裡
-        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SPACING_STOP:
+def _sp_exempt(chunk):
+    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、@帳號、#標籤、路徑、檔名、網域）；0 是照常判斷。"""
+    core = chunk.rstrip(".")
+    if not core:
+        return 0
+    if core[0] in "@#":
+        return len(core) if SP_TAG.match(core) else 0
+    if "@" in core:
+        return len(core) if SP_MAIL.match(core) else 0
+    if "/" in core:
+        # 路徑至少要有英文字母（3/31、2027/1/2、24/7 是日期與比例），而且看得出是路徑：
+        # / ~ . 開頭、/ 結尾、含 . 或 _，或有一段是三個字以上的小寫字（AI/ML、A/B、iOS/Android 是並列的詞）。
+        if core.upper() == core.lower():
+            return 0
+        if core[0] in "/~." or core[-1] == "/" or "." in core or "_" in core:
+            return len(core)
+        return len(core) if any(SP_SEGMENT.match(part) for part in core.split("/", 8)[:8]) else 0
+    if "~" in core or "+" in core or "#" in core or "%" in core or ".." in core:
+        return 0
+    # 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字）；.env 這類點開頭的檔名也算。
+    cut = core.rfind(".")
+    if cut < 0:
+        return 0
+    if cut == 0:
+        return len(core) if core.upper() != core.lower() else 0
+    return len(core) if SP_EXT.match(core, cut + 1) else 0
+
+
+def _sp_masked(text, spans):
+    """把 spans（(起, 迄)，照起點排好）蓋成等長的 \\x00。"""
+    out, at = [], 0
+    for lo, hi in spans:
+        if hi <= at:
+            continue
+        lo = max(lo, at)
+        out.append(text[at:lo])
+        out.append("\x00" * (hi - lo))
+        at = hi
+    out.append(text[at:])
+    return "".join(out)
+
+
+def spacing_points(text, hide=(), allow=()):
+    """(蓋掉不算的片段之後的文字, 每一處交界 [(起點, 長度, 該插入空白的位置)])。
+
+    hide：另外不看的 (起, 迄)。allow：放行的片段，出現的地方（連同它前後緊貼的交界）都不算。"""
+    masked = text.translate(SP_HALF)
+    spans = list(hide)
+    for piece in allow:
+        piece = piece.translate(SP_HALF)
+        at = masked.find(piece) if piece else -1
+        while at >= 0:
+            spans.append((at, at + len(piece)))
+            at = masked.find(piece, at + len(piece))
+    fence = None
+    for match in SP_FENCE.finditer(masked):
+        if fence is None:
+            fence = (match.group(1), match.start())
+        elif match.group(1) == fence[0]:
+            spans.append((fence[1], match.end()))
+            fence = None
+    if fence is not None:
+        spans.append((fence[1], len(masked)))
+    spans.extend(match.span() for match in SP_QUOTE_LINE.finditer(masked))
+    if spans:
+        masked = _sp_masked(masked, sorted(spans))
+    spans = [match.span() for match in SP_SPANS.finditer(masked)]
+    if spans:
+        masked = _sp_masked(masked, spans)
+    spans = []
+    for match in SP_CHUNK.finditer(masked):
+        size = _sp_exempt(match.group(0))
+        if size:
+            lo = match.start()
+            if masked[lo] == "." and lo:
+                # 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
+                floor = max(0, lo - 40)
+                while lo > floor and SP_STEM.match(masked[lo - 1]):
+                    lo -= 1
+            spans.append((lo, match.start() + size))
+    if spans:
+        masked = _sp_masked(masked, spans)
+    points = []
+    for match in SP_GAP.finditer(masked):
+        at, size = match.start(), len(match.group(1))
+        points.append((at, size, at + 1 if masked[at] > "\u2fff" else at + size - 1))
+    return masked, points
+
+
+def _sp_snippets(text, masked, points):
+    found, seen_to, end = [], 0, len(masked)
+    for at, size, _ in points:
+        if at < seen_to:
+            continue
+        lo, hi = at, at + size
+        while lo > seen_to and at - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SP_STOP:
             lo -= 1
-        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in SPACING_STOP:
+        while hi < end and hi - at < 7 and not masked[hi].isspace() and masked[hi] not in SP_STOP:
             hi += 1
-        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+        while hi < end and hi - at < 24 and masked[hi].isascii() and masked[hi].isalnum():
             hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
-        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
-            hi += 1
-        found.append(text[lo:hi])
+        stars = hi
+        while stars < end and stars - hi < 3 and masked[stars] == "*":
+            stars += 1  # 粗體記號後面緊接的中文字也一起列
+        if stars < end and "\u3400" <= masked[stars] <= "\u9fff":
+            hi = stars + 1
+        found.append((at, text[lo:hi]))
         seen_to = hi
     return found
+
+
+def spacing_gaps(text, hide=(), allow=()):
+    """[(位置, 前後一小段原文)]：擠在一起的幾個交界（「用AI做圖」）合成一處。"""
+    masked, points = spacing_points(text, hide, allow)
+    return _sp_snippets(text, masked, points)
+
+
+def spacing_fix(text, hide=(), allow=()):
+    """(補好空白的文字, 補了幾處)：只在該報的交界插入一個半形空白，其他字元不動。"""
+    points = spacing_points(text, hide, allow)[1]
+    out, last = [], 0
+    for _, _, cut in points:
+        out.append(text[last:cut])
+        last = cut
+    out.append(text[last:])
+    return " ".join(out), len(points)
+
+
+def spacing_lines(text, offsets):
+    """各個位置在第幾行（一次算好，不逐處重數）。"""
+    breaks = [match.start() for match in _sp_re.finditer("\n", text)]
+    return [_sp_bisect.bisect_left(breaks, offset) + 1 for offset in offsets]
+
+
+def spacing_listed(spots, joiner="、"):
+    """最多列 SP_SHOWN 處，其餘寫「還有 N 處」。"""
+    spots = list(spots)
+    more = len(spots) - SP_SHOWN
+    return joiner.join(spots[:SP_SHOWN]) + (f"…還有 {more} 處" if more > 0 else "")
+
+
+def spacing_allowances(pairs):
+    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的不放行。"""
+    fine, wrong = [], []
+    for piece, reason in pairs:
+        if piece and piece.strip() and reason and reason.strip():
+            fine.append(piece)
+        else:
+            wrong.append(f"「{piece}」的放行理由是空的" if piece and piece.strip() else "放行參數沒有寫片段")
+    return fine, wrong
+# ==== spacing-core:text end ====
+
+COPIED_SECTIONS = ("原始逐字稿", "聽錯詞表命中")
+
+
+def _spacing_hidden(note: str) -> list[tuple[int, int]]:
+    """筆記裡不檢查也不補空白的 (起, 迄)：開頭的 YAML、照抄來源的兩節。"""
+    hidden: list[tuple[int, int]] = []
+    start = 1 if note.startswith("\ufeff") else 0
+    if note.startswith("---", start):
+        close = note.find("\n---", start)
+        if close >= 0:
+            hidden.append((0, close + 4))
+    at, fenced, copied = 0, False, None      # copied：(那一節的標題層級, 從哪裡開始)
+    for line in note.splitlines(keepends=True):
+        if line.strip().startswith("```"):
+            fenced = not fenced
+        heading = None if fenced else HEADING.match(line.rstrip("\r\n"))
+        if heading:
+            level = len(heading[1])
+            if copied and level <= copied[0]:
+                hidden.append((copied[1], at))
+                copied = None
+            if not copied and heading[2].startswith(COPIED_SECTIONS):
+                copied = (level, at)
+        at += len(line)
+    if copied:
+        hidden.append((copied[1], len(note)))
+    return hidden
+
+
+def missing_spaces(note: str, allow=()) -> list[str]:
+    """筆記裡（不含照抄來源的兩節）中文和英文字母、數字之間沒有半形空白的每一小段。"""
+    return [piece for _, piece in spacing_gaps(note, _spacing_hidden(note), allow)]
+
+
+def fix_spaces(note: str, allow=()) -> tuple[str, int]:
+    """(補好半形空白的筆記, 補了幾處)：只動摘要、重點、待辦這些自己寫的部分。"""
+    return spacing_fix(note, _spacing_hidden(note), allow)
 
 
 def command_check(args) -> int:
     if not args.note.is_file():
         raise Problem(f"找不到 {args.note}")
+    allowed, wrong = spacing_allowances(args.allow_spacing)
+    fixed = None
+    if args.fix_spacing:
+        try:  # 照位元組讀寫：BOM 與換行寫法原樣留著，只多出補上的空白
+            raw = args.note.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            raise Problem(f"{args.note.name} 不是 UTF-8 文字檔") from None
+        raw, fixed = fix_spaces(raw, allowed)
+        if fixed:
+            args.note.write_bytes(raw.encode("utf-8"))
     text = read_text(args.note)
     kind = front_value(text, "type")
     if kind not in ("voice-memo", "highlights"):
@@ -2460,10 +2664,15 @@ def command_check(args) -> int:
         found = check_memo(text, sources) if kind == "voice-memo" else check_highlights(text, sources)
         fails += found[0]
         warns += found[1]
-    gaps = missing_spaces(text)
+    if fixed is not None:
+        print(f"  --fix-spacing：補了 {fixed} 處半形空白" + ("，已寫回筆記" if fixed else "，筆記沒有改"))
+    fails += [f"--allow-spacing：{why}，不放行" for why in wrong]
+    gaps = missing_spaces(text, allowed)
     if gaps:
-        warns.append(f"中文和英文、數字之間沒留半形空白 {len(gaps)} 處（原始逐字稿、引號裡的原話、檔名、網址不算）："
-                     + "、".join(f"「{g}」" for g in gaps))
+        fails.append(f"中文和英文、數字之間沒有半形空白 {len(gaps)} 處：" + spacing_listed(f"「{g}」" for g in gaps)
+                     + "（加 --fix-spacing 會直接補進筆記；原始逐字稿、「」裡講者的原話、檔名、網址不算也不動；"
+                       "確定要照原樣留的加 --allow-spacing 片段 理由）")
+    warns += [f"中英緊貼照原樣放行：「{piece}」（理由：{reason.strip()}）" for piece, reason in args.allow_spacing if piece in allowed]
     left = text.count(PLACEHOLDER)
     if left:
         fails.append(f"還有 {left} 處「{PLACEHOLDER}…）」沒換掉")
@@ -2493,6 +2702,10 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="檢查整理好的筆記")
     check.add_argument("note", type=Path)
     check.add_argument("--transcript", type=Path, action="append", default=[], help="來源逐字稿（預設找筆記旁邊、骨架記下的那幾份）")
+    check.add_argument("--fix-spacing", action="store_true",
+                       help="先把筆記裡中文緊貼英文、數字的地方補上半形空白（只插入空白；YAML、原始逐字稿與聽錯詞表兩節、〔？…〕、「」裡的原話不動），再檢查")
+    check.add_argument("--allow-spacing", nargs=2, action="append", default=[], metavar=("片段", "理由"),
+                       help="這一段中英緊貼的字確定要照原樣留；理由不能是空的，可重複")
     trad = commands.add_parser("traditional", help="把逐字稿裡含簡體字的行轉成繁體，另存新檔（要 OpenCC；原檔不動）")
     trad.add_argument("transcript", type=Path)
     trad.add_argument("--out", type=Path, help="存到哪裡（預設 <原檔名>_繁體，放在原檔旁邊）")
@@ -9121,7 +9334,7 @@ AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_CONTEXT_DEFAULT_PY_A03D3F4BA7
 # audio-to-md/tests/test_notes_spacing.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_notes_spacing.py")"
 cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_notes_spacing.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_NOTES_SPACING_PY_912A83FF4B'
-"""audio_notes.py check 的中英文空白提醒：只 WARN、不 FAIL；照抄來源的兩節不看。"""
+"""audio_notes.py check 的中英文空白：沒補就 FAIL；--fix-spacing 會補；照抄來源的兩節（含底下的小標題）不看也不補。"""
 
 from __future__ import annotations
 
@@ -9148,23 +9361,80 @@ class SpacingUnit(unittest.TestCase):
     def test_not_reported(self):
         for sentence in ("把檔案傳到 Notion，買 3 瓶牛奶（期限：明天 15:00 前）", "印 A4、轉 MP4、1080p。", "先講工具 [21:00]",
                          "他說「用GPT改3次」", "聽到〔？Call Desk的設定〕", "檔案是meeting_01.m4a那個", "執行`ffmpeg -i a.mp4`後",
-                         "見https://example.com/x的說明", "放在100_Todo/drafts/裡"):
+                         "見https://example.com/x的說明", "放在100_Todo/drafts/裡", "官網是example.com那個"):
             self.assertEqual(hits(sentence), [], sentence)
+
+    def test_dates_full_width_and_speaker_codes_are_reported_as_written(self):
+        self.assertEqual(hits("期限是3/31前"), ["期限是3/31前"])
+        self.assertEqual(hits("買３瓶牛奶"), ["買３瓶牛奶"])
+        self.assertEqual(hits("講者A說要改期"), ["講者A說要改期"])   # 自己寫的摘要裡，說話者代碼照樣要補成「講者 A」
 
     def test_copied_sections_and_front_matter_are_skipped(self):
         note = ("---\ntype: highlights\nnote: 共3段\n---\n## 主題：工具\n\n- 先講工具 [00:01]\n\n"
                 "## 聽錯詞表命中\n\n- 第3行Call Desk\n\n## 原始逐字稿\n\n**[00:01]** 我用GPT寫了3次\n")
         self.assertEqual(notes.missing_spaces(note), [])
 
+    def test_subheadings_under_a_copied_section_are_skipped_too(self):  # F17
+        self.assertEqual(notes.missing_spaces("## 原始逐字稿\n\n### meeting_01.md\n\n**[00:01]** 我用GPT寫了3次"), [])
+        self.assertEqual(notes.missing_spaces("# 原始逐字稿\n\n## 片段\n\n我用GPT寫了3次\n\n### 更小的\n\n第3段"), [])
+        note = ("## 待辦\n\n- [ ] 買3瓶牛奶\n\n## 聽錯詞表命中\n\n### 第1份\n\n- 第3行Call Desk\n\n"
+                "## 原始逐字稿\n\n### meeting_01.md\n\n我用GPT寫了3次\n\n```\n## 這不是標題\n```\n\n#### 更小\n\n第3段\n\n## 後記\n\n共2份檔案\n")
+        self.assertEqual(notes.missing_spaces(note), ["買3瓶牛奶", "共2份檔案"])   # 同層的下一節又開始看
+
+    def test_fix_leaves_yaml_copied_sections_and_quotes_alone(self):
+        note = ("\ufeff---\ntype: voice-memo\nnote: 共3段\n---\n# 備忘\n\n## 待辦\n\n- [ ] 把報價單傳到Notion，買3瓶；他說「用GPT改3次」，"
+                "聽到〔？Call Desk的設定〕，檔案是meeting_01.m4a那個\n\n## 原始逐字稿\n\n### meeting_01.md\n\n**[00:01]** 我用GPT寫了3次\n")
+        fixed, added = notes.fix_spaces(note)
+        self.assertEqual(added, 3)
+        self.assertEqual(fixed, note.replace("傳到Notion，買3瓶", "傳到 Notion，買 3 瓶"))
+        self.assertEqual(notes.missing_spaces(fixed), [])
+
 
 class SpacingInCheck(base.MemoTests):
-    def test_missing_space_is_a_warning_not_a_failure(self):
+    GAP = "- [ ] 把報價單傳到Notion（期限：明天 15:00 前）"
+
+    def test_missing_space_fails_the_check(self):
         note = self.make()
-        self.fill(note, todo="- [ ] 把報價單傳到Notion（期限：明天 15:00 前）")
+        self.fill(note, todo=self.GAP)
         code, out, _ = base.run("check", note)
-        self.assertEqual((code, out.strip().splitlines()[-1]), (0, "RESULT=PASS"), out)
-        self.assertIn("WARN  中文和英文、數字之間沒留半形空白 1 處", out)
+        self.assertEqual((code, out.strip().splitlines()[-1]), (1, "RESULT=FAIL"), out)
+        self.assertIn("FAIL  中文和英文、數字之間沒有半形空白 1 處", out)
         self.assertIn("傳到Notion", out)
+        self.assertIn("--fix-spacing", out)
+
+    def test_fix_spacing_rewrites_the_note_and_nothing_else(self):
+        note = self.make()
+        self.fill(note, todo=self.GAP)
+        before = note.read_bytes()
+        code, out, _ = base.run("check", note, "--fix-spacing")
+        self.assertEqual((code, out.strip().splitlines()[-1]), (0, "RESULT=PASS"), out)
+        self.assertIn("--fix-spacing：補了 1 處半形空白，已寫回筆記", out)
+        self.assertEqual(note.read_bytes(), before.replace("傳到Notion".encode(), "傳到 Notion".encode()))
+        code, out, _ = base.run("check", note, "--fix-spacing")
+        self.assertEqual(code, 0, out)
+        self.assertIn("補了 0 處半形空白，筆記沒有改", out)
+
+    def test_the_transcript_section_is_never_fixed(self):
+        self.transcript = self.put("memo_逐字稿知識庫.md", base.SCAFFOLD.replace("打開 call desk 看一下排程", "打開call desk看3次排程"))
+        note = self.make()
+        self.fill(note, todo=self.GAP)
+        before = note.read_text(encoding="utf-8")
+        self.assertIn("打開call desk看3次排程", before)
+        code, out, _ = base.run("check", note, "--fix-spacing")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(note.read_text(encoding="utf-8"), before.replace("傳到Notion", "傳到 Notion"))
+
+    def test_allow_needs_a_reason(self):
+        note = self.make()
+        self.fill(note, todo="- [ ] 準備iPhone15發表會的筆記（期限：明天 15:00 前）")
+        self.assertEqual(base.run("check", note)[0], 1)
+        code, out, _ = base.run("check", note, "--allow-spacing", "iPhone15發表會", "")
+        self.assertEqual(code, 1)
+        self.assertIn("放行理由是空的", out)
+        self.assertIn("半形空白 1 處", out)
+        code, out, _ = base.run("check", note, "--allow-spacing", "iPhone15發表會", "活動的正式名稱")
+        self.assertEqual((code, out.strip().splitlines()[-1]), (0, "RESULT=PASS"), out)
+        self.assertIn("中英緊貼照原樣放行：「iPhone15發表會」（理由：活動的正式名稱）", out)
 
     def test_spaced_note_has_no_spacing_warning(self):
         note = self.make()
@@ -9175,6 +9445,482 @@ class SpacingInCheck(base.MemoTests):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_NOTES_SPACING_PY_912A83FF4B
+
+# audio-to-md/tests/test_spacing_core.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_spacing_core.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_spacing_core.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_SPACING_CORE_PY_CD0A062751'
+#!/usr/bin/env python3
+"""中英空白共用核心：和其他技能同一張案例表、同一段核心（用雜湊核對）、長而沒有空白的輸入不會卡住。
+
+這個檔由同一份樣板產生，每個帶 spacing-core 的技能各有一份；案例表或核心要改時，每一份一起改。
+"""
+import os; os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+import hashlib
+import importlib.util
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "audio_notes.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+_spec = importlib.util.spec_from_file_location("spacing_core_under_test_audio_to_md", SCRIPT)
+mod = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = mod
+_spec.loader.exec_module(mod)
+
+TEXT_CORE_SHA256 = "2df7dffc46e7c886b4076a356605fbe2718c678e3382950ac9f68e695324ab4f"
+HTML_CORE_SHA256 = "77b959320bbc7c79b8510a1b88cb4880b2695e46465e593758976f30bce03511"
+HAS_HTML = False
+# [輸入, 該列出的片段, 補好空白的結果]
+TEXT_CASES = json.loads(r'''[
+[
+"我們用AI做圖",
+[
+"我們用AI做圖"
+],
+"我們用 AI 做圖"
+],
+[
+"Claude很好用",
+[
+"Claude很好用"
+],
+"Claude 很好用"
+],
+[
+"第3章",
+[
+"第3章"
+],
+"第 3 章"
+],
+[
+"共3堂課",
+[
+"共3堂課"
+],
+"共 3 堂課"
+],
+[
+"我們用 AI 做圖，第 3 章",
+[],
+"我們用 AI 做圖，第 3 章"
+],
+[
+"用3D列印",
+[
+"用3D列印"
+],
+"用 3D 列印"
+],
+[
+"買A4紙",
+[
+"買A4紙"
+],
+"買 A4 紙"
+],
+[
+"看1080p影片",
+[
+"看1080p影片"
+],
+"看 1080p 影片"
+],
+[
+"これはAIです",
+[],
+"これはAIです"
+],
+[
+"報名到3/31止，1/15開課，24/7客服",
+[
+"報名到3/31止",
+"1/15開課",
+"24/7客服"
+],
+"報名到 3/31 止，1/15 開課，24/7 客服"
+],
+[
+"有3/4的人用AI/ML工具",
+[
+"有3/4的人用AI",
+"/ML工具"
+],
+"有 3/4 的人用 AI/ML 工具"
+],
+[
+"2027/1/2開課",
+[
+"27/1/2開課"
+],
+"2027/1/2 開課"
+],
+[
+"下午3:30開始",
+[
+"下午3",
+"30開始"
+],
+"下午 3:30 開始"
+],
+[
+"時速60km/h的車",
+[
+"時速60km/h的"
+],
+"時速 60km/h 的車"
+],
+[
+"#AI工具用AI做圖第3章都沒空白",
+[
+"工具用AI做圖第3章"
+],
+"#AI工具用 AI 做圖第 3 章都沒空白"
+],
+[
+"#AI工具 很好用",
+[],
+"#AI工具 很好用"
+],
+[
+"排名#1的AI工具用AI做圖",
+[
+"的AI工具用AI做"
+],
+"排名#1的 AI 工具用 AI 做圖"
+],
+[
+"追蹤@arry老師用AI",
+[
+"老師用AI"
+],
+"追蹤@arry老師用 AI"
+],
+[
+"原價$3000的AI課，早鳥$2000起",
+[
+"價$3000的AI課",
+"鳥$2000起"
+],
+"原價$3000 的 AI 課，早鳥$2000 起"
+],
+[
+"$x^2+1$是算式",
+[],
+"$x^2+1$是算式"
+],
+[
+"用\\(x_1\\)算",
+[],
+"用\\(x_1\\)算"
+],
+[
+"請到example.com報名",
+[],
+"請到example.com報名"
+],
+[
+"請到www.example.com報名",
+[],
+"請到www.example.com報名"
+],
+[
+"到https://example.com/a?b=1報名",
+[],
+"到https://example.com/a?b=1報名"
+],
+[
+"寄到amy@example.com就好",
+[],
+"寄到amy@example.com就好"
+],
+[
+"放在scripts/run.py裡面",
+[],
+"放在scripts/run.py裡面"
+],
+[
+"放在drive/quotes/底下",
+[],
+"放在drive/quotes/底下"
+],
+[
+"放在~/Documents/a.txt裡",
+[],
+"放在~/Documents/a.txt裡"
+],
+[
+"在knowledge/REPOS裡",
+[],
+"在knowledge/REPOS裡"
+],
+[
+"看report.md裡",
+[],
+"看report.md裡"
+],
+[
+"看報告v2.md裡",
+[],
+"看報告v2.md裡"
+],
+[
+"放在第3章.md裡",
+[],
+"放在第3章.md裡"
+],
+[
+"在.env裡",
+[],
+"在.env裡"
+],
+[
+"用Node.js寫",
+[],
+"用Node.js寫"
+],
+[
+"他說「用AI做圖」很快",
+[],
+"他說「用AI做圖」很快"
+],
+[
+"他說『用AI做圖』很快",
+[],
+"他說『用AI做圖』很快"
+],
+[
+"他說\"用AI做圖\"很快",
+[
+"他說\"用AI做圖\"很快"
+],
+"他說\"用 AI 做圖\"很快"
+],
+[
+"他說“用AI做圖”很快",
+[
+"他說“用AI做圖”很快"
+],
+"他說“用 AI 做圖”很快"
+],
+[
+"用**Zoom**上課",
+[
+"用**Zoom**上"
+],
+"用 **Zoom** 上課"
+],
+[
+"先用**GTD**整理",
+[
+"先用**GTD**整"
+],
+"先用 **GTD** 整理"
+],
+[
+"`用AI`做圖",
+[],
+"`用AI`做圖"
+],
+[
+"{{name}}好，{title}好",
+[],
+"{{name}}好，{title}好"
+],
+[
+"〔？用AI〕聽不清",
+[],
+"〔？用AI〕聽不清"
+],
+[
+"<!-- 用AI -->好",
+[],
+"<!-- 用AI -->好"
+],
+[
+"> 對方說用AI做圖\n我回用AI做圖",
+[
+"我回用AI做圖"
+],
+"> 對方說用AI做圖\n我回用 AI 做圖"
+],
+[
+"```\n用AI\n```\n外面用AI",
+[
+"外面用AI"
+],
+"```\n用AI\n```\n外面用 AI"
+],
+[
+"費用是１，２００元",
+[
+"費用是１",
+"２００元"
+],
+"費用是 １，２００ 元"
+],
+[
+"我們用ＡＩ做圖",
+[
+"我們用ＡＩ做圖"
+],
+"我們用 ＡＩ 做圖"
+],
+[
+"第３章",
+[
+"第３章"
+],
+"第 ３ 章"
+],
+[
+"我們用\nAI做圖",
+[
+"AI做圖"
+],
+"我們用\nAI 做圖"
+],
+[
+"第一行\n第二行用AI",
+[
+"第二行用AI"
+],
+"第一行\n第二行用 AI"
+]
+]''')
+# [輸入, [[行號, 片段]], 補好空白的結果, 沒關上的略過元素]
+HTML_CASES = json.loads(r'''[]''')
+# 長而沒有空白的輸入：以前會平方級變慢的樣式
+LONG_TEXT = ["a", "中", "a.", "_", "{", "\\(", "中a", "「", "$", "#a", "a@", "中.md", "a*中", "/"]
+LONG_HTML = ["<a ", "<a \"", "<li>x", "<b>", "<", "&#x41;", "<p class=\"a b\" data-x>中a"]
+LIMITS = ((50_000, 0.2), (2_000_000, 2.0))
+# 這個技能自己的入口（整支檢查實際會呼叫的那一個）也要一樣快
+ENTRIES = {"missing_spaces": (mod.missing_spaces, "## 待辦\\n{}"), "fix_spaces": (mod.fix_spaces, "## 待辦\\n{}")}
+
+
+def block(name):
+    source = SCRIPT.read_text(encoding="utf-8")
+    begin, end = f"# ==== spacing-core:{name} begin ====", f"# ==== spacing-core:{name} end ===="
+    return source[source.index(begin):source.index(end) + len(end)]
+
+
+def fastest(call, arg, limit, tries=3):
+    """用掉的處理器時間（不受同時在跑的其他測試影響）；第一次就在限制內就不重跑。"""
+    best = None
+    for _ in range(tries):
+        started = time.process_time()
+        call(arg)
+        spent = time.process_time() - started
+        best = spent if best is None else min(best, spent)
+        if best < limit:
+            break
+    return best
+
+
+class SameCore(unittest.TestCase):
+    def test_the_text_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("text").encode("utf-8")).hexdigest(), TEXT_CORE_SHA256,
+                         "spacing-core:text 和其他技能不同了；要改就每一份一起改，並更新每一份測試的雜湊")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_the_html_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("html").encode("utf-8")).hexdigest(), HTML_CORE_SHA256)
+
+
+class SameAnswers(unittest.TestCase):
+    def test_text_cases(self):
+        for text, pieces, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual([piece for _, piece in mod.spacing_gaps(text)], pieces)
+                self.assertEqual(mod.spacing_fix(text)[0], fixed)
+                self.assertEqual(mod.spacing_gaps(fixed), [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), text.replace(" ", ""), "只能多出半形空白")
+
+    def test_the_fix_count_is_the_number_of_spaces_added(self):
+        for text, _, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual(mod.spacing_fix(text)[1], len(fixed) - len(text))
+
+    def test_full_width_pieces_are_quoted_as_written(self):
+        self.assertEqual([piece for _, piece in mod.spacing_gaps("共３堂ＡＩ課")], ["共３堂ＡＩ課"])
+
+    def test_the_offset_is_where_the_gap_is(self):
+        text = "第一行沒事\n第二行沒事\n第三行有第3章"
+        offsets = [offset for offset, _ in mod.spacing_gaps(text)]
+        self.assertEqual(mod.spacing_lines(text, offsets), [3])
+
+    def test_an_allowed_piece_is_left_alone(self):
+        text = "我們用AI做圖，第3章"
+        self.assertEqual([piece for _, piece in mod.spacing_gaps(text, (), ["用AI做"])], ["第3章"])
+        self.assertEqual(mod.spacing_fix(text, (), ["用AI做"])[0], "我們用AI做圖，第 3 章")
+
+    def test_an_allowance_needs_a_piece_and_a_reason(self):
+        fine, wrong = mod.spacing_allowances([("iPhone15發表會", "活動正式名稱"), ("用AI", ""), ("用AI", "  "), ("", "理由")])
+        self.assertEqual(fine, ["iPhone15發表會"])
+        self.assertEqual(len(wrong), 3)
+
+    def test_the_list_stops_at_the_limit_and_says_how_many_more(self):
+        spots = [f"「第{n}章」" for n in range(mod.SP_SHOWN + 5)]
+        listed = mod.spacing_listed(spots)
+        self.assertIn(spots[mod.SP_SHOWN - 1], listed)
+        self.assertNotIn(spots[mod.SP_SHOWN], listed)
+        self.assertTrue(listed.endswith("還有 5 處"))
+        self.assertNotIn("還有", mod.spacing_listed(spots[:mod.SP_SHOWN]))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_cases(self):
+        for source, gaps, fixed, unclosed in HTML_CASES:
+            with self.subTest(source=source):
+                found, cuts, left_open = mod.spacing_html_scan(source)
+                self.assertEqual([list(gap) for gap in found], gaps)
+                self.assertEqual(list(left_open) if left_open else None, unclosed)
+                self.assertEqual(mod.spacing_html_fix(source), (fixed, len(cuts)))
+                self.assertEqual(mod.spacing_html_scan(fixed)[0], [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), source.replace(" ", ""), "只能多出半形空白")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_fix_only_touches_text_nodes(self):
+        source = ('<p class="用AI" title="第3章" data-x=用AI>我們用<b class="k">AI</b>做圖<code>用AI</code>'
+                  '<script>var s = "用AI";</script><style>.a::after{content:"第3章"}</style><!-- 用AI --></p>')
+        fixed, count = mod.spacing_html_fix(source)
+        self.assertEqual(count, 2)
+        self.assertEqual(fixed, source.replace('我們用<b class="k">AI</b>做圖', '我們用 <b class="k">AI</b> 做圖'))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_allowance(self):
+        self.assertEqual(mod.spacing_html_scan("<p>我們用<b>AI</b>做圖，第3章</p>", ["用AI做"])[0], [(1, "第3章")])
+
+
+class LongLines(unittest.TestCase):
+    def check(self, call, samples, wrap="{}"):
+        for size, limit in LIMITS:
+            for unit in samples:
+                text = wrap.format((unit * (size // len(unit) + 1))[:size])
+                with self.subTest(size=size, unit=unit):
+                    self.assertLess(fastest(call, text, limit), limit)
+
+    def test_text_core(self):
+        self.check(mod.spacing_gaps, LONG_TEXT)
+        self.check(mod.spacing_fix, LONG_TEXT)
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_core(self):
+        self.check(mod.spacing_html_scan, LONG_TEXT, "<p>{}</p>")
+        self.check(mod.spacing_html_scan, LONG_HTML)
+
+    def test_this_skill_s_own_entry(self):
+        for name, (call, wrap) in ENTRIES.items():
+            with self.subTest(entry=name):
+                self.check(call, LONG_TEXT, wrap)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_SPACING_CORE_PY_CD0A062751
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

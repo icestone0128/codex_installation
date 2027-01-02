@@ -163,6 +163,7 @@ tests/test_masking.py
 tests/test_safe_save.py
 tests/test_shared_vocab.py
 tests/test_slide_checks.py
+tests/test_spacing_core.py
 tests/test_split_keys.py
 tests/test_validate_core.py'
 if [ -d "$lazypack_skill_dir" ]; then
@@ -248,7 +249,7 @@ name: soil-general-deck
 description: "觸發：做簡報、教學簡報、教材轉投影片、把文件或 repo 做成簡報、做 pptx、改簡報、一般簡報、SOIL slides。輸出可編輯 .pptx。"
 metadata:
   short-description: SOIL editable general PPTX deck
-  version: "0.1.1"
+  version: "0.1.2"
   last-updated: "2027-01-02"
 ---
 
@@ -262,7 +263,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
-- 投影片與講者備註裡自己寫的字，中文和英文、數字之間留一個半形空白（「用 AI 備課」「第 3 節」），全形標點旁邊不留；教材原文的引句、程式碼、網址、檔名與算式照原樣。`check_pptx.py` 會把投影片上漏掉的逐處列成 WARN，交付前補上，或在回報寫明理由。
+- 投影片與講者備註裡自己寫的字，中文和英文、數字之間留一個半形空白（「用 AI 備課」「第 3 節」），全形標點旁邊不留；教材原文的引句、程式碼、網址、檔名與算式照原樣。投影片上漏掉的，`check_pptx.py` 會報 ERROR 擋下交付：加 `--fix-spacing` 自動補（只改文字，原檔旁邊留備份）；教材原文要照抄的放進「」，或用 `--allow-spacing <片段> <理由>` 放行並在回報寫明（細節見 `references/validation.md`）。
 
 ## 什麼時候不用
 
@@ -1115,6 +1116,7 @@ python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.y
 | 身分證字號、手機、市話、信用卡號、信箱、本機路徑、內部網址（`.lan`、`.internal`、192.168.x.x 這類）、像密碼的值、JSON Web Token、套件預設的作者與標題 | WARN；規格已寫進 `visible_text` 的聯絡方式不算。訊息怎麼遮見表格下方 |
 | 文字溢出框外、超出頁面、彼此相疊、被後面加的東西蓋住、壓到表格或圖表；圖表、表格、卡片互疊；圖片跟著群組被拉寬 | WARN（照字型檔估算） |
 | 小於 14pt（含圖表）、標題字級、內容頁標題位置不一致、表格超過 4 欄 | WARN |
+| 投影片上（文字框與表格）中文字緊貼英文字母或數字 | ERROR，整份一行、最多列 30 處。`--fix-spacing` 先補上半形空白再檢查：只改文字節點，字型、位置、備註、圖表與母片不動，原檔旁邊留 `<檔名>.before-repair.pptx`；頁碼這類欄位與方程式旁邊的不自動補，會說有幾處。不算的：「」『』裡照抄的原話、程式碼、網址、信箱、路徑、檔名、算式、圖表上的字、講者備註。`--allow-spacing <片段> <理由>` 放行（可重複；理由是空的回 2），放行內容會印成 NOTE |
 | 字色與底色對比 | WARN；字在照片、漸層或半透明色塊上算不出來時，印一行 NOTE「對比沒判斷」列出頁碼，這幾頁要用眼睛看 |
 | 整頁只有一張圖、只有一堆文字、空白頁；隱藏投影片；圖片沒有替代文字（只有檔名也算沒有） | WARN |
 | 圖檔不見、是空的或損壞（圖片、圖案的圖片填滿、背景、版面配置與母片）；檔案內部的 XML 壞了 | ERROR；SVG、EMF 這類向量圖不判斷。沒有指定圖檔的空圖片、指到不存在的其他部件是 WARN |
@@ -1585,6 +1587,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/check_pptx.py" <<'AGENT_LA
 fc-list :lang=zh／:lang=ja 或名稱清單認，本機沒裝也認得）、投影片（含表格）與備註裡的範本文字（【填入】記號）、
 頁數與講者備註是否對得上規格、成品裡每張圖是否登記在圖片清單；
 逐頁內容與版面（slide_checks.py、leak_checks.py）：規格的上版文字與數字有沒有對上、估算溢出與重疊、字級、對比、缺字、金鑰與個資；
+投影片上中文字緊貼英文字母或數字（ERROR）：--fix-spacing 先補上半形空白再檢查（只改文字，原檔旁邊留備份）；
+教材原文要照抄的放進「」，或用 --allow-spacing 片段 理由 放行（可重複，理由不能是空的，空的回 2）；
 AI 圖再呼叫 ../image-generator/scripts/ai_image_record.py check 核對旁邊的 .ai.json。
 結束代碼：0 沒有 ERROR；1 有 ERROR；2 檔案或規格讀不到；3 沒有 ERROR，但有幾處讀不出來、沒有查完（不能當成通過）。
 WARN 要在交付回報說明；NOTE 是說明。需要 python-pptx（共享 python-tools runtime 有）。
@@ -2174,18 +2178,18 @@ def notes_text(slide) -> str:
     return frame.text.strip() if frame is not None else ""
 
 
-def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool = False) -> tuple[list[str], list[str], list[str]]:
-    """(錯誤, 提醒, 說明)：已經遮好，可以直接給人看。"""
-    return checked(pptx_path, spec_path, assets_path, show_text)[:3]
+def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool = False, allow_spacing=()) -> tuple[list[str], list[str], list[str]]:
+    """(錯誤, 提醒, 說明)：已經遮好，可以直接給人看。allow_spacing 是放行不補空白的片段。"""
+    return checked(pptx_path, spec_path, assets_path, show_text, allow_spacing)[:3]
 
 
-def checked(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool = False) -> tuple[list[str], list[str], list[str], str | None]:
+def checked(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool = False, allow_spacing=()) -> tuple[list[str], list[str], list[str], str | None]:
     """同 check()，再加上這次為什麼不引用內容。"""
-    *found, redactor = _check(pptx_path, spec_path, assets_path, show_text)
+    *found, redactor = _check(pptx_path, spec_path, assets_path, show_text, allow_spacing)
     return (*([redactor.clean(message) for message in lines] for lines in found), redactor.notice())
 
 
-def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool) -> tuple[list[str], list[str], list[str], messages.Redactor]:
+def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, show_text: bool, allow_spacing=()) -> tuple[list[str], list[str], list[str], messages.Redactor]:
     """還沒遮的訊息，加上這份簡報的遮罩。只給 check() 用。"""
     try:
         from pptx import Presentation
@@ -2250,7 +2254,7 @@ def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, sh
     spec = deck_checks.load_yaml(spec_path) if spec_path else None
     wrong_already = {face for face in east_asian_fonts if any(f"「{face}」" in error for error in east_asian_errors + chart_errors)}
     warnings += unplanned_fonts({face: pages for face, pages in east_asian_fonts.items() if face not in wrong_already}, spec)
-    slide_errors, slide_warnings, slide_notes, redactor = slide_checks.review(presentation, TextContext, spec, archive, show_text)
+    slide_errors, slide_warnings, slide_notes, redactor = slide_checks.review(presentation, TextContext, spec, archive, show_text, allow_spacing)
     errors += slide_errors
     warnings += slide_warnings
     notes += slide_notes
@@ -2276,24 +2280,64 @@ def _check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None, sh
     return errors, warnings + guarded.unfinished(), notes, redactor
 
 
+def fix_spacing(path: Path, allow=()) -> tuple[int, list[str]]:
+    """--fix-spacing：把該補的半形空白補進投影片，安全存回原檔（旁邊留備份）。回傳 (結束代碼, 要印的說明)；0 是可以接著檢查。"""
+    import safe_save
+    try:
+        from pptx import Presentation
+    except ImportError:
+        return messages.fail("需要 python-pptx；請用 python-tools-python 執行。"), []
+    try:
+        seen = safe_save.signature(path)
+        presentation = Presentation(str(path))
+        added, skipped = slide_checks.add_spaces(presentation, allow)
+    except Exception as error:              # 損毀、不是簡報、有密碼：後面的檢查會說明
+        return 0, [f"--fix-spacing：這個檔讀不出來，沒有改動（{type(error).__name__}）。"]
+    lines = [f"--fix-spacing：補了 {added} 處半形空白" + (f"；另有 {skipped} 處在頁碼欄位或方程式旁邊，沒有自動補" if skipped else "")]
+    if added:
+        try:
+            spare = safe_save.save_deck(presentation, path, None, seen)
+        except safe_save.Stopped as stopped:
+            messages.fail("中途停掉，原檔沒有改動。")
+            return stopped.exit_code, []
+        except Exception as error:          # 空間不足、唯讀、途中被改過、寫出來的檔不對
+            return messages.fail(f"--fix-spacing 沒有存檔，原檔沒有改動：{safe_save.explain(error)}。檔案：", path=path), []
+        if spare is not None:
+            lines.append(f"補之前的版本留在同一個資料夾：{messages.show_path(spare.name)}（確認沒問題後可以丟到垃圾桶）")
+    return 0, lines
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pptx", type=Path, required=True)
     parser.add_argument("--spec", type=Path, help="核心規格：比對頁數、上版文字、數字、標題與講者備註；交付前一定要帶")
     parser.add_argument("--assets", type=Path, help="圖片紀錄 assets.yaml")
     parser.add_argument("--show-text", action="store_true", help=messages.SHOW_TEXT_HELP)
+    parser.add_argument("--fix-spacing", action="store_true",
+                        help="先把投影片上中文緊貼英文、數字的地方補上半形空白（只改文字，原檔在旁邊留一份備份），再照常檢查")
+    parser.add_argument("--allow-spacing", nargs=2, action="append", default=[], metavar=("片段", "理由"),
+                        help="這個片段不補空白也放行（可重複；理由不能是空的）")
     args = parser.parse_args()
     if not args.pptx.is_file():
         return messages.fail("找不到檔案：", path=args.pptx)
+    allow, wrong = slide_checks.spacing_allowances([tuple(pair) for pair in args.allow_spacing])
+    if wrong:
+        return messages.fail("--allow-spacing：" + "；".join(wrong))
+    said = [f"中英空白放行「{piece}」（理由：{reason}）" for piece, reason in args.allow_spacing]
+    if args.fix_spacing:
+        stopped, lines = fix_spacing(args.pptx, allow)
+        if stopped:
+            return stopped
+        said += lines
     import yaml  # 規格與圖片清單都是 YAML；格式錯時回 2，不丟 traceback
 
     try:
-        errors, warnings, notes, notice = checked(args.pptx, args.spec, args.assets, args.show_text)
+        errors, warnings, notes, notice = checked(args.pptx, args.spec, args.assets, args.show_text, allow)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:  # 日期寫錯（2026-02-30）由 load_yaml 轉成 YAMLError
         return messages.fail("讀取失敗：", error)
     left = guarded.unfinished()
     closing = "PPTX INVALID" if errors else "PPTX INCOMPLETE；有幾處沒有查完，不能當成通過。" if left else "PPTX CHECKED；仍須渲染逐頁目視。"
-    return messages.report(errors, warnings, notes, closing, notice) or (3 if left else 0)
+    return messages.report(errors, warnings, said + notes, closing, notice) or (3 if left else 0)
 
 
 if __name__ == "__main__":
@@ -5276,11 +5320,12 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/slide_checks.py" <<'AGENT_
 """逐頁檢查 PPTX 裡真正放上去的東西：和規格對不對得上、會不會溢出或重疊、看不看得清楚。
 
 check_pptx.py 呼叫 review()，不單獨執行。讀檔在 slide_reader.py，金鑰與個資在 leak_checks.py。文字的寬高是照字型檔估的，
-不等於 PowerPoint 的排版，所以這裡一律是提醒（WARN），渲染後再用眼睛確認。
+不等於 PowerPoint 的排版，所以版面類一律是提醒（WARN），渲染後再用眼睛確認；金鑰個資、壞掉的圖表與中英空白是錯誤。
 
   content_warnings   規格的上版文字與頁面逐行對帳、名稱和數值有沒有配錯（pair_checks.py）、頁面與圖表上的數字有沒有核對過、備註和講稿一不一樣
   layout_warnings    溢出、超出頁面、文字相疊或被蓋住、圖表與卡片相疊、字太小、標題字級與位置、只有文字或只有圖片、表格欄數
-                     中文字緊貼英文字母或數字（spacing_warnings；網址、信箱、路徑、檔名、`程式碼`、$算式$ 與圖表上的字不算）
+  spacing_errors     中文字緊貼英文字母或數字（ERROR；網址、信箱、路徑、檔名、`程式碼`、$算式$、「」裡的原話與圖表上的字不算）；
+                     add_spaces() 是 check_pptx.py --fix-spacing 用來補空白的
   contrast_findings  字色和底色太接近；底色讀不出來的，說明哪幾頁沒判斷
   glyph_warnings     指定的字型沒有這個字，會臨時換成別的字型
 """
@@ -5885,49 +5930,262 @@ def _title_warnings(pages: list[Page], slides: list) -> list[str]:
     return warnings
 
 
-# ---- 中文和英數之間的半形空白（只提醒）----
-SPACING_CJK = r"\u3400-\u4dbf\u4e00-\u9fff"
-SPACING_GAP = re.compile(rf"(?<=[{SPACING_CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{SPACING_CJK}])")
-# 不算的片段：數學式、行內程式碼、樣板變數、網址、信箱、帳號與主題標籤、路徑、檔名。整段換成一個佔位字元再找交界。
-SPACING_EXEMPT = re.compile(
-    r"\$\$.+?\$\$|\$[^$\n]+\$|\\\(.+?\\\)|\\\[.+?\\\]|`[^`\n]+`|\{\{.*?\}\}|\$\{.*?\}"
-    r"|(?:https?://|www\.)[^\s\u3000-\u303f\uff00-\uffef" + SPACING_CJK + r"]+"
-    r"|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
-    r"|[@#][^\s@#\u3000-\u303f\uff00-\uffef]+"
-    r"|(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*"
-    r"|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])", re.S)
-SPACING_MASK = "\ufffc"
+# ---- 中文和英數之間的半形空白（還有緊貼處就不通過）----
+# ==== spacing-core:text begin ====
+# 中文和英文字母、數字之間的半形空白：每支檢查逐字相同的一段（各技能自己帶一份，不跨技能匯入）。
+# 改這一段要每一份一起改；各技能的測試用這一段的雜湊與同一張案例表把關。
+# 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
+# 不算的：``` 程式碼區塊、> 引用行、反引號、$…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、
+# 〔？聽不準的詞〕、<!-- 註解 -->、網址、信箱、@帳號與 #標籤（只到中文字前）、路徑、檔名與網域。
+# 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML 這類斜線並列的詞。
+# 每一步都只往前掃一次，長而沒有空白的輸入不會變慢。
+import bisect as _sp_bisect
+import re as _sp_re
+
+SP_CJK = "\u3400-\u4dbf\u4e00-\u9fff"
+SP_WIDE = "\u3000-\u303f\uff00-\uffef"
+SP_SHOWN = 30      # 每次最多列幾處，其餘只報「還有 N 處」
+SP_HALF = {code: code - 0xFEE0 for lo, hi in ((0xFF10, 0xFF1A), (0xFF21, 0xFF3B), (0xFF41, 0xFF5B)) for code in range(lo, hi)}
+SP_FENCE = _sp_re.compile(r"^[ \t]*(```|~~~)[^\n]*", _sp_re.M)
+SP_QUOTE_LINE = _sp_re.compile(r"^[ \t]*>[^\n]*", _sp_re.M)
+# 成對記號：每一條的內文都不含自己的開頭記號，配不到時只掃到下一個開頭就放棄。
+SP_SPANS = _sp_re.compile(
+    r"`[^`\n]*`"
+    r"|\$\$[^$]*\$\$"
+    r"|\$[^$\n" + SP_WIDE + SP_CJK + r"]+\$"
+    r"|\\\([^\\\n]*(?:\\(?![()])[^\\\n]*)*\\\)"
+    r"|\\\[[^\\\n]*(?:\\(?![\[\]])[^\\\n]*)*\\\]"
+    r"|\$?\{\{[^{}\n]*\}\}|\$\{[^{}\n]*\}|\{[^{}\s]+\}"
+    r"|「[^「」\n]*」|『[^『』\n]*』|〔？[^〔〕\n]*〕"
+    r"|<!--[^<\-]*(?:(?:-(?!->)|<(?!!--))[^<\-]*)*-->"
+    r"|(?:https?://|www\.)[^\s" + SP_WIDE + SP_CJK + r"]+", _sp_re.I)
+SP_CHUNK = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%]+")
+SP_MAIL = _sp_re.compile(r"[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+\Z")
+SP_TAG = _sp_re.compile(r"[@#][A-Za-z0-9_.\-]+\Z")
+SP_SEGMENT = _sp_re.compile(r"[a-z][a-z0-9\-]{2,}\Z")
+SP_EXT = _sp_re.compile(r"[A-Za-z][A-Za-z0-9]{1,4}\Z")
+SP_STEM = _sp_re.compile(r"[A-Za-z0-9_\-" + SP_CJK + r"]")
+SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"]\*{0,3}[A-Za-z0-9]|[A-Za-z0-9]\*{0,3}[" + SP_CJK + r"]))")
+SP_STOP = "\x00，。；：！？、,;:!?（）()「」『』｜|"
 
 
-def spacing_gaps_in_text(text: str) -> list[str]:
-    """一段給人看的文字裡，中文字緊貼英文字母或數字的地方（兩個方向都算），回傳每一處的前後文；
-    擠在一起的幾個交界（「用AI做圖」）合成一處。"""
-    masked = SPACING_EXEMPT.sub(SPACING_MASK, text)
-    spans: list[list[int]] = []
-    for match in SPACING_GAP.finditer(masked):
-        if spans and match.start() - spans[-1][1] <= 8:
-            spans[-1][1] = match.start()
+def _sp_exempt(chunk):
+    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、@帳號、#標籤、路徑、檔名、網域）；0 是照常判斷。"""
+    core = chunk.rstrip(".")
+    if not core:
+        return 0
+    if core[0] in "@#":
+        return len(core) if SP_TAG.match(core) else 0
+    if "@" in core:
+        return len(core) if SP_MAIL.match(core) else 0
+    if "/" in core:
+        # 路徑至少要有英文字母（3/31、2027/1/2、24/7 是日期與比例），而且看得出是路徑：
+        # / ~ . 開頭、/ 結尾、含 . 或 _，或有一段是三個字以上的小寫字（AI/ML、A/B、iOS/Android 是並列的詞）。
+        if core.upper() == core.lower():
+            return 0
+        if core[0] in "/~." or core[-1] == "/" or "." in core or "_" in core:
+            return len(core)
+        return len(core) if any(SP_SEGMENT.match(part) for part in core.split("/", 8)[:8]) else 0
+    if "~" in core or "+" in core or "#" in core or "%" in core or ".." in core:
+        return 0
+    # 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字）；.env 這類點開頭的檔名也算。
+    cut = core.rfind(".")
+    if cut < 0:
+        return 0
+    if cut == 0:
+        return len(core) if core.upper() != core.lower() else 0
+    return len(core) if SP_EXT.match(core, cut + 1) else 0
+
+
+def _sp_masked(text, spans):
+    """把 spans（(起, 迄)，照起點排好）蓋成等長的 \\x00。"""
+    out, at = [], 0
+    for lo, hi in spans:
+        if hi <= at:
+            continue
+        lo = max(lo, at)
+        out.append(text[at:lo])
+        out.append("\x00" * (hi - lo))
+        at = hi
+    out.append(text[at:])
+    return "".join(out)
+
+
+def spacing_points(text, hide=(), allow=()):
+    """(蓋掉不算的片段之後的文字, 每一處交界 [(起點, 長度, 該插入空白的位置)])。
+
+    hide：另外不看的 (起, 迄)。allow：放行的片段，出現的地方（連同它前後緊貼的交界）都不算。"""
+    masked = text.translate(SP_HALF)
+    spans = list(hide)
+    for piece in allow:
+        piece = piece.translate(SP_HALF)
+        at = masked.find(piece) if piece else -1
+        while at >= 0:
+            spans.append((at, at + len(piece)))
+            at = masked.find(piece, at + len(piece))
+    fence = None
+    for match in SP_FENCE.finditer(masked):
+        if fence is None:
+            fence = (match.group(1), match.start())
+        elif match.group(1) == fence[0]:
+            spans.append((fence[1], match.end()))
+            fence = None
+    if fence is not None:
+        spans.append((fence[1], len(masked)))
+    spans.extend(match.span() for match in SP_QUOTE_LINE.finditer(masked))
+    if spans:
+        masked = _sp_masked(masked, sorted(spans))
+    spans = [match.span() for match in SP_SPANS.finditer(masked)]
+    if spans:
+        masked = _sp_masked(masked, spans)
+    spans = []
+    for match in SP_CHUNK.finditer(masked):
+        size = _sp_exempt(match.group(0))
+        if size:
+            lo = match.start()
+            if masked[lo] == "." and lo:
+                # 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
+                floor = max(0, lo - 40)
+                while lo > floor and SP_STEM.match(masked[lo - 1]):
+                    lo -= 1
+            spans.append((lo, match.start() + size))
+    if spans:
+        masked = _sp_masked(masked, spans)
+    points = []
+    for match in SP_GAP.finditer(masked):
+        at, size = match.start(), len(match.group(1))
+        points.append((at, size, at + 1 if masked[at] > "\u2fff" else at + size - 1))
+    return masked, points
+
+
+def _sp_snippets(text, masked, points):
+    found, seen_to, end = [], 0, len(masked)
+    for at, size, _ in points:
+        if at < seen_to:
+            continue
+        lo, hi = at, at + size
+        while lo > seen_to and at - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SP_STOP:
+            lo -= 1
+        while hi < end and hi - at < 7 and not masked[hi].isspace() and masked[hi] not in SP_STOP:
+            hi += 1
+        while hi < end and hi - at < 24 and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        stars = hi
+        while stars < end and stars - hi < 3 and masked[stars] == "*":
+            stars += 1  # 粗體記號後面緊接的中文字也一起列
+        if stars < end and "\u3400" <= masked[stars] <= "\u9fff":
+            hi = stars + 1
+        found.append((at, text[lo:hi]))
+        seen_to = hi
+    return found
+
+
+def spacing_gaps(text, hide=(), allow=()):
+    """[(位置, 前後一小段原文)]：擠在一起的幾個交界（「用AI做圖」）合成一處。"""
+    masked, points = spacing_points(text, hide, allow)
+    return _sp_snippets(text, masked, points)
+
+
+def spacing_fix(text, hide=(), allow=()):
+    """(補好空白的文字, 補了幾處)：只在該報的交界插入一個半形空白，其他字元不動。"""
+    points = spacing_points(text, hide, allow)[1]
+    out, last = [], 0
+    for _, _, cut in points:
+        out.append(text[last:cut])
+        last = cut
+    out.append(text[last:])
+    return " ".join(out), len(points)
+
+
+def spacing_lines(text, offsets):
+    """各個位置在第幾行（一次算好，不逐處重數）。"""
+    breaks = [match.start() for match in _sp_re.finditer("\n", text)]
+    return [_sp_bisect.bisect_left(breaks, offset) + 1 for offset in offsets]
+
+
+def spacing_listed(spots, joiner="、"):
+    """最多列 SP_SHOWN 處，其餘寫「還有 N 處」。"""
+    spots = list(spots)
+    more = len(spots) - SP_SHOWN
+    return joiner.join(spots[:SP_SHOWN]) + (f"…還有 {more} 處" if more > 0 else "")
+
+
+def spacing_allowances(pairs):
+    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的不放行。"""
+    fine, wrong = [], []
+    for piece, reason in pairs:
+        if piece and piece.strip() and reason and reason.strip():
+            fine.append(piece)
         else:
-            spans.append([match.start(), match.start()])
-    return [masked[max(0, start - 5):end + 5].replace("\n", " ").replace(SPACING_MASK, "…").strip() for start, end in spans]
+            wrong.append(f"「{piece}」的放行理由是空的" if piece and piece.strip() else "放行參數沒有寫片段")
+    return fine, wrong
+# ==== spacing-core:text end ====
 
 
-def spacing_warnings(pages: list[Page], shown: int = 30) -> list[str]:
+def spacing_gaps_in_text(text: str, allow=()) -> list[str]:
+    """一段給人看的文字裡該補空白的每一處（前後一小段原文）。"""
+    return [piece for _, piece in spacing_gaps(text, (), allow)]
+
+
+def spacing_errors(pages: list[Page], allow=()) -> list[str]:
     """文字框與表格裡，中文字緊貼英文字母或數字：整份一行，每一處寫頁碼與前後文。圖表上的字不看（那是資料的標籤）。"""
     found = [(page.number, words) for page in pages for item in page.texts if item.kind != "chart"
-             for line in item.lines for words in spacing_gaps_in_text(line)]
+             for line in item.lines for words in spacing_gaps_in_text(line, allow)]
     if not found:
         return []
-    spots = "；".join(f"第 {number} 頁{quote(words, 24)}" for number, words in found[:shown])
-    more = f"…（只列前 {shown} 處）" if len(found) > shown else ""
-    return [f"{page_list(number for number, _ in found)}有中文字緊貼英文字母或數字，中間補一個半形空白（共 {len(found)} 處：{spots}{more}）；"
-            "使用者給的原文、引文、程式碼、網址、檔名與算式不用改。"]
+    spots = spacing_listed([f"第 {number} 頁{quote(words, 24)}" for number, words in found], "；")
+    return [f"{page_list(number for number, _ in found)}有中文字緊貼英文字母或數字，中間要有一個半形空白（共 {len(found)} 處：{spots}）："
+            "check_pptx.py 加 --fix-spacing 自動補上；教材原文要照抄的放進「」，或加 --allow-spacing 片段 理由 放行。"
+            "程式碼、網址、檔名與算式不算。"]
+
+
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
+def add_spaces(presentation, allow=()) -> tuple[int, int]:
+    """把投影片上文字框與表格裡該補的半形空白補進去，回傳 (補了幾處, 落在欄位或方程式裡補不了的幾處)。
+    只改文字節點 a:t 的字，字型、位置、備註、圖表與母片都不動；一個段落的幾段字接起來看，和檢查看到的一樣。"""
+    added = skipped = 0
+    for slide in presentation.slides:
+        for paragraph in slide._element.iter(f"{_A}p"):
+            parts = []          # (可以改的 a:t 或 None, 文字)
+            for child in paragraph:
+                if child.tag == f"{_A}r" and child.find(f"{_A}t") is not None:
+                    parts.append((child.find(f"{_A}t"), child.find(f"{_A}t").text or ""))
+                elif child.tag == f"{_A}br":
+                    parts.append((None, "\n"))
+                elif child.tag == f"{_A}fld":           # 頁碼、日期這類欄位：PowerPoint 會重寫，不改
+                    parts.append((None, "".join(child.itertext())))
+                elif child.tag not in (f"{_A}pPr", f"{_A}endParaRPr"):
+                    parts.append((None, "\x00"))       # 方程式這類：不是一般文字，前後不接
+            text = "".join(words for _, words in parts)
+            masked, points = spacing_points(text, (), allow)
+            if not points:
+                continue
+            starts, at = [], 0
+            for _, words in parts:
+                starts.append(at)
+                at += len(words)
+            for at, size, cut in reversed(points):      # 從後面補，前面的位置才不會跑掉
+                # 空白補在中文字那一側（粗體的英文詞前後，空白留在粗體外面）；那一側是欄位就補在另一側
+                sides = [(cut - 1, 1), (cut, 0)] if masked[at] > "\u2fff" else [(cut, 0), (cut - 1, 1)]
+                for char, after in sides:
+                    index = _sp_bisect.bisect_right(starts, char) - 1
+                    node = parts[index][0]
+                    if node is not None:
+                        local = char - starts[index] + after
+                        node.text = (node.text or "")[:local] + " " + (node.text or "")[local:]
+                        added += 1
+                        break
+                else:
+                    skipped += 1
+    return added, skipped
 
 
 def layout_warnings(pages: list[Page], slides: list, width: float, height: float) -> list[str]:
     found = [f"第 {page.number} 頁{message}" for page in pages
              for message in _text_problems(page, width, height) + _object_problems(page, width, height) + _density_problems(page)]
-    return found + _sparse_pages(pages, width, height) + _small_text(pages) + _title_warnings(pages, slides) + spacing_warnings(pages)
+    return found + _sparse_pages(pages, width, height) + _small_text(pages) + _title_warnings(pages, slides)
 
 
 # ── 對比 ──────────────────────────────────────────
@@ -6036,9 +6294,10 @@ def elsewhere(presentation, archive) -> list[tuple[str, str]]:
     return found
 
 
-def review(presentation, text_context, spec: object = None, archive=None, show_text: bool = False) -> tuple[list[str], list[str], list[str], Redactor]:
+def review(presentation, text_context, spec: object = None, archive=None, show_text: bool = False,
+           allow_spacing=()) -> tuple[list[str], list[str], list[str], Redactor]:
     """check_pptx.py 的入口，回傳 (錯誤, 提醒, 說明, 遮罩)；訊息還沒遮，要經過 Redactor.clean() 才能看。
-    spec 沒給時，跳過要對照規格的項目。"""
+    spec 沒給時，跳過要對照規格的項目。allow_spacing 是 --allow-spacing 放行的片段。"""
     pages = slide_reader.read_pages(presentation, text_context)
     redactor = Redactor(pages, [(number, slide_reader.all_text(notes._element)) for number, slide in enumerate(presentation.slides, 1) if (notes := slide_reader.notes_of(slide)) is not None], spec,
                         elsewhere(presentation, archive), show_text)
@@ -6055,6 +6314,8 @@ def review(presentation, text_context, spec: object = None, archive=None, show_t
         warnings += content_warnings(presentation, pages, spec, redactor)
     with guarded.item("版面"):
         warnings += layout_warnings(pages, slides, width, height)
+    with guarded.item("中英文之間的空白"):
+        errors += spacing_errors(pages, allow_spacing)
     with guarded.item("字色對比"):
         faint, unknown = contrast_findings(pages)
         warnings += faint
@@ -7414,6 +7675,41 @@ class CheckPptxTests(unittest.TestCase):
         path = self.base / ("stretched.pptx" if stretched else "ok.pptx")
         save(deck, path)
         return path
+
+    def test_crowded_words_stop_the_check_until_fixed_or_allowed(self):
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(8), Inches(2))
+        box.text_frame.text = "今天用AI做簡報，他說「用AI很快」"
+        slide.notes_slide.notes_text_frame.text = "講稿"
+        path = self.base / "crowded.pptx"
+        save(deck, path)
+        script = [sys.executable, str(SKILL / "scripts" / "check_pptx.py"), "--pptx", str(path)]
+        run = lambda *extra: subprocess.run([*script, *extra], stdin=subprocess.DEVNULL, capture_output=True, text=True)   # noqa: E731
+        blocked = run()
+        self.assertEqual(blocked.returncode, 1, blocked.stdout + blocked.stderr)
+        self.assertIn("ERROR：第 1 頁有中文字緊貼英文字母或數字", blocked.stdout)
+        self.assertIn("共 1 處", blocked.stdout)
+        self.assertIn("PPTX INVALID", blocked.stdout)
+        for reason in ("", "  "):
+            empty = run("--allow-spacing", "今天用AI做簡報", reason)
+            self.assertEqual(empty.returncode, 2, empty.stdout + empty.stderr)
+            self.assertIn("放行理由是空的", empty.stderr)
+        allowed = run("--allow-spacing", "今天用AI做簡報", "講題是主辦單位給的寫法")
+        self.assertNotIn("緊貼英文字母或數字", allowed.stdout)
+        self.assertIn("NOTE：中英空白放行「今天用AI做簡報」（理由：講題是主辦單位給的寫法）", allowed.stdout)
+        self.assertEqual(Presentation(str(path)).slides[0].shapes[0].text_frame.text, "今天用AI做簡報，他說「用AI很快」", "只檢查時不改檔")
+        fixed = run("--fix-spacing")
+        self.assertIn("NOTE：--fix-spacing：補了 2 處半形空白", fixed.stdout)
+        self.assertNotIn("緊貼英文字母或數字", fixed.stdout)
+        after = Presentation(str(path)).slides[0]
+        self.assertEqual(after.shapes[0].text_frame.text, "今天用 AI 做簡報，他說「用AI很快」")
+        self.assertEqual(after.notes_slide.notes_text_frame.text, "講稿")
+        self.assertEqual(len(list(self.base.glob("crowded.before-repair*.pptx"))), 1, "補之前的版本留在旁邊")
+        again = run("--fix-spacing")
+        self.assertIn("NOTE：--fix-spacing：補了 0 處半形空白", again.stdout)
+        self.assertEqual(len(list(self.base.glob("crowded.before-repair*.pptx"))), 1, "沒有要補的就不存檔")
 
     def test_good_deck_has_no_errors(self):
         errors, _, notes = check_pptx.check(self.build(stretched=False), None, None)
@@ -9298,9 +9594,9 @@ class SlideCase(unittest.TestCase):
         shape._element.nvPicPr.cNvPr.set("descr", "一張示範照片")
         return shape
 
-    def review(self, spec=None, unfinished=0):
+    def review(self, spec=None, unfinished=0, allow_spacing=()):
         guarded.start()
-        *found, redactor = slide_checks.review(self.deck, check_pptx.TextContext, spec)
+        *found, redactor = slide_checks.review(self.deck, check_pptx.TextContext, spec, allow_spacing=allow_spacing)
         self.assertEqual(len(guarded.unfinished()), unfinished, guarded.unfinished())           # 好的檔案一定要每一項都查完，保護層不可以蓋住程式自己的錯
         errors, warnings, self.notes = ([redactor.clean(line) for line in lines] for lines in found)
         return errors, warnings
@@ -10588,7 +10884,7 @@ class LeakTests(SlideCase):
 
 
 class MixedSpacingTests(SlideCase):
-    """中文字緊貼英文字母或數字只提醒；有空白的、網址、檔名、程式碼、算式記號裡的不算。"""
+    """中文字緊貼英文字母或數字是錯誤（2027-01-02 起）；有空白的、網址、檔名、程式碼、算式記號與「」裡的不算。"""
 
     def test_text_reports_all_four_directions(self):
         gaps = slide_checks.spacing_gaps_in_text
@@ -10604,16 +10900,39 @@ class MixedSpacingTests(SlideCase):
                       "標籤#AI工具 帳號@someone", "色碼#E27F2E很亮", "填{{name}}這格", "純中文，沒有英數。", "plain English 123"):
             self.assertEqual(slide_checks.spacing_gaps_in_text(words), [], words)
 
-    def test_slides_with_gaps_get_one_warning_line(self):
+    def test_dates_tags_and_prices_no_longer_hide_what_follows(self):      # F8
+        gaps = slide_checks.spacing_gaps_in_text
+        self.assertEqual(gaps("報名到3/31止，1/15開課，24/7客服"), ["報名到3/31止", "1/15開課", "24/7客服"])
+        self.assertEqual(gaps("有3/4的人用AI/ML工具"), ["有3/4的人用AI", "/ML工具"])
+        self.assertEqual(gaps("追蹤@arry老師用AI"), ["老師用AI"])
+        self.assertEqual(gaps("原價$3000的AI課，早鳥$2000起"), ["價$3000的AI課", "鳥$2000起"])
+
+    def spacing_error(self, **settings):
+        errors, _ = self.review(**settings)
+        found = [error for error in errors if "緊貼英文字母或數字" in error]
+        self.assertLessEqual(len(found), 1, errors)
+        return found[0] if found else ""
+
+    def test_slides_with_gaps_get_one_error_line(self):
         slide = self.slide()
         self.card(slide, "正常的卡片", y=4)
         self.text(slide, "今天用AI做簡報")
         self.text(self.slide(), "共3個步驟\n第 2 步有空白")
-        message = self.warned("緊貼英文字母或數字")
+        message = self.spacing_error()
         self.assertIn("第 1、2 頁", message)
         self.assertIn("共 2 處", message)
         self.assertIn("第 1 頁「今天用AI做簡報」", message)
         self.assertIn("第 2 頁「共3個步驟」", message)
+        self.assertIn("--fix-spacing", message)
+        self.assertIn("--allow-spacing 片段 理由", message)
+        self.assertFalse(any("緊貼英文字母或數字" in warning for warning in self.review()[1]), "不再是提醒")
+
+    def test_the_list_stops_at_thirty(self):
+        slide = self.slide()
+        self.text(slide, "\n".join(f"第{number}章" for number in range(33)), h=6, size=8)
+        message = self.spacing_error()
+        self.assertIn("共 33 處", message)
+        self.assertIn("…還有 3 處", message)
 
     def test_spaced_slides_are_quiet(self):
         slide = self.slide()
@@ -10623,10 +10942,520 @@ class MixedSpacingTests(SlideCase):
         self.assertEqual(errors, [])
         self.assertFalse(any("緊貼英文字母或數字" in warning for warning in warnings), warnings)
 
+    def test_an_allowed_piece_is_let_through(self):
+        self.text(self.slide(), "iPhone15發表會")
+        self.text(self.slide(), "共3個步驟")
+        message = self.spacing_error(allow_spacing=["iPhone15發表會"])
+        self.assertIn("共 1 處", message)
+        self.assertNotIn("iPhone", message)
+        self.assertEqual(self.spacing_error(allow_spacing=["iPhone15發表會", "共3個"]), "")
+
+    def test_add_spaces_changes_only_the_words_that_need_it(self):
+        slide = self.slide()
+        box = self.text(slide, "今天用AI做簡報\n他說「用AI很快」，見https://example.com/a說明\n共3步")
+        split = box.text_frame.add_paragraph()          # 一個段落拆成粗體與一般兩段字：交界在兩段之間
+        for words, bold in (("我們用", False), ("GPT", True), ("寫講稿", False)):
+            run = split.add_run()
+            run.text, run.font.bold, run.font.size = words, bold, Pt(24)
+        table = slide.shapes.add_table(1, 2, Inches(1), Inches(5), Inches(6), Inches(1)).table
+        table.cell(0, 0).text, table.cell(0, 1).text = "第3章", "用 AI 備課"
+        slide.notes_slide.notes_text_frame.text = "備註裡的AI不在檢查範圍"
+        fonts = [(run.font.size, run.font.bold) for paragraph in box.text_frame.paragraphs for run in paragraph.runs]
+        self.assertNotEqual(self.spacing_error(), "")
+        self.assertEqual(slide_checks.add_spaces(self.deck), (8, 0))
+        self.assertEqual([paragraph.text for paragraph in box.text_frame.paragraphs],
+                         ["今天用 AI 做簡報", "他說「用AI很快」，見https://example.com/a說明", "共 3 步", "我們用 GPT 寫講稿"])
+        self.assertEqual([run.text for run in split.runs], ["我們用 ", "GPT", " 寫講稿"])
+        self.assertEqual((table.cell(0, 0).text, table.cell(0, 1).text), ("第 3 章", "用 AI 備課"))
+        self.assertEqual(slide.notes_slide.notes_text_frame.text, "備註裡的AI不在檢查範圍")
+        self.assertEqual(fonts, [(run.font.size, run.font.bold) for paragraph in box.text_frame.paragraphs for run in paragraph.runs])
+        self.assertEqual(self.spacing_error(), "", "補完再檢查是 0 處")
+        self.assertEqual(slide_checks.add_spaces(self.deck), (0, 0), "再補一次不會多加")
+
+    def test_add_spaces_leaves_an_allowed_piece(self):
+        box = self.text(self.slide(), "iPhone15發表會共3場")
+        self.assertEqual(slide_checks.add_spaces(self.deck, ["iPhone15發表會"]), (2, 0))
+        self.assertEqual(box.text_frame.text, "iPhone15發表會共 3 場")
+
 
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SLIDE_CHECKS_PY_C447094467
+
+# soil-general-deck/tests/test_spacing_core.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_spacing_core.py")"
+cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_spacing_core.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SPACING_CORE_PY_CD0A062751'
+#!/usr/bin/env python3
+"""中英空白共用核心：和其他技能同一張案例表、同一段核心（用雜湊核對）、長而沒有空白的輸入不會卡住。
+
+這個檔由同一份樣板產生，每個帶 spacing-core 的技能各有一份；案例表或核心要改時，每一份一起改。
+"""
+import hashlib
+import importlib.util
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "slide_checks.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+_spec = importlib.util.spec_from_file_location("spacing_core_under_test_slide_checks", SCRIPT)
+mod = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = mod
+_spec.loader.exec_module(mod)
+
+TEXT_CORE_SHA256 = "2df7dffc46e7c886b4076a356605fbe2718c678e3382950ac9f68e695324ab4f"
+HTML_CORE_SHA256 = "77b959320bbc7c79b8510a1b88cb4880b2695e46465e593758976f30bce03511"
+HAS_HTML = False
+# [輸入, 該列出的片段, 補好空白的結果]
+TEXT_CASES = json.loads(r'''[
+[
+"我們用AI做圖",
+[
+"我們用AI做圖"
+],
+"我們用 AI 做圖"
+],
+[
+"Claude很好用",
+[
+"Claude很好用"
+],
+"Claude 很好用"
+],
+[
+"第3章",
+[
+"第3章"
+],
+"第 3 章"
+],
+[
+"共3堂課",
+[
+"共3堂課"
+],
+"共 3 堂課"
+],
+[
+"我們用 AI 做圖，第 3 章",
+[],
+"我們用 AI 做圖，第 3 章"
+],
+[
+"用3D列印",
+[
+"用3D列印"
+],
+"用 3D 列印"
+],
+[
+"買A4紙",
+[
+"買A4紙"
+],
+"買 A4 紙"
+],
+[
+"看1080p影片",
+[
+"看1080p影片"
+],
+"看 1080p 影片"
+],
+[
+"これはAIです",
+[],
+"これはAIです"
+],
+[
+"報名到3/31止，1/15開課，24/7客服",
+[
+"報名到3/31止",
+"1/15開課",
+"24/7客服"
+],
+"報名到 3/31 止，1/15 開課，24/7 客服"
+],
+[
+"有3/4的人用AI/ML工具",
+[
+"有3/4的人用AI",
+"/ML工具"
+],
+"有 3/4 的人用 AI/ML 工具"
+],
+[
+"2027/1/2開課",
+[
+"27/1/2開課"
+],
+"2027/1/2 開課"
+],
+[
+"下午3:30開始",
+[
+"下午3",
+"30開始"
+],
+"下午 3:30 開始"
+],
+[
+"時速60km/h的車",
+[
+"時速60km/h的"
+],
+"時速 60km/h 的車"
+],
+[
+"#AI工具用AI做圖第3章都沒空白",
+[
+"工具用AI做圖第3章"
+],
+"#AI工具用 AI 做圖第 3 章都沒空白"
+],
+[
+"#AI工具 很好用",
+[],
+"#AI工具 很好用"
+],
+[
+"排名#1的AI工具用AI做圖",
+[
+"的AI工具用AI做"
+],
+"排名#1的 AI 工具用 AI 做圖"
+],
+[
+"追蹤@arry老師用AI",
+[
+"老師用AI"
+],
+"追蹤@arry老師用 AI"
+],
+[
+"原價$3000的AI課，早鳥$2000起",
+[
+"價$3000的AI課",
+"鳥$2000起"
+],
+"原價$3000 的 AI 課，早鳥$2000 起"
+],
+[
+"$x^2+1$是算式",
+[],
+"$x^2+1$是算式"
+],
+[
+"用\\(x_1\\)算",
+[],
+"用\\(x_1\\)算"
+],
+[
+"請到example.com報名",
+[],
+"請到example.com報名"
+],
+[
+"請到www.example.com報名",
+[],
+"請到www.example.com報名"
+],
+[
+"到https://example.com/a?b=1報名",
+[],
+"到https://example.com/a?b=1報名"
+],
+[
+"寄到amy@example.com就好",
+[],
+"寄到amy@example.com就好"
+],
+[
+"放在scripts/run.py裡面",
+[],
+"放在scripts/run.py裡面"
+],
+[
+"放在drive/quotes/底下",
+[],
+"放在drive/quotes/底下"
+],
+[
+"放在~/Documents/a.txt裡",
+[],
+"放在~/Documents/a.txt裡"
+],
+[
+"在knowledge/REPOS裡",
+[],
+"在knowledge/REPOS裡"
+],
+[
+"看report.md裡",
+[],
+"看report.md裡"
+],
+[
+"看報告v2.md裡",
+[],
+"看報告v2.md裡"
+],
+[
+"放在第3章.md裡",
+[],
+"放在第3章.md裡"
+],
+[
+"在.env裡",
+[],
+"在.env裡"
+],
+[
+"用Node.js寫",
+[],
+"用Node.js寫"
+],
+[
+"他說「用AI做圖」很快",
+[],
+"他說「用AI做圖」很快"
+],
+[
+"他說『用AI做圖』很快",
+[],
+"他說『用AI做圖』很快"
+],
+[
+"他說\"用AI做圖\"很快",
+[
+"他說\"用AI做圖\"很快"
+],
+"他說\"用 AI 做圖\"很快"
+],
+[
+"他說“用AI做圖”很快",
+[
+"他說“用AI做圖”很快"
+],
+"他說“用 AI 做圖”很快"
+],
+[
+"用**Zoom**上課",
+[
+"用**Zoom**上"
+],
+"用 **Zoom** 上課"
+],
+[
+"先用**GTD**整理",
+[
+"先用**GTD**整"
+],
+"先用 **GTD** 整理"
+],
+[
+"`用AI`做圖",
+[],
+"`用AI`做圖"
+],
+[
+"{{name}}好，{title}好",
+[],
+"{{name}}好，{title}好"
+],
+[
+"〔？用AI〕聽不清",
+[],
+"〔？用AI〕聽不清"
+],
+[
+"<!-- 用AI -->好",
+[],
+"<!-- 用AI -->好"
+],
+[
+"> 對方說用AI做圖\n我回用AI做圖",
+[
+"我回用AI做圖"
+],
+"> 對方說用AI做圖\n我回用 AI 做圖"
+],
+[
+"```\n用AI\n```\n外面用AI",
+[
+"外面用AI"
+],
+"```\n用AI\n```\n外面用 AI"
+],
+[
+"費用是１，２００元",
+[
+"費用是１",
+"２００元"
+],
+"費用是 １，２００ 元"
+],
+[
+"我們用ＡＩ做圖",
+[
+"我們用ＡＩ做圖"
+],
+"我們用 ＡＩ 做圖"
+],
+[
+"第３章",
+[
+"第３章"
+],
+"第 ３ 章"
+],
+[
+"我們用\nAI做圖",
+[
+"AI做圖"
+],
+"我們用\nAI 做圖"
+],
+[
+"第一行\n第二行用AI",
+[
+"第二行用AI"
+],
+"第一行\n第二行用 AI"
+]
+]''')
+# [輸入, [[行號, 片段]], 補好空白的結果, 沒關上的略過元素]
+HTML_CASES = json.loads(r'''[]''')
+# 長而沒有空白的輸入：以前會平方級變慢的樣式
+LONG_TEXT = ["a", "中", "a.", "_", "{", "\\(", "中a", "「", "$", "#a", "a@", "中.md", "a*中", "/"]
+LONG_HTML = ["<a ", "<a \"", "<li>x", "<b>", "<", "&#x41;", "<p class=\"a b\" data-x>中a"]
+LIMITS = ((50_000, 0.2), (2_000_000, 2.0))
+# 這個技能自己的入口（整支檢查實際會呼叫的那一個）也要一樣快
+ENTRIES = {"spacing_gaps_in_text": (mod.spacing_gaps_in_text, "{}")}
+
+
+def block(name):
+    source = SCRIPT.read_text(encoding="utf-8")
+    begin, end = f"# ==== spacing-core:{name} begin ====", f"# ==== spacing-core:{name} end ===="
+    return source[source.index(begin):source.index(end) + len(end)]
+
+
+def fastest(call, arg, limit, tries=3):
+    """用掉的處理器時間（不受同時在跑的其他測試影響）；第一次就在限制內就不重跑。"""
+    best = None
+    for _ in range(tries):
+        started = time.process_time()
+        call(arg)
+        spent = time.process_time() - started
+        best = spent if best is None else min(best, spent)
+        if best < limit:
+            break
+    return best
+
+
+class SameCore(unittest.TestCase):
+    def test_the_text_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("text").encode("utf-8")).hexdigest(), TEXT_CORE_SHA256,
+                         "spacing-core:text 和其他技能不同了；要改就每一份一起改，並更新每一份測試的雜湊")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_the_html_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("html").encode("utf-8")).hexdigest(), HTML_CORE_SHA256)
+
+
+class SameAnswers(unittest.TestCase):
+    def test_text_cases(self):
+        for text, pieces, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual([piece for _, piece in mod.spacing_gaps(text)], pieces)
+                self.assertEqual(mod.spacing_fix(text)[0], fixed)
+                self.assertEqual(mod.spacing_gaps(fixed), [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), text.replace(" ", ""), "只能多出半形空白")
+
+    def test_the_fix_count_is_the_number_of_spaces_added(self):
+        for text, _, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual(mod.spacing_fix(text)[1], len(fixed) - len(text))
+
+    def test_full_width_pieces_are_quoted_as_written(self):
+        self.assertEqual([piece for _, piece in mod.spacing_gaps("共３堂ＡＩ課")], ["共３堂ＡＩ課"])
+
+    def test_the_offset_is_where_the_gap_is(self):
+        text = "第一行沒事\n第二行沒事\n第三行有第3章"
+        offsets = [offset for offset, _ in mod.spacing_gaps(text)]
+        self.assertEqual(mod.spacing_lines(text, offsets), [3])
+
+    def test_an_allowed_piece_is_left_alone(self):
+        text = "我們用AI做圖，第3章"
+        self.assertEqual([piece for _, piece in mod.spacing_gaps(text, (), ["用AI做"])], ["第3章"])
+        self.assertEqual(mod.spacing_fix(text, (), ["用AI做"])[0], "我們用AI做圖，第 3 章")
+
+    def test_an_allowance_needs_a_piece_and_a_reason(self):
+        fine, wrong = mod.spacing_allowances([("iPhone15發表會", "活動正式名稱"), ("用AI", ""), ("用AI", "  "), ("", "理由")])
+        self.assertEqual(fine, ["iPhone15發表會"])
+        self.assertEqual(len(wrong), 3)
+
+    def test_the_list_stops_at_the_limit_and_says_how_many_more(self):
+        spots = [f"「第{n}章」" for n in range(mod.SP_SHOWN + 5)]
+        listed = mod.spacing_listed(spots)
+        self.assertIn(spots[mod.SP_SHOWN - 1], listed)
+        self.assertNotIn(spots[mod.SP_SHOWN], listed)
+        self.assertTrue(listed.endswith("還有 5 處"))
+        self.assertNotIn("還有", mod.spacing_listed(spots[:mod.SP_SHOWN]))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_cases(self):
+        for source, gaps, fixed, unclosed in HTML_CASES:
+            with self.subTest(source=source):
+                found, cuts, left_open = mod.spacing_html_scan(source)
+                self.assertEqual([list(gap) for gap in found], gaps)
+                self.assertEqual(list(left_open) if left_open else None, unclosed)
+                self.assertEqual(mod.spacing_html_fix(source), (fixed, len(cuts)))
+                self.assertEqual(mod.spacing_html_scan(fixed)[0], [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), source.replace(" ", ""), "只能多出半形空白")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_fix_only_touches_text_nodes(self):
+        source = ('<p class="用AI" title="第3章" data-x=用AI>我們用<b class="k">AI</b>做圖<code>用AI</code>'
+                  '<script>var s = "用AI";</script><style>.a::after{content:"第3章"}</style><!-- 用AI --></p>')
+        fixed, count = mod.spacing_html_fix(source)
+        self.assertEqual(count, 2)
+        self.assertEqual(fixed, source.replace('我們用<b class="k">AI</b>做圖', '我們用 <b class="k">AI</b> 做圖'))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_allowance(self):
+        self.assertEqual(mod.spacing_html_scan("<p>我們用<b>AI</b>做圖，第3章</p>", ["用AI做"])[0], [(1, "第3章")])
+
+
+class LongLines(unittest.TestCase):
+    def check(self, call, samples, wrap="{}"):
+        for size, limit in LIMITS:
+            for unit in samples:
+                text = wrap.format((unit * (size // len(unit) + 1))[:size])
+                with self.subTest(size=size, unit=unit):
+                    self.assertLess(fastest(call, text, limit), limit)
+
+    def test_text_core(self):
+        self.check(mod.spacing_gaps, LONG_TEXT)
+        self.check(mod.spacing_fix, LONG_TEXT)
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_core(self):
+        self.check(mod.spacing_html_scan, LONG_TEXT, "<p>{}</p>")
+        self.check(mod.spacing_html_scan, LONG_HTML)
+
+    def test_this_skill_s_own_entry(self):
+        for name, (call, wrap) in ENTRIES.items():
+            with self.subTest(entry=name):
+                self.check(call, LONG_TEXT, wrap)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_SPACING_CORE_PY_CD0A062751
 
 # soil-general-deck/tests/test_split_keys.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_split_keys.py")"

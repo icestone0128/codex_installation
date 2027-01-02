@@ -334,7 +334,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
   last-updated: "2027-01-02"
 ---
 
@@ -768,7 +768,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; the master list of voices is `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
@@ -1462,6 +1462,7 @@ tests/test_dispatch_context.py
 tests/test_explainer_build.py
 tests/test_facts_and_text.py
 tests/test_find_images.py
+tests/test_fx_video_0102.py
 tests/test_gate_review3.py
 tests/test_gate_review4.py
 tests/test_hf_cli.py
@@ -1493,6 +1494,7 @@ tests/test_sheet.py
 tests/test_sound_gap_note.py
 tests/test_source_tools.py
 tests/test_spacing_check.py
+tests/test_spacing_rules.py
 tests/test_starter_text.py
 tests/test_subtitle_face_flag.py
 tests/test_subtitle_face_note.py
@@ -1585,7 +1587,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.24.0"
+  version: "0.25.0"
   last-updated: "2027-01-02"
 ---
 
@@ -1612,7 +1614,7 @@ metadata:
 
 兩種模式共用：品味規則 [references/motion-design.md](references/motion-design.md)、審查循環 [references/review-loop.md](references/review-loop.md)、量測腳本 `check_render.py`、不上傳的畫面預覽 `preview_frames.py`、交付說明契約。踩過的坑：A 讀 [references/explainer-lessons.md](references/explainer-lessons.md)，兩種模式都要讀 [references/pitfalls.md](references/pitfalls.md)，開工前各掃一遍。A 模式的旁白路線與唸錯字修法在 [references/narration.md](references/narration.md)，硬體建議在 [references/hardware.md](references/hardware.md)，需要 3D 的格（three.js）照 [references/threejs-frames.md](references/threejs-frames.md)；使用者給了網址、截圖、logo、參考圖，或片子要用真實畫面與數字時，取得與使用的規則在 [references/source-materials.md](references/source-materials.md)；替同一個品牌做第二支片以上時用 [references/brand-notes-template.md](references/brand-notes-template.md)；定每格的主動作與轉場時自己查共用 `motion-craft` 的動態做法目錄，接法在 motion-design.md〈11. 設計時自己查動態做法目錄〉；使用者對效果或樣子不滿意、想要更特別的效果或視覺風格時，主動提參考網站並給兩條路，見 [references/effect-reference-sites.md](references/effect-reference-sites.md)。主題含算式、幾何圖形或函數圖時，畫面動作、數學元件庫（數線、坐標與函數圖、分數條、等號鏈、幾何、統計圖、樹狀圖、表格）與必過的數學檢查（`math_check.py`）看 [references/math-visuals.md](references/math-visuals.md)。
 
-**畫面字的中英文間距**（兩種模式）：自己寫的畫面字、字卡、標題與旁白稿，中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 章」），全形標點旁不留；使用者給的原稿、歌詞、引文、程式碼、算式、檔名與網址照原樣。`spacing_check.py` 在 `build` 結尾與每次算圖前的 `hf_gate.py` 列出每一處（只提醒）：逐條補上，照抄的原文在該元素加 `data-spacing-ignore` 並把理由寫進 `REVIEW.md`。
+**畫面字的中英文間距**（兩種模式；2027-01-02 起會擋）：畫面上與字幕給人看的字（畫面字、字卡、標題、字幕，以及字幕跟著走的旁白欄），中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 章」），全形標點旁不留。送進語音引擎的朗讀稿（另外存的那一份念稿）由 `voice-reply` 自己處理：這裡不檢查那一份，也不必為了念法把畫面與字幕上的空白拿掉。`build` 結尾與每次算圖前的 `hf_gate.py` 先補再查：技能產生的頁面與 `caption_groups.json` 直接補上（只動文字節點與字串值，印 `FIXED`；字幕軌產生時就補好），還留著的（講稿表格、字幕檔、補不了的）就擋。逐條三選一：補上空白（自己寫的講稿與字幕檔用 `spacing_check.py --project <專案> --fix-docs`；使用者給的原稿、歌詞、引文不自動改，分不清誰寫的就列出來問）；照抄的原文在元素標 `data-spacing-ignore` 或 `data-verbatim`；或在專案的 `spacing-allow.txt` 一行寫一條「原文或檔名 = 理由」（理由是空的不算；`hf_gate.py --allow cjk_spacing_missing@<檔> --why` 也可以），理由抄進 `REVIEW.md`。細節見 `spacing_check.py --help`。
 
 ## 什麼時候用
 
@@ -1964,7 +1966,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/frame-override
 
 > Appended to `frame.md` by the orchestrator (template: code-animation-video `assets/explainer/frame-override.zh-TW.md`). Fill every `<…>`; delete a line only when the preset above has no such rule.
 
-- **Language:** all on-screen text is Traditional Chinese (zh-TW), full-width punctuation. Never Simplified glyphs. Any CJK pairing the preset names (e.g. Noto Serif SC / Noto Sans SC / a Japanese face) does NOT apply. Between a Chinese character and an English word or a number put one half-width space (「打開 Claude Code 的設定」「第 3 章」), none beside full-width punctuation; words copied as given (a quotation, a lyric, a brand's own spelling) stay as they are and get `data-spacing-ignore` on their element. `spacing_check.py` lists every miss at the end of `build` and before each render.
+- **Language:** all on-screen text is Traditional Chinese (zh-TW), full-width punctuation. Never Simplified glyphs. Any CJK pairing the preset names (e.g. Noto Serif SC / Noto Sans SC / a Japanese face) does NOT apply. Between a Chinese character and an English word or a number put one half-width space (「打開 Claude Code 的設定」「第 3 章」), none beside full-width punctuation; words copied as given (a quotation, a lyric, a brand's own spelling) stay as they are and get `data-spacing-ignore` or `data-verbatim` on their element. At the end of `build` and before each render `spacing_check.py` puts a missing space into the pages itself and stops the render for any place that is left.
 - **CJK face:** `GenSekiGothic` → `assets/fonts/GenSekiGothic2TW-B.otf` (weight 700); declare it as `url("assets/fonts/GenSekiGothic2TW-B.otf")` (path from the project root, also inside `compositions/frames/`). Every font stack: the preset's Latin face first, `"GenSekiGothic"` second. `theme.py` later sets GenSekiGothic Bold for all text, so design for a bold gothic CJK look, not a light serif.
 - **Type sizes:** display CJK 96–120 px at 1920 wide (≈ 5–6.25cqw), ≤ ~12 characters per line, letter-spacing 0 to 0.02em (no negative tracking for CJK), line-height 1.15–1.25. Labels never below **32 px**; no reading text below 28 px (`hyperframes check` floor). A preset's smaller chrome size (page numbers, tags) is raised to these floors or dropped.
 - **Shapes:** a preset rule against circles, curves or rounded shapes applies to its cards, frames and bars only. Science and diagram subjects keep their real shape: `<the sun, molecules, planets, wheels, an eye…>`.
@@ -4645,8 +4647,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/checks-inventory.md"
 | 媒體放得進去嗎（含 logo） | `build`（有媒體層時） | `code-animation-video/scripts/place_media.py` | — | 擋 | 改 `media.json` |
 | 音效離下一個字太近、沒壓低 | `build` 最後 | `code-animation-video/scripts/sfx_timing.py` | — | 擋 | 改時間或音量 |
 | 只有字、沒有圖形的格 | `build` 結尾 | `code-animation-video/scripts/text_share.py` | `--max-chars` | 提醒 | 保留的理由寫進 `REVIEW.md` |
-| 中文貼著英文或數字、中間沒有半形空白（頁面、字幕檔、字幕子句、講稿表格的旁白與畫面文字欄；`.js` 裡照抄的歌詞與原稿不讀） | `build` 結尾與算圖關卡；其他文字檔單獨跑 | `code-animation-video/scripts/spacing_check.py` | `--project` `--text` `--strict` | 提醒 | 自己寫的字補空白；照抄的原文在元素加 `data-spacing-ignore`，理由寫進 `REVIEW.md` |
-| 同一件事，`video-creation-automation` 的片（講稿表格、疊層頁、字幕檔；交付時 `must_say_check.py` 連交付資料夾的上架文字一起列，`overlay_check.py` 列頁面實際畫出來的字） | `SCRIPT.md` 寫完、算圖前、交付前 | `video-creation-automation/scripts/spacing_check.py` | `--project` `--text` `--strict` | 提醒 | 自己寫的字補空白；使用者指定的原句在交付說明寫明 |
+| 中文貼著英文或數字、中間沒有半形空白（頁面、字幕檔、字幕子句、講稿表格的旁白與畫面文字欄；`.js` 裡照抄的歌詞與原稿不讀） | `build` 結尾與算圖關卡（兩處都先補技能產生的頁面與 `caption_groups.json`，再查）；其他文字檔單獨跑 | `code-animation-video/scripts/spacing_check.py` | `--project` `--text` `--fix` `--fix-docs` `--allow-tight` `--warn-only` | 擋（2027-01-02 起；結束碼 1、關卡 `blocked`） | 補：`--fix`（頁面、`caption_groups.json`）、`--fix-docs`（自己寫的講稿與字幕檔）、`--text <檔> --fix`；照抄的原文在元素標 `data-spacing-ignore`／`data-verbatim`；放行：專案的 `spacing-allow.txt` 一行一條「原文或檔名 = 理由」或 `--allow-tight "<位置>=<理由>"`（理由是空的不算），理由抄進 `REVIEW.md` |
+| 同一件事，`video-creation-automation` 的片（講稿表格、疊層頁、字幕檔；交付時 `must_say_check.py` 連交付資料夾的上架文字一起列，`overlay_check.py` 列頁面實際畫出來的字） | `SCRIPT.md` 寫完、算圖前、交付前 | `video-creation-automation/scripts/spacing_check.py`（同一支；`must_say_check.py`、`overlay_check.py`、`make_title_card.py` 各自也擋） | `--project` `--text` `--fix` `--fix-docs` `--allow-tight` | 擋（2027-01-02 起） | 同上一列；交付檢查自己不改檔，先用 `spacing_check.py` 補；標題卡（`make_title_card.py`）用它自己的「補上空白」或「寫理由照原樣」選項，見它的 `--help` |
 | 動態做法的原始碼自查 | `build` 結尾、試片前 | `code-animation-video/scripts/motion_hook.py` | — | 提醒 | 保留的理由寫進 `REVIEW.md` |
 | 算圖前關卡（版面、重疊、對比、字級、日期） | 每次算圖前 | `code-animation-video/scripts/hf_gate.py` | `--allow` `--why` `--status` | 擋（算圖指令不跑） | `--allow <代碼> --why "<理由>"` |
 | 略過算圖關卡 | 算圖 | `code-animation-video/scripts/hf_cli.py` | `--no-gate` `--into-final` `--why` | 做得出來，但成片帶標記、交付會擋 | 量測確認後自動收回，或交付時 `--allow-unchecked` |
@@ -6796,7 +6798,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
   - 表上的字級與位置是**從畫面估的**，欄位寫 `words est. ~150px middle centre`；位置（top／middle／bottom 加 left／centre／right）是在**整張畫面**裡的位置，不論 `--caption-band` 設多少，正中央的標題就是 `middle centre`（2027-01-01 前是相對字幕帶以上算的，正中央會印成 `bottom centre`）。字幕帶裡的字不算這一幕的內容，另外接在那一列最後：`in the caption band centre: words est. ~70px`（`--json` 是 `caption_words`）。線稿、一排柱子這種有筆畫的圖會被當成字。估出來比檔裡最大的 `font-size` 大三成以上時，那一列會加一句「probably a drawing, not words」；字級以後面的 `(file: up to …px)` 為準。整幕被縮小（`scale`）時檔裡的字級也不是畫面上的大小，這種情況兩個數字都不可靠，看圖。
   - 內容很小又擠在角落或一邊時，除了 `small` 還會多一條 `off: that small content sits in the top left corner …`。
 - **預期的尺寸與幀率**，由上往下取第一個有的：`--width`／`--height`／`--fps` → `--portrait`（1080×1920）→ `--source <剪接前或燒字幕前的檔>`（照來源，尺寸已算進手機直拍的旋轉與非正方形像素）→ 1920×1080、30 fps。只剪接、燒字幕、混音的片給 `--source` 就好；橫片轉直式給 `--source <來源檔> --portrait`，尺寸查 1080×1920、幀率仍照來源查。來源是可變幀率、或平均被缺格與停久的最後一格拉低時，沒有單一數字可比，只列出數字，並檢查成片自己的幀率穩不穩。來源本來就沒有聲音時，成片沒有音軌只警告。
-- **直式片的字幕有沒有蓋到臉**（直式片與片旁有紀錄的片都看，加不加 `--portrait` 一樣；2027-01-02 以前只有 `--portrait` 才看）：不重量，讀成片旁的 `<成片檔名>.subtitle-face.json`（`video-processing-automation` 燒字幕時寫的，帶成片與畫面軌的雜湊）。沒蓋到印 `INFO`；短暫碰到或當時放行的長時間蓋臉列一條 `WARN`（附放行理由）；沒有紀錄、燒的時候沒有臉框資料、紀錄對不上這支片（重編過或從別支片旁複製來）一律印 `UNCHECKED`，那是沒查，不是通過：畫面上有人就打開成片看。報告的 `subtitle_face` 欄是同一個結果。**兩種情況會在紀錄加一筆 `subtitle-face` 標記**（`--status` 回 `FLAGGED`，`deliver.py` 與 `outputs.py` 不當一般通過放）：當時用 `--allow-face-overlap` 放行的長時間蓋臉（標記帶著當時的理由）；直式片燒了字幕卻是 `UNCHECKED`（「燒了字幕」看片旁有沒有那份紀錄，或片子自己的 comment 標籤有沒有燒錄腳本寫的那一行，重編之後標籤還在）。沒燒字幕的直式動畫（字幕是頁面自己畫的）不標。放行：`check_render.py --accept-flags <成片> --reason "<理由>"`，或交付時 `--allow-unchecked "<理由>"`，登記為 `allowed`、理由抄進交付資料夾的放行紀錄。之後同一支檔的紀錄對上而且說沒蓋到，「沒查」的那筆標記會自動收回；蓋臉放行的那筆不會。
+- **直式片的字幕有沒有蓋到臉**（直式片與片旁有紀錄的片都看，加不加 `--portrait` 一樣；2027-01-02 以前只有 `--portrait` 才看。「直式」是高不小於寬，方形片也算）：不重量，讀成片旁的 `<成片檔名>.subtitle-face.json`（`video-processing-automation` 燒字幕時寫的，帶成片與畫面軌的雜湊）；片旁沒有時，附近（同資料夾、上一層、同層資料夾）有畫面軌雜湊相同的那一份也算數——燒完只換檔名、換封裝、去掉 metadata 的片仍然認得是燒過字幕的。已知限制：燒完之後畫面重編而且標籤被洗掉、或搬到更遠的片認不回來，當成沒燒過字幕、不標記，這種片自己打開看。沒蓋到印 `INFO`；短暫碰到或當時放行的長時間蓋臉列一條 `WARN`（附放行理由）；沒有紀錄、燒的時候沒有臉框資料、紀錄對不上這支片（重編過或從別支片旁複製來）一律印 `UNCHECKED`，那是沒查，不是通過：畫面上有人就打開成片看。報告的 `subtitle_face` 欄是同一個結果。**兩種情況會在紀錄加一筆 `subtitle-face` 標記**（`--status` 回 `FLAGGED`，`deliver.py` 與 `outputs.py` 不當一般通過放）：當時用 `--allow-face-overlap` 放行的長時間蓋臉（標記帶著當時的理由）；直式片燒了字幕卻是 `UNCHECKED`（「燒了字幕」看片旁有沒有那份紀錄，或片子自己的 comment 標籤有沒有燒錄腳本寫的那一行，重編之後標籤還在）。沒燒字幕的直式動畫（字幕是頁面自己畫的）不標。放行：`check_render.py --accept-flags <成片> --reason "<理由>"`，或交付時 `--allow-unchecked "<理由>"`，登記為 `allowed`、理由抄進交付資料夾的放行紀錄。之後同一支檔的紀錄對上而且說沒蓋到，「沒查」的那筆標記會自動收回；蓋臉放行的那筆不會。
 - **配樂底下的原聲缺口**（片旁有 `<成片檔名>.sound-gaps.json` 才看）：`video-processing-automation` 的 `mix_audio.py` 混音時寫的，記來源原聲裡沒有聲音資料、或被切成數位靜音的那幾段。鋪了配樂之後成片那裡不是靜音，上面「聲音被切掉」那一條量不到，所以讀紀錄：有缺口列一條 `WARN`（每段的秒數與種類），照秒數去聽；紀錄對不上這支片或讀不懂印 `UNCHECKED`（不是通過）；沒有缺口印一行 `INFO`。沒有這份紀錄的片什麼都不印，報告也沒有 `source_sound_gaps` 欄。
 - 尺寸看的是**播放出來的樣子**：ffmpeg 只寫 `scale=1080:1920` 會留下像素比例標記，檔案存成 1080×1920、播出來卻還是橫的，這種會 `FAIL`，在 `scale` 後面加 `setsar=1` 重新輸出。有好幾條音軌時，量播放器預設開的那一條。
 - 閃屏檢查看的是整格平均亮度，深色底的片裡元素消失一格、只剩底色時亮度變化太小，抓不到；轉場前後的抽查畫面仍要自己看。
@@ -6856,7 +6858,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--project <專案>] [--loudness] 
 聲音（有聲音時）
 - 片中斷音：封包缺口照上表擋。封包都在、但片中有 0.3–2 秒數位靜音（混音把缺口補成靜音、某個音檔沒接上就是這個樣子）時：全片只有一兩處，各印一條 `sound drops out` 警告，去聽那幾秒；三處以上只印一行 `INFO`（沒有配樂的旁白，句與句之間都是這樣，逐條警告等於每支片都響），聽它指出的最長那一處。片頭片尾 0.5 秒內的靜音不算；2 秒以上仍是原本的 `audio silent` 警告。門檻是 2026-12-30 用合成的「五句旁白、句間停 0.5 秒」與「連續音挖掉 1 秒」各實跑一次定的。
   - 2027-01-01 起分兩種：靜音的前後 20 毫秒都還有 −35 dBFS 以上的聲音（聲音是被「切掉」的，不是漸弱停頓）→ `ERROR sound is cut off …`，結果 FAIL；確定是刻意留白才用 `--gap-ok <秒> --why "<理由>"`。前後是漸弱漸強的停頓仍照上面只警告。實測：混音把 1 秒缺口補成數位靜音的片以前只有一條 WARN、照常交付。
-  - 2027-01-02 起，有損編碼的聲音（AAC、MP3、Opus 等，不是 PCM／FLAC／ALAC）多看一步：編碼會把切點抹成 10–30 毫秒、−45 到 −90 dBFS 的殘響，緊貼靜音的那 20 毫秒有一半是殘響，白噪音、粉紅噪音這類聲音量起來只有 −36 到 −41 dBFS，以前只警告（24 組漏 2 到 5 組）。現在往外最多再看 30 毫秒：那裡的 20 毫秒高於 −35 dBFS、而且和更外面 0.2 秒維持的音量差不到 6 dB（沒有在漸弱，是直接掉下去）也算切掉。淡出、衰減、閘門、不是數位靜音的安靜段落在那裡都比前面小聲或根本沒有一段全零，仍然只警告（`tests/test_subtitle_face_flag.py` 的 `NoiseCutToSilence` 列了不可誤判的幾種）。
+  - 2027-01-02 起，有損編碼的聲音（AAC、MP3 等，不是 PCM／FLAC／ALAC）先把洞的兩頭對準：編碼會把切點抹成 10–30 毫秒、−45 到 −90 dBFS 的殘響，全零的那一段比真正的洞短，緊貼它的 20 毫秒量到的是殘響（白噪音、粉紅噪音這類聲音以前 24 組漏 2 到 5 組）。做法是把洞的兩頭往外推到殘響結束（每 5 毫秒一格、比 −55 dBFS 小聲就還算洞，最多推 50 毫秒），再量緊貼的 20 毫秒，門檻和無損一樣是 −35 dBFS——同一段聲音編成 PCM、AAC、MP3 判斷相同（同日下午改的：上午的做法是「往外 30 毫秒內有一格夠大聲就算」，50 毫秒的淡出或噪音閘在 AAC、MP3 會變成擋交付的 ERROR，PCM 只警告）。淡出、衰減、閘門、不是數位靜音的安靜段落仍然只警告（`tests/test_subtitle_face_flag.py` 的 `NoiseCutToSilence` 與 `tests/test_fx_video_0102.py` 列了不可誤判的幾種）。已知差異：Opus 的殘響長 0.2–0.3 秒、慢慢收掉，和「閘門先壓到很小聲再靜音」分不出來，Opus 的硬切**抓不到**、只會是警告；48k 這類低位元率 AAC 會蓋住 20 毫秒上下的淡出尾巴，那種淡出在它那裡算停頓、在 PCM 算切掉；音量離 −35 dBFS 門檻 2 dB 以內的硬切也可能不同。
 - 接點前後的音量：`--transitions` 的每個時間與 `--scene-cuts` 找到的每個換鏡點，比前後各 50 毫秒；差 12 dB 以上、大聲那邊高於 −40 dBFS、小聲那邊也還聽得到（高於 −60 dBFS，停頓之後才開口不算）時印 `sound steps` 警告，去聽有沒有爆點、被切掉的字或兩段音量不一。`--scene-cuts` 找到的接點只用來抽格、畫線與比音量，不會讓「一閃而過」的判定放寬。
   - 2027-01-01 起也找「晚一點才變」的落差：接點後 30–170 毫秒之間，音量從一個水準換到另一個水準才報（一個音框 21 毫秒，實測音量晚 20 毫秒切換就漏報）。三件事都要成立：接點前 0.1 秒本身是一個水準（前後兩窗差不到 12 dB，兩個音節中間的低谷不算）；變化之前的聲音還停在接點前的水準（差不到 6 dB，慢慢收掉的尾音不算）；變化之後連續 0.5 秒每個 50 毫秒窗都和接點前差 12 dB 以上、方向相同、彼此也在 12 dB 以內（會結束的停頓、一個短促的音、停頓後才開口都不算）。這組條件是同日複驗後收緊的：原本「連續兩窗」就報，連續講話的片隨便放 24 個接點會報 12 個（只看接點當下是 4 個），真的落差被淹掉；現在同一支片是 4 個。代價：晚到的落差如果新的一邊是起伏很大的講話聲，可能不報，接點當下的比較不受影響；片尾前 0.7 秒內的接點不找晚到的落差。
   - **8 位元卻標成 HDR**：像素格式是 8 位元、`color_transfer` 卻是 HLG（`arib-std-b67`）或 PQ（`smpte2084`）時印 `ERROR the picture is 8-bit … but labelled as HDR`，結果 FAIL：認標籤的播放器會顯示成灰暗偏淡。HDR 來源裁切或轉檔時要轉成 SDR（`zscale`／`tonemap` 到 bt709），或像素已是 SDR 時改寫成 bt709 的標籤。
@@ -9989,7 +9991,10 @@ Subtitles over a face (since 2027-01-02). Read for every portrait film and every
 found on a face for a long time and burned anyway (--allow-face-overlap; the reason given then is in the flag),
 and a portrait film with burned subtitles that nobody held against the faces (no face data at the burn, a record
 that is not this film's, or the film encoded again after the burn; "burned" is known from the record beside the
-film or from the comment tag both burners write). A portrait film without burned subtitles (an animation whose
+film, from the comment tag both burners write, or from the burner's record of the same picture stream in a folder
+nearby: a film renamed or re-wrapped with its tags stripped is still known. Known limit: a burned film whose picture
+was encoded again with its tags stripped, or that was moved further away, carries no trace and gets no flag).
+"Portrait" here is height >= width: a square film counts. A portrait film without burned subtitles (an animation whose
 pages draw the captions) gets no flag. A person lets a flagged film through with --accept-flags or with
 --allow-unchecked at delivery; it is then entered as "allowed" with the reason in the delivery folder. Like every
 flag it follows the contents to a copy under another name, with one exception: a copy whose own burner's record
@@ -10321,15 +10326,18 @@ def edge_levels(video: Path, index: int, start: float, end: float, lossy: bool =
     """(dBFS right before a silence, right after it): EDGE_WINDOW seconds on each side. A pause between two lines fades
     into the silence and out of it; sound that was cut away stands at full level on both edges.
 
-    `lossy` (AAC, MP3, Opus: anything that is not PCM, FLAC or ALAC): such a codec smears a cut over its own block, so
-    between the sound and the zeros lie 10-30 ms of residue at -45 to -90 dBFS, and the window right at the hole is
-    half residue. Noise-like sound then measured -36 to -41 dBFS there and a cut was only a warning (review of
-    2027-01-01: 2 and 5 of 24 cuts missed). For a lossy stream a side also counts as standing at full level when a
-    window up to EDGE_SMEAR further out is above CUT_OFF_DB and within EDGE_HELD_DB of what the sound held over the
-    EDGE_BEFORE seconds beyond it: it did not fade, it fell off a cliff. A fade, a gate or a decay is lower there than
-    what came before it, and stays a pause. None when there is no hole of zeros at least half of SHORT_QUIET long
-    (a quiet passage is not a hole)."""
-    reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_BEFORE + 0.01
+    `lossy` (AAC, MP3: anything that is not PCM, FLAC or ALAC): such a codec smears a cut over its own block, so
+    between the sound and the zeros lie 10-30 ms of residue at -45 to -90 dBFS. The run of zeros is then
+    shorter than the hole and the window right beside it measures residue. For a lossy stream both ends of the hole are
+    first moved out to where the residue ends (SMEAR_STEP at a time, while a step is quieter than SMEAR_DB), and the
+    EDGE_WINDOW beside that is measured against the same CUT_OFF_DB as a lossless stream: one sound encoded as PCM, AAC
+    or MP3 gets one verdict. Until 2027-01-02 a window up to 30 ms further out that was loud enough counted, which
+    made a 50 ms fade (a noise gate) an ERROR in AAC and MP3 and a pause in PCM. Known differences: the residue of Opus
+    lasts 0.2-0.3 s and dies away slowly, which cannot be told from a gate that first drops to a whisper, so a hard
+    cut in Opus is NOT found (it stays a warning); the residue of low-bitrate AAC (48k) hides the tail of a fade of about
+    20 ms, which is then a pause there and a cut in PCM; a hard cut within 2 dB of the limit can differ too.
+    None when there is no hole of zeros at least half of SHORT_QUIET long (a quiet passage is not a hole)."""
+    reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_LEAD + 0.01
     first = max(0.0, start - reach)
     done = subprocess.run([tool("ffmpeg"), "-v", "error", "-ss", f"{first:.4f}", "-t", f"{end - first + reach:.4f}",
                            "-i", str(video.resolve()), "-map", f"0:{index}", "-ac", "1", "-ar", str(CUT_RATE),
@@ -10353,25 +10361,20 @@ def edge_levels(video: Path, index: int, start: float, end: float, lossy: bool =
     window = round(EDGE_WINDOW * CUT_RATE)
     if b - a + 1 < SHORT_QUIET / 2 * CUT_RATE:
         return None
+    if lossy:
+        step, most = round(SMEAR_STEP * CUT_RATE), round(EDGE_SMEAR * CUT_RATE)
+        for _ in range(most // step):
+            if a - step < 0 or level_db(pcm[a - step:a]) >= SMEAR_DB:
+                break
+            a -= step
+        for _ in range(most // step):
+            if b + 1 + step > len(pcm) or level_db(pcm[b + 1:b + 1 + step]) >= SMEAR_DB:
+                break
+            b += step
     before, after = pcm[max(0, a - window):a], pcm[b + 1:b + 1 + window]
     if len(before) < window // 2 or len(after) < window // 2:
         return None
     levels = [level_db(before), level_db(after)]
-    if lossy:
-        held = round(EDGE_BEFORE * CUT_RATE)
-        for side in (0, 1):
-            if levels[side] > CUT_OFF_DB:
-                continue
-            for shift in range(window // 2, round(EDGE_SMEAR * CUT_RATE) + 1, window // 2):
-                # the window `shift` further out, and the stretch beyond it that says what level the sound held
-                near = pcm[max(0, a - shift - window):max(0, a - shift)] if side == 0 else pcm[b + 1 + shift:b + 1 + shift + window]
-                far = (pcm[max(0, a - shift - window - held):max(0, a - shift - window)] if side == 0
-                       else pcm[b + 1 + shift + window:b + 1 + shift + window + held])
-                if len(near) < window or len(far) < held // 2:
-                    break
-                if level_db(near) > CUT_OFF_DB and level_db(near) >= level_db(far) - EDGE_HELD_DB:
-                    levels[side] = level_db(near)
-                    break
     return round(levels[0], 1), round(levels[1], 1)
 
 
@@ -10507,20 +10510,47 @@ def mixed_gaps(video: Path, sha: str | None) -> dict | None:
                     f"as silent there, so listen at those seconds{kept}"}
 
 
-def subtitle_face(video: Path, sha: str | None) -> dict:
+def face_note_near(video: Path, sha: str | None) -> tuple[dict, Path, str] | None:
+    """The burner's record of these same contents under another name, when none lies beside the film: (record, where,
+    "file" or "picture"), or None. A burned film that is renamed, or put into another container with its tags stripped
+    (-map_metadata -1 -c copy), has neither its record beside it nor the burner's comment tag, and until 2027-01-02
+    it measured as a film without burned subtitles. Its picture stream is still the burned one, so the record that
+    stayed behind is found through it, in the folders keep_edits.nearby() names (its own, the one above, those beside
+    it). NOT found: a film whose picture was encoded again after the burn, and one moved further away than that; such
+    a film carries no trace of the burn and is measured as one without burned subtitles (known limit)."""
+    video = Path(video)
+    if video.with_name(video.name + FACE_NOTE).is_file():
+        return None
+    picture = None
+    for note, place in ke.records_near(video, FACE_NOTE):
+        if note.get("format") != "subtitle-face/1":
+            continue
+        if sha and note.get("sha256") == sha:
+            return note, place, "file"
+        if note.get("picture_sha256"):
+            picture = picture or picture_key(video)
+            if picture and picture == note["picture_sha256"]:
+                return note, place, "picture"
+    return None
+
+
+def subtitle_face(video: Path, sha: str | None, near: tuple[dict, Path, str] | None = None) -> dict:
     """What the record beside a portrait film says about subtitles sitting on a face: {"result": PASS / WARN / FAIL /
     UNCHECKED, "said": words}. Nothing is measured here: the burner measured before it burned and wrote the result with
     the film's SHA-256 and its picture stream's. A record that matches neither (the film was encoded again, or the record
     was copied from beside another film), a record that cannot be read, no record, and a burn without face data are all
     UNCHECKED, which is not a pass."""
     place = video.with_name(video.name + FACE_NOTE)
-    if not place.is_file():
+    if not place.is_file() and near is None:
         return {"result": "UNCHECKED", "said": f"no {place.name} beside the film (not burned by burn_subtitles_ffmpeg.py, or the "
                                                "record did not travel with the film)"}
-    try:
-        note = json.loads(place.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        return {"result": "UNCHECKED", "said": f"{place.name} cannot be read ({type(exc).__name__})"}
+    if place.is_file():
+        try:
+            note = json.loads(place.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            return {"result": "UNCHECKED", "said": f"{place.name} cannot be read ({type(exc).__name__})"}
+    else:
+        note, place = near[0], near[1]
     if not isinstance(note, dict) or note.get("format") != "subtitle-face/1" or note.get("result") not in ("PASS", "WARN", "FAIL", "UNCHECKED"):
         return {"result": "UNCHECKED", "said": f"{place.name} is not a subtitle-face/1 record"}
     same = note_kin(video, sha, note)
@@ -10528,6 +10558,8 @@ def subtitle_face(video: Path, sha: str | None) -> dict:
         return {"result": "UNCHECKED", "said": f"{place.name} is not this film's record (neither the file nor its picture stream "
                                                "matches: encoded again since, or copied from beside another film)"}
     kept = "" if same == "file" else "; same picture stream as the burned file"
+    if near is not None and place == near[1]:
+        kept += f"; the record lies at {place}"
     if note["result"] == "UNCHECKED":
         return {"result": "UNCHECKED", "same": same, "said": f"not looked at when it was burned ({note.get('why') or 'no face data'}){kept}"}
     if note["result"] == "PASS":
@@ -10544,7 +10576,7 @@ FACE_GATE = "subtitle-face"         # the flag for subtitles that sit on a face,
 BURN_TAG = re.compile(r"gate-(?:passed|skipped) gate=subtitle(?![\w.-])")   # both burners write one of the two into the film
 
 
-def burned_in(video: Path, meta: dict) -> str | None:
+def burned_in(video: Path, meta: dict, near: tuple[dict, Path, str] | None = None) -> str | None:
     """What shows that subtitles were burned into this film by video-processing-automation's burners, or None: their
     record beside the film (whoever it belongs to), or the comment tag they write, which ffmpeg carries into every file
     made from the burned one. A portrait animation with its captions drawn by its own pages has neither."""
@@ -10553,6 +10585,8 @@ def burned_in(video: Path, meta: dict) -> str | None:
     for key, value in ((meta.get("format") or {}).get("tags") or {}).items():
         if BURN_TAG.search(str(value)):
             return f"its own {key} tag says subtitles were burned in"
+    if near is not None:        # renamed or re-wrapped with its tags stripped: the record of the same contents stayed behind
+        return f"the burner's record of the same {near[2]} lies at {near[1]}"
     return None
 
 
@@ -11137,7 +11171,8 @@ CUT_STEP_DB, CUT_HEARD_DB = 12.0, -40.0             # a step this large, with th
 CUT_LATE = (0.03, 0.05, 0.07, 0.09, 0.11, 0.13, 0.15, 0.17)   # seconds after a cut from which a level that changed late is looked for (covers a change up to 150 ms late)
 CUT_LATE_LASTS, CUT_LATE_HELD_DB = 0.5, 6.0          # a level that changed late has to last this long; the sound up to the change stays this near the level before the cut
 EDGE_WINDOW, CUT_OFF_DB = 0.02, -35.0               # sound this loud on both edges of a digital silence was cut away, not paused
-EDGE_SMEAR, EDGE_BEFORE, EDGE_HELD_DB = 0.03, 0.2, 6.0   # a lossy codec's residue around a cut; the stretch that says what the sound held; how near to it "not faded" is
+EDGE_LEAD = 0.2                                     # read this much more before measuring: MP3 and the like decode their first frames wrongly after a seek
+EDGE_SMEAR, SMEAR_STEP, SMEAR_DB = 0.05, 0.005, -55.0   # a lossy codec's residue around a cut: steps quieter than SMEAR_DB still belong to the hole, at most EDGE_SMEAR out
 LOSSLESS_SOUND = ("flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd")   # and every pcm_*: these keep a cut sample-exact
 HDR_TRANSFERS = ("arib-std-b67", "smpte2084")       # HLG and PQ: only true for 10 bits and more
 CUT_SPOTS = 24          # found cuts that get spot frames; the report lists all of them
@@ -12570,10 +12605,13 @@ def main(argv: list[str] | None = None) -> int:
             ke.remember(args.video)    # a file a script made stays one: the next render replaces it instead of setting it aside
     # Subtitles over a face. Read for every portrait film and for every film with the burner's record beside it: until
     # 2027-01-02 only with --portrait, so a film measured with --width/--height instead was never asked.
-    tall = bool(report.get("width") and report.get("height") and report["height"] > report["width"])
-    burned = burned_in(args.video, meta)
-    if args.portrait or tall or args.video.with_name(args.video.name + FACE_NOTE).is_file():
-        report["subtitle_face"] = subtitle_face(args.video, record.get("video_sha256"))
+    # "tall" is portrait or square (height >= width, since 2027-01-02; before that a 1080x1080 film with burned
+    # subtitles was never asked): the burners count a square film the same way.
+    tall = bool(report.get("width") and report.get("height") and report["height"] >= report["width"])
+    near = face_note_near(args.video, record.get("video_sha256"))
+    burned = burned_in(args.video, meta, near)
+    if args.portrait or tall or near or args.video.with_name(args.video.name + FACE_NOTE).is_file():
+        report["subtitle_face"] = subtitle_face(args.video, record.get("video_sha256"), near)
         if report["subtitle_face"]["result"] in ("WARN", "FAIL"):
             warnings.append("subtitles over a face: " + report["subtitle_face"]["said"])
         needed = face_flag(report["subtitle_face"], tall or args.portrait, burned)
@@ -13766,13 +13804,18 @@ workflow; the frame presets come from the local `hyperframes` skill (assets/fram
                                           of dates that give none; both are kept for the render's gate). A number on screen that the
                                           film's SOURCES.md does not hold stops it next (--facts-ok N lets
                                           one through; no SOURCES.md: a reminder only). At the end it warns
-                                          about frames that are words only (text_share.py), lists Chinese that touches an English
-                                          word or a number without a space (spacing_check.py), prints
+                                          about frames that are words only (text_share.py), puts the half-width space between
+                                          Chinese and an English word or a number into the pages and caption_groups.json it
+                                          generated and stops (1) on every place that is left (spacing_check.py: the three
+                                          ways out are in its --help), prints
                                           motion-craft's source scan (motion_hook.py; warnings only) and lists the
                                           frames rewritten since their last `preview_frames.py --frame`.
 
   no-captions --project P [--out D]       a copy of the assembled project without its caption track, in a new
-                                          folder (P is only read), for a second film with no captions; mode A only
+                                          folder (P is only read), for a second film with no captions; mode A only.
+                                          renders/, node_modules/, _prev/, .git/, checks/, 01_Final_Output/ right below
+                                          P and .env* files are not copied; `captions`, `assemble` and `build` run in
+                                          the copy keep the captions out
 
 Storyboard: `## Frame N — title` sections with `- key: value` lines (`src`, `duration`,
 `transition_in`, `status`, ...), as in hyperframes/references/storyboard-format.md.
@@ -13787,6 +13830,7 @@ import colorsys
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -13799,6 +13843,7 @@ from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher help
 import keep_edits as ke  # noqa: E402
 import key_check  # noqa: E402
 import sfx_timing  # noqa: E402  build asks it whether index.html plays any effect
+import spacing_check  # noqa: E402  the half-width space between Chinese and English words or numbers
 getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
 
 SKILL_DIR = HERE.parent
@@ -14205,6 +14250,7 @@ def caption_groups(timed: list[tuple[dict, float, float]], meta: dict, max_chars
             text = str(w.get("text", "")).strip()
             if not text or not re.search(r"\w", text):
                 continue
+            text = spacing_check.fix(text)      # the caption track is generated here: 「打開Claude」 comes out 「打開 Claude」
             item = {"text": text, "start": round(start + float(w["start"]), 3),
                     "end": round(start + float(w["end"]), 3), "frame": f["number"]}
             size = len(re.sub(r"\s", "", text))
@@ -14336,6 +14382,10 @@ def cmd_captions(a) -> int:
     front, frames = load_storyboard(project)
     w, h = canvas(front)
     meta = load_meta(project)
+    if without_captions(project):
+        print(f"captions: skipped (this folder is a copy made by `no-captions`: {NO_CAPTIONS.as_posix()}; "
+              "the captioned film is built in the project it was copied from)")
+        return 0
     if not meta or not meta.get("voices"):
         return skip_captions(project, "no narration in audio_meta.json")
     timed = schedule(frames)
@@ -14512,7 +14562,7 @@ def cmd_assemble(a) -> int:
     if problems:
         raise StopError("cannot assemble:\n" + "\n".join(f"  - {p}" for p in problems))
     cap_file = project / "compositions" / "captions.html"
-    has_captions = cap_file.exists()
+    has_captions = cap_file.exists() and not without_captions(project)      # a `no-captions` copy never mounts the track
     if has_captions:
         stamp = re.search(r'data-cav-source="([0-9a-f]+)"', cap_file.read_text(encoding="utf-8"))
         if not voices or not stamp or stamp.group(1) != caption_source(timed, meta):
@@ -14585,7 +14635,9 @@ def cmd_assemble(a) -> int:
     if expect and abs(total - expect) / expect > 0.10:
         notes.append(f"length {total}s is {abs(total - expect) / expect:.0%} off the expected {expect:g}s: "
                      "re-pace, or update `duration:` in the frontmatter if the new length is intended")
-    if not has_captions and voices:
+    if without_captions(project):
+        notes.append(f"captions left out on purpose: this folder is a copy made by `no-captions` ({NO_CAPTIONS.as_posix()})")
+    elif not has_captions and voices:
         notes.append("narration without compositions/captions.html: run `captions` first, then assemble again")
     for n in notes:
         print("note:", n)
@@ -14825,11 +14877,15 @@ def words_only_frames(project: Path) -> None:
         print(f"WARN  {line}")
 
 
-def missing_spaces(project: Path) -> None:
-    """Chinese touching an English word or a number in the words the film shows: printed as warnings, never a stop."""
-    import spacing_check
-    for line in spacing_check.warn_lines(spacing_check.scan(project)[0]):
+def missing_spaces(project: Path) -> int:
+    """Chinese touching an English word or a number in the words the film shows. First the space is put in where the
+    build itself generated the words (the .html pages and caption_groups.json: text nodes and string values only, each
+    file listed); what is left is printed as errors and stops the build (1), for the render gate would stop on the very
+    same places. Until 2027-01-02 these were warnings. Let through: spacing_check.py's three ways (its --help)."""
+    found = spacing_check.check(project, fix_what="made")
+    for line in spacing_check.passed_lines(found) + spacing_check.block_lines(found.rows):
         print(line)
+    return 1 if found.rows else 0
 
 
 def unseen_frames(project: Path) -> list[tuple[str, str]]:
@@ -14892,7 +14948,7 @@ def cmd_build(a) -> int:
         report_left_out(a.left_out_sfx)
         return 1
     words_only_frames(project)
-    missing_spaces(project)
+    tight = missing_spaces(project)
     import motion_hook
     motion_hook.review(project)  # motion-craft's look at the source: warnings only, one line when it is not installed
     unseen = unseen_frames(project)
@@ -14901,13 +14957,26 @@ def cmd_build(a) -> int:
               "(preview_frames.py <project> --frame <id> --at ...):")
         for name, why in unseen:
             print(f"        {name}: {why}")
+    if tight:
+        print("STOP: the film is assembled, but Chinese still touches an English word or a number in the places listed above "
+              "(the render gate stops on the same places): put the space in, mark words copied as given, or let them "
+              "through with a reason; then run build again", file=sys.stderr)
+        return 1
     print("next: hf_gate.py <project> (check --json plus the date check, written to .hyperframes/hf_check.json; "
           "a render runs it by itself when the pages changed), then snapshot --review, preview, render")
     return 0
 
 
-CAPTION_HOST = re.compile(r'[ \t]*<div id="el-captions"[^>]*data-composition-id="captions"[^>]*></div>[ \t]*\n?')
-NOT_COPIED = ("renders", "node_modules", "_prev", ".git", "checks", "01_Final_Output")
+# the host `assemble` writes, and the same element with its attributes in another order or a line break before </div>
+# (a page edited by hand, or written by an older version)
+CAPTION_HOST = re.compile(r'[ \t]*<div\b(?=[^>]*\bid="el-captions")[^>]*>\s*</div>[ \t]*\n?')
+NOT_COPIED = ("renders", "node_modules", "_prev", ".git", "checks", "01_Final_Output")    # only right below the project
+NO_CAPTIONS = Path(".hyperframes") / "no-captions.json"      # in a copy made by `no-captions`: captions / assemble / build leave the track out
+
+
+def without_captions(project: Path) -> bool:
+    """True in a copy `no-captions` made: the film of this folder has no caption track, whatever is built in it later."""
+    return (project / NO_CAPTIONS).is_file()
 
 
 def cmd_no_captions(a) -> int:
@@ -14916,7 +14985,15 @@ def cmd_no_captions(a) -> int:
     The captions of a mode A film are one layer of their own (compositions/captions.html, mounted by `assemble` as
     #el-captions), so they can be left out without touching a frame. The project itself is only read: the copy goes
     into a new folder beside it, which must not exist yet. Voice, music and effects stay. The band the frames keep
-    clear for the captions (the lowest 17%) stays empty in that version."""
+    clear for the captions (the lowest 17%) stays empty in that version.
+
+    Not copied: renders/, node_modules/, _prev/, .git/, checks/ and 01_Final_Output/ right below the project (a folder
+    of the same name further down, assets/renders/ say, is copied: until 2027-01-02 it was left out without a word),
+    and any .env* file at any depth (keys do not travel; the render gate refuses a project that holds one). Links are
+    copied as links. The copy carries .hyperframes/no-captions.json: `captions`, `assemble` and `build` run in it later
+    leave the caption track out (before, a rebuild in the copy mounted the captions again and the folder was still
+    called -nocaptions). The copy is made under a temporary name and renamed when it is complete: a copy that fails
+    half way leaves nothing behind."""
     project = Path(a.project).resolve()
     index = project / "index.html"
     if not index.is_file():
@@ -14924,17 +15001,39 @@ def cmd_no_captions(a) -> int:
     page = index.read_text(encoding="utf-8")
     hosts = CAPTION_HOST.findall(page)
     if len(hosts) != 1:
+        if hosts:
+            raise StopError(f"index.html mounts {len(hosts)} caption tracks; run `explainer_build.py build` again first")
+        if "el-captions" in page or 'data-composition-id="captions"' in page:
+            raise StopError("index.html names the caption track (el-captions) but not as the one empty <div id=\"el-captions\" ...></div> "
+                            "that `assemble` writes (edited by hand, or an older layout): run `explainer_build.py build` again first")
         raise StopError("index.html mounts no caption track (#el-captions): a mode B film, whose words are the picture itself, "
-                        "or a film built without narration; there is no caption layer to leave out"
-                        if not hosts else f"index.html mounts {len(hosts)} caption tracks; run `explainer_build.py build` again first")
+                        "or a film built without narration; there is no caption layer to leave out")
     out = Path(a.out).resolve() if a.out else project.with_name(project.name + "-nocaptions")
-    if out.exists():
+    if out.exists() or out.is_symlink():
         raise StopError(f"{out} is there already: give another --out (nothing is written over)")
     if project in out.parents or out == project:
         raise StopError("--out must be outside the project folder")
-    shutil.copytree(project, out, ignore=shutil.ignore_patterns(*NOT_COPIED))
-    (out / "index.html").write_text(CAPTION_HOST.sub("", page, count=1), encoding="utf-8")
+
+    def left_out(folder: str, names: list[str]) -> list[str]:
+        top = Path(folder) == project
+        return [n for n in names if n.startswith(".env") or top and n in NOT_COPIED]
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    half = out.with_name(f".{out.name}.copying-{os.getpid()}")
+    try:
+        shutil.copytree(project, half, ignore=left_out, symlinks=True)
+        (half / "index.html").write_text(CAPTION_HOST.sub("", page, count=1), encoding="utf-8")
+        ke.remember(half / "index.html")        # made here: a later assemble in the copy simply replaces it
+        (half / NO_CAPTIONS).parent.mkdir(exist_ok=True)
+        (half / NO_CAPTIONS).write_text(json.dumps({"by": "explainer_build.py no-captions", "copy_of": project.name}) + "\n", encoding="utf-8")
+        half.rename(out)
+    except (OSError, shutil.Error) as error:
+        shutil.rmtree(half, ignore_errors=True)            # our own half-made copy, never the project
+        first = error.args[0][0][2] if isinstance(error, shutil.Error) and error.args and error.args[0] else error
+        raise StopError(f"the copy could not be made ({first}); nothing is left at {out}, and {project.name} itself is unchanged")
     print(f"no-captions: {out} (the project without its caption track; {project.name} itself is unchanged)")
+    print("  not copied: " + ", ".join(n + "/" for n in NOT_COPIED) + " right below the project, and .env* files; "
+          "`captions`, `assemble` and `build` run in the copy keep the captions out (.hyperframes/no-captions.json says so)")
     print(f"next: hf_cli.py render {out} -q high --fps 30 -o {out / 'renders' / (project.name + '-nocaptions.mp4')}  "
           "(the gate checks the copy first), then check_render.py on that film as on the captioned one")
     return 0
@@ -17562,8 +17661,14 @@ passed); a CLI that ended with a non-zero exit code, or said ok=false, without a
 explain it; browser checks that were skipped; the codes in PROMOTED, which the CLI only warns about but
 which are a definite fault in a finished film; and a date on screen whose weekday is wrong (a page that
 could not be read counts too). A wrong date in STORYBOARD.md / SCRIPT.md / BRIEF.md is only listed as a
-warning, and so is every place where Chinese touches an English word or a number without a half-width
-space (spacing_check.py: the pages, subtitle files, caption clauses and script tables; never blocking). When the page has runtime errors only those are listed first: the layout and craft numbers of
+warning. Every place where Chinese touches an English word or a number without a half-width space blocks
+(spacing_check.py: the pages, subtitle files, caption clauses and script tables; since 2027-01-02, a warning
+before). The gate first puts the space in where a skill generated the words (the .html pages and
+caption_groups.json: text nodes and string values only) and blocks on what is left: the script tables, subtitle
+files, and anything it could not change. The ways out are spacing_check.py's: the space itself
+(`spacing_check.py --project <folder> --fix-docs` when the skill wrote those files too), `data-spacing-ignore`
+or `data-verbatim` on an element whose words are copied as given, a line `<words or file> = <reason>` in the
+project's spacing-allow.txt, or `--allow cjk_spacing_missing@<file> --why "<reason>"` here. When the page has runtime errors only those are listed first: the layout and craft numbers of
 a page whose script stopped are not worth reading yet.
 
 --allow CODE lets one code through (repeatable, or comma-separated) and needs --why (a reason of 4 letters
@@ -17624,7 +17729,7 @@ SKIPPED_CODE = "browser_checks_skipped"
 UNREADABLE_CODE = "check_output_unreadable"
 EXIT_CODE = "check_exit_nonzero"
 UNREAD_CODE = "dates_unread"
-SPACING_SECTION = "text"          # spacing_check.py rows: listed one by one, never blocking
+SPACING_SECTION = "text"          # spacing_check.py rows: listed one by one; they block (2027-01-02), after what can be fixed was fixed
 RUNTIME = "runtime"
 REQUIRED = ("lint", RUNTIME)      # sections every finished check has (read from a real 0.10.81 report, 2026-12-30)
 LISTED = 12                       # findings printed per group before "…and n more"
@@ -17874,12 +17979,27 @@ def status(project: Path) -> tuple[str, list[str], dict | None]:
     return "pass", [], record
 
 
-def spacing_rows(project: Path) -> list[dict]:
-    """Warning rows from spacing_check.py: Chinese touching a letter or a digit in the words the film shows. Never blocking."""
-    found, _, _ = spacing_check.scan(project)
-    return [{"section": SPACING_SECTION, "code": spacing_check.CODE, "file": row["file"], "severity": "warning", "count": 1,
-             "times": [], "message": (f"第 {row['line']} 行 " if row.get("line") else "") + f"「{row['text']}」→「{row['fixed']}」"}
-            for row in found]
+def spacing_rows(project: Path, allow=frozenset(), pairs=frozenset(), fix: bool = True) -> tuple[list[dict], list[dict], list[str]]:
+    """(blocking rows, allowed rows, lines to print) from spacing_check.py: Chinese touching a letter or a digit in the
+    words the film shows. `fix`: first put the space in where a skill generated the words (pages, caption_groups.json).
+    Let through: what the project's spacing-allow.txt names with a reason (the reason is kept in the row), and this
+    code for a file named with --allow CODE@file (or for every file with --allow CODE), for the gate's own --why."""
+    found = spacing_check.check(project, fix_what="made" if fix else "")
+    blocking, allowed = [], []
+    for row in found.rows:
+        entry = {"section": SPACING_SECTION, "code": spacing_check.CODE, "file": row["file"], "severity": "error", "count": 1,
+                 "times": [], "message": (f"第 {row['line']} 行 " if row.get("line") else "") + f"「{row['text']}」→「{row['fixed']}」",
+                 "hint": "補上半形空白；照抄的原文標 data-spacing-ignore／data-verbatim，或在 spacing-allow.txt 寫「原文或檔名 = 理由」"}
+        entry["sig"] = sig_of([entry["message"]])
+        if spacing_check.CODE in allow or pair_of(entry) in pairs or triple_of(entry) in pairs:
+            allowed.append(entry)
+        else:
+            blocking.append(entry)
+    for row in found.passed:
+        allowed.append({"section": SPACING_SECTION, "code": spacing_check.CODE, "file": row["file"], "severity": "error", "count": row.get("places", 1),
+                        "times": [], "message": (f"第 {row['line']} 行 " if row.get("line") else "") + f"「{row['text']}」照原樣",
+                        "own_why": f"{spacing_check.ALLOW_FILE}：{row['why']}"})
+    return blocking, allowed, spacing_check.passed_lines(found)[:len(found.fixed) + len(found.not_fixed)] + [f"WARN  {line}" for line in found.bad_allow]
 
 
 def told(row: dict) -> str:
@@ -17913,12 +18033,6 @@ def show(result: dict) -> None:
         by_code[row["code"]] = by_code.get(row["code"], 0) + row["count"]
         if row["section"] == "dates":
             print("  提醒  " + told(row) + "（企劃或腳本檔，不上畫面，不擋）")
-    spaced = [row for row in result["warnings"] if row["section"] == SPACING_SECTION]
-    for row in spaced[:LISTED]:
-        print("  提醒  " + told(row))
-    if spaced:
-        print(f"        → 共 {len(spaced)} 處中文貼著英文或數字：自己寫的字補半形空白；照抄的原文在那個元素加 "
-              "data-spacing-ignore，理由寫進 REVIEW.md（不擋）")
     if by_code:
         print("  警告（不擋，照 review-loop 逐條看）：" + "、".join(f"{code}×{n}" for code, n in sorted(by_code.items())))
 
@@ -17940,6 +18054,10 @@ def run(project: Path, allow: set[str] | None = None, why: str = "", date_ok: li
         return 2
     allow, date_ok, reasons = set(allow or ()), list(date_ok or ()), dict(reasons or {})
     pairs = set(pairs or ()) | set(reasons)
+    # before the sources are read: the spaces this puts into the pages are part of what is checked and rendered
+    spacing_blocking, spacing_allowed, spacing_said = spacing_rows(project, allow, pairs)
+    for line in spacing_said:
+        print("  " + line)
     before = sources(project)
     command = (cli if cli is not None else cli_command()) + ["check", "--json", str(project)]
     done = subprocess.run(command, env=cli_env(), capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -17950,10 +18068,12 @@ def run(project: Path, allow: set[str] | None = None, why: str = "", date_ok: li
     dates_blocking, dates_allowed, dates_warned, dates_read = date_rows(project, years, date_ok, allow, pairs)
     result["blocking"] += dates_blocking
     result["allowed"] += dates_allowed
-    result["warnings"] += dates_warned + spacing_rows(project)
+    result["warnings"] += dates_warned
+    result["blocking"] += spacing_blocking
+    result["allowed"] += spacing_allowed
     passed = not result["blocking"]
     for row in result["allowed"]:   # each finding keeps the reason it was let through for; a new one gets this run's
-        row["why"] = reasons.get(triple_of(row)) or why
+        row["why"] = row.pop("own_why", None) or reasons.get(triple_of(row)) or why
     kept_pairs = sorted({(*triple_of(r), r["why"]) for r in result["allowed"]})
     record = {
         "tool": "hf_gate.py", "made_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "project": project.name,
@@ -26308,8 +26428,8 @@ side (「打開 Claude Code 的設定」「第 3 章」), none beside full-width
 Chinese characters. No picture measurement sees a missing space, so this reads the words a film will show
 and lists every place where a Chinese character touches a Latin letter or a digit, in either order.
 
-    python3 spacing_check.py --project <film folder> [--json] [--strict]
-    python3 spacing_check.py --text <file> [--text <another>]      # .md .txt .srt .vtt .html .json
+    python3 spacing_check.py --project <film folder> [--fix | --fix-docs] [--allow-tight "<where>=<why>"] [--json]
+    python3 spacing_check.py --text <file> [--text <another>] [--fix]      # .md .txt .srt .vtt .html .json
 
 --project reads, below the folder (not in node_modules, .git, _prev, renders, dist or dot folders, and not
 the copies keep_edits put aside): every .html page, every .srt / .vtt, caption_groups.json (one clause at a
@@ -26318,25 +26438,53 @@ whose heading says narration or words on screen (旁白 口白 台詞 講稿 字
 not read: mode B keeps the lyric or narration lines there, and those are the person's own words.
 --text reads whole files (a title, a description, the words of a cover or a chapter list).
 
-Never reported: <script>, <style>, <code>, <pre>, <kbd>, <samp>, <var>, <math>, <rt>, <title>, elements whose
-class says katex / mathjax / code, and any element carrying `data-spacing-ignore` (put it on words copied
-as given: a quotation, a lyric, a brand's own spelling); HTML attributes and comments; in Markdown fenced
-blocks, `inline code` and link targets; anywhere: URLs, e-mail addresses, file names and paths, $math$,
-{{placeholders}}, command flags, colour codes and #hashtags. Letters and digits inside one word (3D, MP4, 1080p) are
-not a boundary at all. Inline tags do not hide a missing space (「打開<b>Claude</b>」 is reported); a block
-tag, <br> and an SVG <text> each end the run.
+What counts. A Chinese character (the unified ideographs with their extensions, 々 and 〇) right beside a
+Latin letter, a digit or a superscript / subscript digit, in either order. Also beside either end of a URL, a path
+(./a/b, ~/a, /a/b), a command flag (--strict) and a colour code (#ff0000), whatever character that end is:
+「加--strict後」 is 「加 --strict 後」. Those are words like any other, so only their inside is left alone;
+Node.js的, README.md的, 2026/12/31截止 and 原價$100現在 are all reported. Letters and digits inside one word
+(3D, MP4, 1080p) are not a boundary at all. Kana, Hangul, Greek and full-width letters are not looked at.
 
-It only warns: exit 0 whatever it finds (--strict: 1 when something was found), 2 when nothing could be
-read. It changes no file. `fix()` gives the spaced form of a string the skill wrote itself; words the
-person supplied are never rewritten, only listed.
+Never reported: what stands inside `inline code`, $math$ (no Chinese inside: 「$100…$50」 is two prices),
+\\(math\\), {{placeholders}} and #hashtags, and the two ends of those; in HTML <script>, <style>, <code>, <pre>,
+<kbd>, <samp>, <var>, <math>, <rt>, <title>, elements whose class says katex / mathjax / code (a class name of
+its own: `code`, `code-block`, `inline-code`; not `qr-code-caption`), elements with the `hidden` attribute, and
+any element carrying `data-spacing-ignore` or `data-verbatim` (put it on words copied as given: a quotation, a
+lyric, a brand's own spelling; only these two whole attribute names, and a value of "false" does not count);
+HTML attributes and comments; in Markdown fenced blocks, comments and link targets; in .srt / .vtt the index
+and time lines, NOTE / STYLE / REGION blocks, and the markup itself (<i>, <c.yellow>, <v Name>, {\\an8}: the
+words on both sides of a tag are read as one run). Inline tags do not hide a missing space (「打開<b>Claude</b>」
+and <tspan> inside an SVG <text> are reported); a block tag, <br> and an SVG <text> each end the run.
+<template> is read: a HyperFrames composition is one. `style="display:none"` is read too: animations show such
+elements later.
 
-Who calls it: code-animation-video's explainer_build.py build (at its end) and hf_gate.py (before every
-render); video-creation-automation's must_say_check.py (with the delivery folder), overlay_check.py (the words
-an overlay page really draws) and make_title_card.py. The file is the same in both skills, byte for byte.
+--fix puts the missing space in, and nothing else: one half-width space at each place it would report. In
+HTML only text nodes change (no tag, no attribute), in JSON only string values under the keys it reads (the
+file stays valid JSON), every other byte stays as it was. With --project it changes what a skill generates:
+the .html pages and caption_groups.json. --fix-docs also changes the script tables (the columns it reads) and
+the .srt / .vtt files of the project: use it only when the skill wrote them. With --text it changes the files
+named. Never changed: what is exempt above, what is let through below, .js files, links and read-only files.
+Words the person supplied (a script as given, lyrics, a quotation, the text sent to a speech engine) are not
+to be fixed this way: leave them out of --fix and let them through with a reason.
+
+It blocks: exit 1 when a place is left that was neither fixed nor let through (0 with --warn-only), 2 when
+nothing could be read. Three ways out, place by place: put the space in (--fix, or by hand); mark the element
+data-spacing-ignore / data-verbatim; or let it through with a reason:
+    --allow-tight "<where>=<why>"       (repeatable)
+    <project>/spacing-allow.txt          one `<where> = <why>` a line, # for a comment
+<where> is the words as they stand (「Node.js的框架」: every place inside those words, in any file), a file
+(`SCRIPT.md`, a whole file of words as given) or `file:line`. An entry without a reason lets nothing through.
+
+Who calls it: code-animation-video's explainer_build.py build (fixes, then checks, at its end) and hf_gate.py
+(fixes, then checks, before every render); video-creation-automation's must_say_check.py (with the delivery
+folder), overlay_check.py (the words an overlay page really draws) and make_title_card.py. The file is the
+same in both skills, byte for byte. video-spec-builder's check_video_spec.py and google-flow-video's
+assemble_flow.py carry a copy of the part between the two `spacing core` lines; their tests compare it.
 """
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import json
 import os
 import re
@@ -26347,37 +26495,39 @@ from pathlib import Path
 getattr(sys.stdout, "reconfigure", lambda **_: None)(errors="replace")
 
 CODE = "cjk_spacing_missing"
-CJK = r"\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
-MISSING = re.compile(rf"(?=[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}])")
-MASK = "\ue001"                       # stands where something exempt was: never a letter, a digit or Chinese
-FILE_KINDS = ("py|md|json|html?|m?js|ts|css|srt|vtt|txt|mp4|mov|mkv|webm|mp3|wav|m4a|png|jpe?g|gif|svg|webp|pdf|"
-              "pptx|docx|xlsx|csv|ya?ml|toml|sh|zip|ttf|otf|woff2?")
-EXEMPT = re.compile(
-    r"(?:https?://|www\.)[^\s<>\"'\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+"          # URL
-    r"|[\w.+-]+@[\w-]+(?:\.[\w-]+)+"                                                    # e-mail
-    r"|`[^`\n]*`|\$[^$\n]+\$|\\\(.+?\\\)|\{\{[^{}\n]*\}\}"                              # code, math, placeholder
-    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"                        # path
-    rf"|[A-Za-z0-9_.-]*[A-Za-z0-9_]\.(?:{FILE_KINDS})(?![A-Za-z0-9])"                                     # file name
-    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*|#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])|(?<![\w&])#\w+", re.I)                             # flag, colour, hashtag
-SKIP_TAGS = {"script", "style", "code", "pre", "kbd", "samp", "var", "math", "rt", "rp", "title", "textarea", "noscript"}
-SKIP_CLASS = re.compile(r"katex|mathjax|(?:^|[\s_-])code(?:$|[\s_-])", re.I)
-INLINE = {"span", "b", "i", "em", "strong", "a", "small", "sub", "sup", "mark", "u", "s", "font", "abbr", "cite", "q",
-          "time", "data", "bdi", "bdo", "ruby", "rb", "del", "ins", "label"}
-VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-SKIP_FOLDERS = {"node_modules", "_prev", "renders", "dist", "checks", "__pycache__"}
-KEPT_NAME = re.compile(r"\.(?:before|kept|keep)-\d")
-DOCS = ("SCRIPT.md", "STORYBOARD.md")
-SHOWN_COLUMNS = re.compile(r"旁白|口白|台詞|臺詞|講稿|字幕|畫面文字|字卡|標題|narration|voice|caption|on-?screen", re.I)
-JSON_KEYS = {"text", "caption", "title", "subtitle", "dialogue", "heading", "label", "narration", "line"}
-FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.S | re.M)
-LISTED = 12
-REACH = 8                             # characters shown on each side of a place
+# --- spacing core: the same text in spacing_check.py, check_video_spec.py and assemble_flow.py ---
+CJK = "\u3005\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f\U00030000-\U0003134f"
+LATIN = "A-Za-z0-9\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u00b2\u00b3\u00b9\u2070-\u209c"
+MASK, EDGE = "\ue001", "\ue002"       # where something exempt was; the first and last character of a URL, path, flag or colour
+HAS_CJK = re.compile(f"[{CJK}]")
+MISSING = re.compile(f"(?=[{CJK}][{LATIN}{EDGE}]|[{LATIN}{EDGE}][{CJK}])")
+SPANS = re.compile(
+    r"(?P<hide>`[^`\n]*`"                                                       # inline code
+    rf"|\$[^$\n{CJK}]+\$"                                                       # $math$: no Chinese inside
+    r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
+    r"|\{\{[^{}\n]*\}\})"                                                       # {{placeholder}}
+    r"|(?P<unit>(?:https?://|www\.)[!#-&(-;=?-~]+"                              # URL
+    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"  # path
+    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*"                             # command flag
+    rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
+    r"|(?P<tag>(?<![\w&])#\w+)")                                                # hashtag
 
 
-def find(text: str) -> list[tuple[int, int]]:
-    """Every (start, end) in `text` where Chinese touches a letter or a digit: the two characters that need a space between."""
-    masked = EXEMPT.sub(lambda m: MASK * len(m.group(0)), text)
-    return [(m.start(), m.start() + 2) for m in MISSING.finditer(masked)]
+def _masked(text: str) -> str:
+    """`text` with what is exempt masked, the same length: every regular expression here runs in linear time."""
+    def put(m):
+        s = m.group(0)
+        return (EDGE + s[1:-1] + EDGE if len(s) > 1 else EDGE) if m.lastgroup == "unit" else MASK * len(s)
+    return SPANS.sub(put, text)
+
+
+def find(text: str, check: str | None = None) -> list[tuple[int, int]]:
+    """Every (start, end) in `text` where Chinese touches a letter or a digit: the two characters that need a space
+    between. `check`: the same words with more of them masked already (same length)."""
+    check = text if check is None else check
+    if not HAS_CJK.search(check):
+        return []
+    return [(m.start(), m.start() + 2) for m in MISSING.finditer(_masked(check))]
 
 
 def fix(text: str) -> str:
@@ -26387,6 +26537,32 @@ def fix(text: str) -> str:
         out.append(text[last:start + 1] + " ")
         last = start + 1
     return "".join(out) + text[last:]
+# --- end of spacing core ---
+
+
+SKIP_TAGS = {"script", "style", "code", "pre", "kbd", "samp", "var", "math", "rt", "rp", "title", "textarea", "noscript"}
+SKIP_CLASS = re.compile(r"katex|mathjax|(?:^|\s)(?:code|code[-_][\w-]+|[\w-]+[-_]code)(?=\s|$)", re.I)
+VERBATIM = ("data-spacing-ignore", "data-verbatim")       # the first is this check's own name, the second the page skills'
+INLINE = {"span", "b", "i", "em", "strong", "a", "small", "sub", "sup", "mark", "u", "s", "font", "abbr", "cite", "q",
+          "time", "data", "bdi", "bdo", "ruby", "rb", "del", "ins", "label", "tspan", "textpath"}
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+IMPLIED = {"li", "p", "dt", "dd", "tr", "td", "th", "option"}    # a new one ends the one before it that was never closed
+SKIP_FOLDERS = {"node_modules", "_prev", "renders", "dist", "checks", "__pycache__"}
+KEPT_NAME = re.compile(r"\.(?:before|kept|keep)-\d")
+DOCS = ("SCRIPT.md", "STORYBOARD.md")
+MADE = ("caption_groups.json",)       # with the .html pages: what a skill generates, and --fix may change in a project
+SHOWN_COLUMNS = re.compile(r"旁白|口白|台詞|臺詞|講稿|字幕|畫面文字|字卡|標題|narration|voice|caption|on-?screen", re.I)
+JSON_KEYS = {"text", "caption", "title", "subtitle", "dialogue", "heading", "label", "narration", "line"}
+JSON_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"]+')
+JSON_UNIT = re.compile(r"\\u[0-9a-fA-F]{4}|\\.|[^\\]", re.S)
+JSON_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f"}
+FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*\r?$", re.S | re.M)
+CUE_MARKUP = re.compile(r"<[^<>\n]*>|\{\\[^{}\n]*\}")
+CLOSING = re.compile(r"(?:</[^<>]*>)*")
+ALLOW_FILE = "spacing-allow.txt"
+LISTED = 12
+REACH = 8                             # characters shown on each side of a place
+ROW_SPAN = 48                         # places this far from a row's first one start a new row
 
 
 def snippet(text: str, start: int, end: int, reach: int = REACH) -> str:
@@ -26394,42 +26570,177 @@ def snippet(text: str, start: int, end: int, reach: int = REACH) -> str:
     return ("…" if a else "") + text[a:b].strip() + ("…" if b < len(text) else "")
 
 
-def rows_of(text: str, file: str, line: int) -> list[dict]:
-    """One row per place; places closer than two snippets' reach are one place (「第3章」 is one, not two)."""
-    spans: list[list[int]] = []
-    for s, e in find(text):
-        if spans and s - spans[-1][1] <= 2 * REACH:
-            spans[-1][1] = e
+class Allow:
+    """The places let through with a reason: [(where, why)]. `where` is the words as they stand, a file, or file:line."""
+
+    def __init__(self, entries=()):
+        self.entries = [(str(k).strip(), str(v).strip()) for k, v in entries]
+        self.passed: list[dict] = []          # {"file", "line", "text", "why", "places"}
+        self.used: set[str] = set()
+
+    def place(self, file: str, line: int) -> tuple[str, str] | None:
+        for key, why in self.entries:
+            if key in (file, f"{file}:{line}") or (file and key in (Path(file).name, f"{Path(file).name}:{line}")):
+                return key, why
+        return None
+
+    def words(self, text: str) -> list[tuple[int, int, str, str]]:
+        """[(start, end, where, why)] of every entry that stands in `text` as words."""
+        out = []
+        for key, why in self.entries:
+            at = text.find(key) if key else -1
+            while at >= 0:
+                out.append((at, at + len(key), key, why))
+                at = text.find(key, at + 1)
+        return out
+
+
+def reason_problem(why: str) -> str | None:
+    """None when `why` is a reason: at least two letters or characters (punctuation, digits and spaces do not count)."""
+    return None if sum(1 for c in why if c.isalpha()) >= 2 else "沒有寫理由"
+
+
+def parse_allow(lines, source: str = "") -> tuple[list[tuple[str, str]], list[str]]:
+    """([(where, why)], [what was wrong with a line]) of `<where> = <why>` lines. The last = on a line divides it."""
+    good, bad = [], []
+    for raw in lines:
+        line = str(raw).strip()
+        if not line or line.startswith("#"):
+            continue
+        key, mark, why = line.rpartition("=")
+        key, why = key.strip(), why.strip()
+        if not mark or not key:
+            bad.append(f"{source}「{line}」不是「位置=理由」的寫法，不算放行")
+        elif reason_problem(why):
+            bad.append(f"{source}「{key}」的放行沒有寫理由（= 後面要說明為什麼照原樣），不算放行")
         else:
-            spans.append([s, e])
-    return [{"file": file, "line": line, "text": snippet(text, s, e), "fixed": fix(snippet(text, s, e)),
-             "places": sum(1 for a, _ in find(text) if s <= a < e)} for s, e in spans]
+            good.append((key, why))
+    return good, bad
+
+
+def read_allow(folder: Path) -> tuple[list[tuple[str, str]], list[str]]:
+    """The entries of <folder>/spacing-allow.txt, and what was wrong with it. No file: nothing of either."""
+    try:
+        text = (Path(folder) / ALLOW_FILE).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return [], []
+    return parse_allow(text.splitlines(), f"{ALLOW_FILE}：")
+
+
+def rows_of(text: str, file: str, line: int, check: str | None = None, ends=None, allow: Allow | None = None) -> list[dict]:
+    """One row per place; places close together are one row (「第3章」 is one, not two).
+
+    `check`: `text` with what must not be read masked (same length). `ends`: where in the file a space goes for each
+    character of `text` (the offset right after it): a number n means n + index + 1, a list gives each one (None: not
+    in the file as it stands). Rows then carry "at", the offsets --fix inserts at. `allow`: places it lets through
+    are left out and entered in allow.passed."""
+    pairs = find(text, check)
+    if not pairs:
+        return []
+    if allow is not None and allow.entries:
+        whole = allow.place(file, line)
+        if whole:
+            allow.used.add(whole[0])
+            allow.passed.append({"file": file, "line": line, "text": snippet(text, pairs[0][0], pairs[-1][1]) if len(text) > 80 else text.strip(),
+                                 "why": whole[1], "places": len(pairs)})
+            return []
+        spans = allow.words(text)
+        if spans:
+            kept = []
+            for s, e in pairs:
+                hit = next((x for x in spans if x[0] <= s and e <= x[1]), None)
+                if hit is None:
+                    kept.append((s, e))
+                    continue
+                allow.used.add(hit[2])
+                allow.passed.append({"file": file, "line": line, "text": hit[2], "why": hit[3], "places": 1})
+            pairs = kept
+    groups: list[list[tuple[int, int]]] = []
+    for pair in pairs:
+        if groups and pair[0] - groups[-1][-1][1] <= 2 * REACH and pair[1] - groups[-1][0][0] <= ROW_SPAN:
+            groups[-1].append(pair)
+        else:
+            groups.append([pair])
+    rows = []
+    for group in groups:
+        s, e = group[0][0], group[-1][1]
+        a, b = max(0, s - REACH), min(len(text), e + REACH)
+        piece, last, out = text[a:b], 0, []
+        for start, _ in group:
+            out.append(piece[last:start + 1 - a] + " ")
+            last = start + 1 - a
+        fixed = ("…" if a else "") + ("".join(out) + piece[last:]).strip() + ("…" if b < len(text) else "")
+        row = {"file": file, "line": line, "text": snippet(text, s, e), "fixed": fixed, "places": len(group)}
+        if ends is not None:
+            row["at"] = [ends + start + 1 if isinstance(ends, int) else ends[start] for start, _ in group]
+        rows.append(row)
+    return rows
+
+
+def _points(source: str, spans: list) -> list:
+    """Where a space goes after each character: right behind it, or, when tags stand between it and the next character,
+    behind the closing tags among them (「<b>GPU</b>的」 becomes 「<b>GPU</b> 的」, 「認識<b>GPU」 becomes 「認識 <b>GPU」).
+    `spans`: (start, end) of each character in `source`, or None for one that is not there as it stands."""
+    out = []
+    for here, after in zip(spans, spans[1:] + [None]):
+        if here is None:
+            out.append(None)
+        elif after is None or after[0] <= here[1]:
+            out.append(here[1])
+        else:
+            out.append(here[1] + CLOSING.match(source, here[1], after[0]).end() - here[1])
+    return out
 
 
 class Shown(HTMLParser):
-    """The runs of words a page shows: [(line, text)], one per block, inline tags joined as the browser joins them."""
+    """The runs of words a page shows, one per block, inline tags joined as the browser joins them:
+    [(line, words, the same with what is skipped masked, where a space goes after each character)]."""
 
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.runs: list[tuple[int, str]] = []
+    def __init__(self, page: str):
+        super().__init__(convert_charrefs=False)
+        self.page = page
+        self.runs: list[tuple[int, str, str, list]] = []
+        self._starts = [0] + [m.end() for m in re.finditer("\n", page)]
         self._stack: list[tuple[str, bool]] = []
         self._skipped = 0
-        self._run: list[str] = []
-        self._line = 1
+        self._run: list[tuple[str, int | None, bool]] = []      # (words, offset in the page or None, skipped)
+
+    def _here(self) -> int:
+        line, column = self.getpos()
+        return self._starts[line - 1] + column
 
     def _end_run(self):
-        text = re.sub(r"\s+", " ", "".join(self._run)).strip()
-        if text:
-            self.runs.append((self._line, text))
-        self._run = []
+        chunks, self._run = self._run, []
+        if not chunks or not HAS_CJK.search("".join(c[0] for c in chunks)):
+            return
+        words, check, spans, first = [], [], [], None
+        for text, at, skipped in chunks:
+            for i, ch in enumerate(text):
+                if ch.isspace():
+                    if not words or words[-1] == " ":
+                        continue
+                    ch = " "
+                elif first is None and at is not None:
+                    first = at if isinstance(at, int) else at[0]
+                words.append(ch)
+                check.append(MASK if skipped and ch != " " else ch)
+                spans.append(None if skipped else (at + i, at + i + 1) if isinstance(at, int) else at if len(text) == 1 else None)
+        while words and words[-1] == " ":
+            words.pop(), check.pop(), spans.pop()
+        if words:
+            line = 1 + self.page.count("\n", 0, first) if first is not None else 0
+            self.runs.append((line, "".join(words), "".join(check), _points(self.page, spans)))
 
     def handle_starttag(self, tag, attrs):
         if tag not in INLINE:
             self._end_run()
         if tag in VOID:
             return
+        if tag in IMPLIED and self._stack and self._stack[-1][0] == tag:
+            self._skipped -= 1 if self._stack.pop()[1] else 0
         attrs = dict(attrs)
-        skip = tag in SKIP_TAGS or "data-spacing-ignore" in attrs or bool(SKIP_CLASS.search(attrs.get("class") or ""))
+        marked = any(name in attrs and str(attrs[name] or "").strip().lower() != "false" for name in VERBATIM)
+        skip = tag in SKIP_TAGS or marked or "hidden" in attrs or bool(SKIP_CLASS.search(attrs.get("class") or ""))
         self._stack.append((tag, skip))
         self._skipped += 1 if skip else 0
 
@@ -26447,90 +26758,268 @@ class Shown(HTMLParser):
                 return
 
     def handle_data(self, data):
-        if self._skipped:
-            self._run.append(MASK)                  # what was left out is not a space: nothing is joined across it
-            return
-        if not self._run:
-            self._line = self.getpos()[0] + data[:len(data) - len(data.lstrip())].count("\n")
-        self._run.append(data)
+        self._run.append((data, self._here(), bool(self._skipped)))
+
+    def _reference(self, written: str):
+        at = self._here()
+        raw = written + (";" if self.page.startswith(written + ";", at) else "")
+        self._run.append((html_lib.unescape(raw), (at, at + len(raw)), bool(self._skipped)))
+
+    def handle_entityref(self, name):
+        self._reference("&" + name)
+
+    def handle_charref(self, name):
+        self._reference("&#" + name)
 
     def close(self):
         super().close()
         self._end_run()
 
 
-def html_rows(page: str, file: str) -> list[dict]:
-    shown = Shown()
+def html_runs(page: str):
+    shown = Shown(page)
     shown.feed(page)
     shown.close()
-    return [row for line, text in shown.runs for row in rows_of(text, file, line)]
+    return iter(shown.runs)
 
 
-def markdown_rows(text: str, file: str, columns_only: bool = False) -> list[dict]:
+def _blank(text: str, spans) -> str:
+    """`text` with every (start, end) masked, line ends kept: the same length."""
+    out, last = [], 0
+    for a, b in spans:
+        a = max(a, last)
+        if b <= a:
+            continue
+        out.append(text[last:a] + re.sub(r"[^\r\n]", MASK, text[a:b]))
+        last = b
+    return "".join(out) + text[last:]
+
+
+def _lines(text: str):
+    """(number, offset, line without its end) of every line."""
+    at = 0
+    for number, line in enumerate(text.split("\n"), 1):
+        yield number, at, line[:-1] if line.endswith("\r") else line
+        at += len(line) + 1
+
+
+def cells_of(line: str) -> list[tuple[int, int]]:
+    """(start, end) of each cell of a table row: divided at | that is neither escaped (\\|) nor inside `code`."""
+    def cuts(code: bool) -> list[int] | None:
+        out, inside, i = [], False, 0
+        while i < len(line):
+            c = line[i]
+            if c == "\\" and i + 1 < len(line):
+                i += 2
+                continue
+            if c == "`" and code:
+                inside = not inside
+            elif c == "|" and not inside:
+                out.append(i)
+            i += 1
+        return None if inside else out
+    found = cuts(True)
+    marks = [-1] + (found if found is not None else cuts(False)) + [len(line)]
+    cells = [(a + 1, b) for a, b in zip(marks, marks[1:])]
+    if cells and not line[cells[0][0]:cells[0][1]].strip():
+        cells = cells[1:]
+    if cells and not line[cells[-1][0]:cells[-1][1]].strip():
+        cells = cells[:-1]
+    out = []
+    for a, b in cells:
+        cell = line[a:b]
+        out.append((a + len(cell) - len(cell.lstrip()), a + len(cell.rstrip())))
+    return out
+
+
+def markdown_runs(text: str, columns_only: bool = False):
     """A Markdown file line by line. `columns_only`: only the table cells under a heading that names narration or words on screen."""
-    blank = lambda m: "\n" * m.group(0).count("\n")  # noqa: E731
-    text = re.sub(r"<!--.*?-->", blank, FENCE.sub(blank, text), flags=re.S)
-    text = re.sub(r"\]\([^)\n]*\)", "]", text)
-    out, columns = [], None
-    for number, line in enumerate(text.splitlines(), 1):
+    hidden = [m.span() for m in FENCE.finditer(text)]
+    hidden += [m.span() for m in re.finditer(r"<!--.*?-->", _blank(text, hidden), flags=re.S)]
+    hidden += [(m.start() + 1, m.end()) for m in re.finditer(r"\]\([^)\n]*\)", text)]
+    check = _blank(text, sorted(hidden))
+    columns = None
+    for number, at, line in _lines(text):
+        masked = check[at:at + len(line)]
         if not columns_only:
-            out += rows_of(line, file, number)
+            yield number, line, masked, at
             continue
         if not line.lstrip().startswith("|"):
             columns = None
             continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = cells_of(line)
         if columns is None:
-            columns = [i for i, c in enumerate(cells) if SHOWN_COLUMNS.search(c)]
-        elif not all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            columns = [i for i, (a, b) in enumerate(cells) if SHOWN_COLUMNS.search(line[a:b])]
+        elif not all(re.fullmatch(r":?-{1,}:?", line[a:b]) for a, b in cells):
             for i in columns:
                 if i < len(cells):
-                    out += rows_of(cells[i], file, number)
-    return out
+                    a, b = cells[i]
+                    yield number, line[a:b], masked[a:b], at + a
+
+
+def json_runs(text: str):
+    """The strings a JSON file holds under text / caption / title / dialogue ... keys, each on its own."""
+    try:
+        json.loads(text.lstrip("\ufeff"))
+    except ValueError:
+        return
+    stack: list[list] = []                # ["o", a key comes next, the key of the value being read] or ["a"]
+    for m in JSON_TOKEN.finditer(text):
+        token = m.group(0)
+        top = stack[-1] if stack else None
+        if token == "{":
+            stack.append(["o", True, ""])
+        elif token == "[":
+            stack.append(["a"])
+        elif token in "}]":
+            if stack:
+                stack.pop()
+        elif token == ",":
+            if top and top[0] == "o":
+                top[1] = True
+        elif token == ":" or token[0] != '"':
+            continue
+        elif top and top[0] == "o" and top[1]:
+            try:
+                top[1], top[2] = False, str(json.loads(token))
+            except ValueError:
+                top[1], top[2] = False, ""
+        else:
+            key = next((frame[2] for frame in reversed(stack) if frame[0] == "o"), "")
+            if key.lower() not in JSON_KEYS or not HAS_CJK.search(token) and "\\u" not in token:
+                continue
+            words, ends = [], []
+            for unit in JSON_UNIT.finditer(token, 1, len(token) - 1):
+                raw = unit.group(0)
+                if len(raw) == 6:
+                    ch = chr(int(raw[2:], 16))
+                elif len(raw) == 2:
+                    ch = JSON_ESCAPES.get(raw[1], raw[1])
+                else:
+                    ch = raw
+                words.append(ch)
+                ends.append(m.start() + unit.end())
+            yield 1 + text.count("\n", 0, m.start()), "".join(words), None, ends
+
+
+def subtitle_runs(text: str, vtt: bool = False):
+    """The words of an .srt / .vtt file, a line at a time: no index or time line, no NOTE / STYLE / REGION block, and
+    without the markup (<i>, <c.yellow>, <v Name>, {\\an8}); the words on both sides of a tag are one run."""
+    vtt = vtt or text.lstrip().startswith("WEBVTT")
+    lines = list(_lines(text))
+    block = False
+    for n, (number, at, line) in enumerate(lines):
+        plain = line.strip()
+        if not plain:
+            block = False
+            continue
+        if block or "-->" in line or (number == 1 and plain.startswith("WEBVTT")):
+            continue
+        if vtt and re.match(r"(?:NOTE|STYLE|REGION)(?:\s|$)", plain):
+            block = True
+            continue
+        if n + 1 < len(lines) and "-->" in lines[n + 1][2] and (plain.isdigit() or n == 0 or not lines[n - 1][2].strip()):
+            continue                                              # the cue's number or name
+        if not HAS_CJK.search(line):
+            continue
+        if not CUE_MARKUP.search(line):
+            yield number, line, None, at
+            continue
+        words, spans, last = [], [], 0
+        for tag in list(CUE_MARKUP.finditer(line)) + [None]:
+            stop = tag.start() if tag else len(line)
+            words.append(line[last:stop])
+            spans += [(at + i, at + i + 1) for i in range(last, stop)]
+            last = tag.end() if tag else stop
+        yield number, "".join(words), None, _points(text, spans)
+
+
+def runs_of(text: str, kind: str, columns_only: bool = False):
+    """(line, words, the same masked or None, where spaces go) of everything a file of this kind shows."""
+    if kind in (".html", ".htm"):
+        return html_runs(text)
+    if kind == ".md":
+        return markdown_runs(text, columns_only)
+    if kind == ".json":
+        return json_runs(text)
+    if kind in (".srt", ".vtt"):
+        return subtitle_runs(text, kind == ".vtt")
+    return ((number, line, None, at) for number, at, line in _lines(text))
+
+
+def text_rows(text: str, file: str, kind: str, columns_only: bool = False, allow: Allow | None = None) -> list[dict]:
+    return [row for line, words, check, ends in runs_of(text, kind, columns_only)
+            for row in rows_of(words, file, line, check, ends, allow)]
+
+
+def html_rows(page: str, file: str) -> list[dict]:
+    return text_rows(page, file, ".html")
+
+
+def markdown_rows(text: str, file: str, columns_only: bool = False) -> list[dict]:
+    return text_rows(text, file, ".md", columns_only)
 
 
 def json_rows(text: str, file: str) -> list[dict]:
-    """The strings a JSON file holds under text / caption / title / dialogue ... keys, each on its own."""
-    try:
-        data = json.loads(text)
-    except ValueError:
-        return []
-    out = []
-
-    def walk(node, key=""):
-        if isinstance(node, dict):
-            for k, v in node.items():
-                walk(v, str(k))
-        elif isinstance(node, list):
-            for v in node:
-                walk(v, key)
-        elif isinstance(node, str) and key.lower() in JSON_KEYS:
-            out.extend(rows_of(node, file, 0))
-
-    walk(data)
-    return out
+    return text_rows(text, file, ".json")
 
 
 def read(path: Path) -> str | None:
+    """The file's text with its line ends as they are (a BOM at the start stays in it as \\ufeff)."""
     try:
-        return path.read_text(encoding="utf-8-sig")
+        return path.read_bytes().decode("utf-8")
     except (OSError, UnicodeError):
         return None
 
 
-def file_rows(path: Path, name: str, columns_only: bool = False) -> list[dict] | None:
+def file_rows(path: Path, name: str, columns_only: bool = False, allow: Allow | None = None) -> list[dict] | None:
     """The findings of one file by its kind; None when it could not be read."""
-    text = read(path)
+    text = read(Path(path))
     if text is None:
         return None
+    return text_rows(text, name, Path(path).suffix.lower(), columns_only, allow)
+
+
+def spaced(text: str, rows: list[dict]) -> tuple[str, int]:
+    """(`text` with one space at every place of `rows` that is in the file as it stands, how many)."""
+    at = sorted({n for row in rows for n in row.get("at") or [] if n is not None})
+    out, last = [], 0
+    for n in at:
+        out.append(text[last:n] + " ")
+        last = n
+    return "".join(out) + text[last:], len(at)
+
+
+def fix_file(path: Path, name: str, columns_only: bool = False, allow: Allow | None = None, roots=()) -> tuple[int, str]:
+    """Put the missing spaces into one file: (how many, "" or why nothing was changed). Only the places this check
+    reports, one space each; what cannot be found in the file as it stands (a character reference for two letters)
+    is left for the next check to list. A JSON file that would not parse afterwards is left alone."""
+    path = Path(path)
+    text = read(path)
+    if text is None:
+        return 0, "讀不到"
     kind = path.suffix.lower()
-    if kind in (".html", ".htm"):
-        return html_rows(text, name)
-    if kind == ".md":
-        return markdown_rows(text, name, columns_only)
+    fresh, count = spaced(text, text_rows(text, name, kind, columns_only, Allow(allow.entries) if allow else None))
+    if not count:
+        return 0, ""
+    if path.is_symlink() or not os.access(path, os.W_OK):
+        return 0, "是捷徑或唯讀檔，不改"
     if kind == ".json":
-        return json_rows(text, name)
-    return [row for number, line in enumerate(text.splitlines(), 1) for row in rows_of(line, name, number)]
+        try:
+            json.loads(fresh.lstrip("\ufeff"))
+        except ValueError:
+            return 0, "補完會不是合法的 JSON，沒有改"
+    try:
+        import keep_edits
+    except ImportError:
+        keep_edits = None
+    if keep_edits is not None and hasattr(keep_edits, "update"):
+        # as made before: still as made (the next run of the script that wrote it simply replaces it); edited: still edited
+        book = next((b for b in (path.parent, *roots) if keep_edits.untouched(path, b)), None)
+        keep_edits.update(path, fresh, book=book)
+    else:
+        path.write_bytes(fresh.encode("utf-8"))
+    return count, ""
 
 
 def project_files(project: Path, whole_docs: bool = False) -> list[tuple[Path, bool]]:
@@ -26540,7 +27029,7 @@ def project_files(project: Path, whole_docs: bool = False) -> list[tuple[Path, b
     for here, folders, files in os.walk(project):
         folders[:] = sorted(f for f in folders if not f.startswith(".") and f not in SKIP_FOLDERS)
         for name in sorted(files):
-            if name.startswith(".") or KEPT_NAME.search(name):
+            if name.startswith(".") or KEPT_NAME.search(name) or name == ALLOW_FILE:
                 continue
             path = Path(here) / name
             if name.lower().endswith((".html", ".htm", ".srt", ".vtt")) or name == "caption_groups.json":
@@ -26552,18 +27041,66 @@ def project_files(project: Path, whole_docs: bool = False) -> list[tuple[Path, b
     return found
 
 
-def scan(project: Path, whole_docs: bool = False) -> tuple[list[dict], int, list[str]]:
-    """(findings, files read, files that could not be read) for a film folder (or, with `whole_docs`, a delivery folder)."""
-    rows, done, unread = [], 0, []
-    for path, columns_only in project_files(project, whole_docs):
-        name = path.relative_to(project).as_posix()
-        found = file_rows(path, name, columns_only)
-        if found is None:
-            unread.append(name)
+def made_by_a_skill(path: Path) -> bool:
+    return path.suffix.lower() in (".html", ".htm") or path.name in MADE
+
+
+class Result:
+    """What check() found: rows left (they block), files read, files not read, places let through, what --fix did."""
+
+    def __init__(self):
+        self.rows: list[dict] = []
+        self.files = 0
+        self.unread: list[str] = []
+        self.passed: list[dict] = []
+        self.fixed: list[tuple[str, int]] = []
+        self.not_fixed: list[tuple[str, str]] = []
+        self.bad_allow: list[str] = []
+
+
+def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow=(), fix_what: str = "") -> Result:
+    """Read a film folder and / or whole files. `allow`: [(where, why)] on top of the project's spacing-allow.txt.
+    `fix_what`: "" (change nothing), "made" (pages and caption_groups.json of the project, and every file in `texts`)
+    or "all" (also the script tables and subtitle files of the project)."""
+    result = Result()
+    entries = list(allow)
+    files: list[tuple[Path, str, bool, bool]] = []           # (file, name, only the shown columns, --fix may change it)
+    roots = []
+    if project is not None:
+        project = Path(project).resolve()
+        roots = [project]
+        own, result.bad_allow = read_allow(project)
+        entries += own
+        files += [(path, path.relative_to(project).as_posix(), columns, fix_what == "all" or fix_what == "made" and made_by_a_skill(path))
+                  for path, columns in project_files(project, whole_docs)]
+    files += [(Path(path), Path(path).name, False, bool(fix_what)) for path in texts]
+    rules = Allow(entries)
+    for path, name, columns, may_fix in files:
+        if not path.is_file():
+            result.unread.append(name)
             continue
-        done += 1
-        rows += found
-    return rows, done, unread
+        if may_fix:
+            count, why = fix_file(path, name, columns, rules, roots)
+            if count:
+                result.fixed.append((name, count))
+            elif why:
+                result.not_fixed.append((name, why))
+        found = file_rows(path, name, columns, rules)
+        if found is None:
+            result.unread.append(name)
+            continue
+        result.files += 1
+        result.rows += found
+    result.passed = rules.passed
+    result.bad_allow += [f"放行「{key}」沒有對到任何一處（字改過了，或位置寫錯）" for key, _ in rules.entries if key not in rules.used]
+    return result
+
+
+def scan(project: Path, whole_docs: bool = False) -> tuple[list[dict], int, list[str]]:
+    """(findings, files read, files that could not be read) for a film folder (or, with `whole_docs`, a delivery folder).
+    What the folder's spacing-allow.txt lets through is left out."""
+    result = check(project, whole_docs=whole_docs)
+    return result.rows, result.files, result.unread
 
 
 def told(row: dict) -> str:
@@ -26571,11 +27108,34 @@ def told(row: dict) -> str:
     return f"{where} 「{row['text']}」→「{row['fixed']}」"
 
 
-def warn_lines(rows: list[dict], listed: int = LISTED) -> list[str]:
+HOW = ("補上空白（技能自己寫的檔：spacing_check.py --text <檔> --fix；專案的頁面與 caption_groups.json：--project <資料夾> --fix）、"
+       "照抄的原文在元素上標 data-spacing-ignore 或 data-verbatim、或寫理由放行（--allow-tight \"<原文或檔名>=<理由>\"，"
+       f"或專案裡的 {ALLOW_FILE} 一行一條）")
+
+
+def lines_for(rows: list[dict], listed: int = LISTED, level: str = "ERROR") -> list[str]:
     """What a caller prints: one line per place, then how many more."""
-    out = [f"WARN  中文和英文、數字之間沒有半形空白 {told(row)}" for row in rows[:listed]]
+    out = [f"{level:5s} 中文和英文、數字之間沒有半形空白 {told(row)}" for row in rows[:listed]]
     if len(rows) > listed:
-        out.append(f"WARN  …還有 {len(rows) - listed} 處（spacing_check.py --project <資料夾> 列全部）")
+        out.append(f"{level:5s} …還有 {len(rows) - listed} 處（spacing_check.py --project <資料夾> 列全部）")
+    return out
+
+
+def warn_lines(rows: list[dict], listed: int = LISTED) -> list[str]:
+    return lines_for(rows, listed, "WARN")
+
+
+def block_lines(rows: list[dict], listed: int = LISTED) -> list[str]:
+    """The lines of a check that blocks: every place, then the three ways out."""
+    return lines_for(rows, listed) + ([f"      每一處三選一：{HOW}"] if rows else [])
+
+
+def passed_lines(result: Result) -> list[str]:
+    """What was fixed, what was let through and what was wrong with a permission: for the caller to print."""
+    out = [f"FIXED {name}：補了 {count} 處半形空白" for name, count in result.fixed]
+    out += [f"NOTE  {name} 沒有自動補：{why}" for name, why in result.not_fixed]
+    out += [f"ALLOW {row['file']}{':' + str(row['line']) if row.get('line') else ''} 「{row['text']}」照原樣：{row['why']}" for row in result.passed]
+    out += [f"WARN  {line}" for line in result.bad_allow]
     return out
 
 
@@ -26583,36 +27143,40 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", type=Path, help="a film folder: its pages, subtitle files, caption groups and script tables")
     ap.add_argument("--text", type=Path, action="append", default=[], help="a whole file to read (repeatable)")
+    ap.add_argument("--fix", action="store_true", help="put the missing spaces in: the project's pages and caption_groups.json, and every --text file")
+    ap.add_argument("--fix-docs", action="store_true", help="--fix, and also the script tables and subtitle files of the project (when the skill wrote them)")
+    ap.add_argument("--allow-tight", action="append", default=[], metavar="WHERE=WHY",
+                    help="let a place through as it stands, with a reason: the words, a file, or file:line (repeatable)")
+    ap.add_argument("--warn-only", action="store_true", help="list only: exit 0 whatever is found")
+    ap.add_argument("--strict", action="store_true", help="kept for older calls: blocking is the default now")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--strict", action="store_true", help="exit 1 when anything was found")
     a = ap.parse_args(argv)
     if not a.project and not a.text:
         ap.error("give --project or --text")
-    rows, done, unread = [], 0, []
-    if a.project:
-        if not a.project.is_dir():
-            print(f"STOP: {a.project} is not a folder", file=sys.stderr)
-            return 2
-        rows, done, unread = scan(a.project.resolve())
-    for path in a.text:
-        found = file_rows(path, path.name) if path.is_file() else None
-        if found is None:
-            unread.append(str(path))
-            continue
-        done += 1
-        rows += found
+    if a.project and not a.project.is_dir():
+        print(f"STOP: {a.project} is not a folder", file=sys.stderr)
+        return 2
+    given, wrong = parse_allow(a.allow_tight, "--allow-tight ")
+    result = check(a.project, a.text, allow=given, fix_what="all" if a.fix_docs else "made" if a.fix else "")
+    result.bad_allow = wrong + result.bad_allow
+    rows = result.rows
     if a.json:
-        print(json.dumps({"code": CODE, "files": done, "unread": unread, "findings": rows}, ensure_ascii=False, indent=1))
+        print(json.dumps({"code": CODE, "files": result.files, "unread": result.unread, "findings": rows, "allowed": result.passed,
+                          "fixed": [{"file": n, "places": c} for n, c in result.fixed], "bad_allow": result.bad_allow},
+                         ensure_ascii=False, indent=1))
     else:
-        for line in warn_lines(rows, len(rows)):
+        for line in passed_lines(result):
             print(line)
-        for name in unread:
+        for line in (warn_lines(rows, len(rows)) if a.warn_only else block_lines(rows, len(rows))):
+            print(line)
+        for name in result.unread:
             print(f"WARN  沒讀到（不是 UTF-8 或打不開）：{name}")
-        print(f"RESULT spacing files={done} warnings={len(rows)} unread={len(unread)}")
-    if not done:
+        print(f"RESULT spacing files={result.files} tight={len(rows)} fixed={sum(c for _, c in result.fixed)} "
+              f"allowed={len(result.passed)} unread={len(result.unread)}")
+    if not result.files:
         print("STOP: 沒有讀到任何畫面文字的檔，不算通過", file=sys.stderr)
         return 2
-    return 1 if a.strict and rows else 0
+    return 1 if rows and not a.warn_only else 0
 
 
 if __name__ == "__main__":
@@ -34353,6 +34917,114 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_FIND_IMAGES_PY_71759DC856
 
+# code-animation-video/tests/test_fx_video_0102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_fx_video_0102.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_fx_video_0102.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_FX_VIDEO_0102_PY_A0F32C81D6'
+"""What the independent review of 2027-01-02 found in check_render.py: one sound got another verdict in AAC and MP3
+than in PCM (M7), a square film with burned subtitles was never asked about faces, and a burned film that was renamed
+with its tags stripped measured as one without burned subtitles (M8). All films are synthetic."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
+import hashlib
+import json
+import sys
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_render  # noqa: E402
+from test_check_render_films import FilmCase, film, make, run_check  # noqa: E402
+from test_subtitle_face_flag import NOISE, fade, sounding  # noqa: E402
+
+CODECS = {"PCM": ("pcm.mov", ("-c:a", "pcm_s16le")), "AAC 128k": ("a128.mp4", ("-c:a", "aac", "-b:a", "128k")),
+          "MP3": ("mp3.mov", ("-c:a", "libmp3lame"))}
+
+
+class OneSoundOneVerdict(FilmCase):
+    """M7: until now a 50 ms fade into digital silence (a noise gate) was an ERROR that stops delivery in AAC and MP3,
+    and a warning in PCM."""
+
+    def kinds(self, volume, source):
+        told = {}
+        for name, (ending, codec) in CODECS.items():
+            video = sounding(self.d / f"v{abs(hash((volume, source))) % 10 ** 8}.{ending}", source, volume, codec=codec)
+            code, out, _ = run_check(video)
+            told[name] = (code, "ERROR" if "sound is cut off" in out else "WARN" if "sound drops out" in out else "none")
+        return told
+
+    def test_a_50_ms_fade_is_a_warning_in_every_codec(self):
+        for colour in ("white", "pink"):
+            with self.subTest(colour=colour):
+                self.assertEqual(self.kinds(fade(3, 3.6, 0.05), NOISE[colour].format(seed=2)), {name: (0, "WARN") for name in CODECS})
+
+    def test_a_hard_cut_is_an_error_in_every_codec(self):
+        self.assertEqual(self.kinds("if(between(t,3,3.6),0,1)", NOISE["pink"].format(seed=2)), {name: (1, "ERROR") for name in CODECS})
+        self.assertEqual(self.kinds("if(between(t,3,3.6),0,1)", "sine=f=300:d=8,volume=4"), {name: (1, "ERROR") for name in CODECS})
+
+    def test_opus_is_said_to_be_out_of_reach(self):
+        """The residue of Opus lasts 0.2-0.3 s: a hard cut there is not found, and the text says so instead of claiming it."""
+        self.assertIn("cut in Opus is NOT found", check_render.edge_levels.__doc__)
+        self.assertNotIn("Opus", check_render.edge_levels.__doc__.split("Known differences")[0])
+
+
+class BurnedSubtitlesAndFaces(FilmCase):
+    """M8 on the measuring side."""
+
+    def note(self, video, result, **more):
+        data = {"format": "subtitle-face/1", "film": video.name, "sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+                "picture_sha256": check_render.picture_key(video), "result": result, "why": "no face data",
+                "touching_seconds": 0.0, "with_face": 1.8, "share": 0.0, "cues": [], "allowed": None}
+        data.update(more)
+        Path(str(video) + ".subtitle-face.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def faces(self, video, size):
+        code, out, report = run_check(video, size=size)
+        state = check_render.state(video, strict=True)
+        return code, out, report, [f for f in state["flags"] if f.get("gate") == "subtitle-face"], state
+
+    def test_a_square_film_nobody_held_against_the_faces_is_flagged(self):
+        square = film(self.d / "square.mp4", 2, size="1080x1080")
+        self.note(square, "UNCHECKED")
+        code, out, report, flags, state = self.faces(square, (1080, 1080))
+        self.assertEqual((code, state["status"], [f["face"] for f in flags]), (0, "FLAGGED", ["UNCHECKED"]), out[-900:])
+
+    def test_a_landscape_film_with_the_same_record_is_not(self):
+        wide = film(self.d / "wide.mp4", 2, size="1920x1080")
+        self.note(wide, "UNCHECKED")
+        code, out, report, flags, state = self.faces(wide, (1920, 1080))
+        self.assertEqual((code, flags), (0, []), out[-900:])
+
+    def test_a_renamed_film_without_tags_is_known_by_the_record_of_its_picture(self):
+        burned = film(self.d / "burned.mp4", 2, size="1080x1920")
+        self.note(burned, "UNCHECKED")
+        bare = make(self.d / "upload.mp4", "-i", str(burned), "-map_metadata", "-1", "-c", "copy")      # no record beside it, no tag in it
+        self.assertEqual(check_render.burned_in(bare, {"format": {"tags": {}}}), None)                  # by itself it carries no trace
+        code, out, report, flags, state = self.faces(bare, (1080, 1920))
+        self.assertEqual((code, state["status"], [f["face"] for f in flags]), (0, "FLAGGED", ["UNCHECKED"]), out[-900:])
+        self.assertIn("the burner's record of the same picture lies at", flags[0]["reason"])
+        self.assertIn("burned.mp4.subtitle-face.json", flags[0]["reason"])
+
+    def test_the_record_that_stayed_behind_also_clears_such_a_film(self):
+        burned = film(self.d / "burned.mp4", 2, size="1080x1920")
+        self.note(burned, "PASS")
+        bare = make(self.d / "upload.mp4", "-i", str(burned), "-map_metadata", "-1", "-c", "copy")
+        code, out, report, flags, state = self.faces(bare, (1080, 1920))
+        self.assertEqual((code, flags, report["subtitle_face"]["result"]), (0, [], "PASS"), out[-900:])
+        self.assertIn("the record lies at", report["subtitle_face"]["said"])
+
+    def test_a_film_encoded_again_is_out_of_reach_and_the_text_says_so(self):
+        burned = film(self.d / "burned.mp4", 2, size="1080x1920")
+        self.note(burned, "UNCHECKED")
+        again = make(self.d / "export.mp4", "-i", str(burned), "-map_metadata", "-1", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac")
+        self.assertIsNone(check_render.face_note_near(again, hashlib.sha256(again.read_bytes()).hexdigest()))
+        self.assertIn("Known limit", check_render.__doc__)
+        self.assertIn("NOT found: a film whose picture was encoded again", check_render.face_note_near.__doc__)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_FX_VIDEO_0102_PY_A0F32C81D6
+
 # code-animation-video/tests/test_gate_review3.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_gate_review3.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_gate_review3.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_GATE_REVIEW3_PY_67BC69ACE4'
@@ -39574,8 +40246,10 @@ class NoCaptions(unittest.TestCase):
         self.assertEqual(page, eb.CAPTION_HOST.sub("", before["index.html"].decode("utf-8")))
         self.assertIn("<audio", page)                                   # the voice stays
         self.assertIn("compositions/frames/01-hook.html", page)
-        self.assertEqual({k: v for k, v in twin.items() if k != "index.html"},
-                         {k: v for k, v in before.items() if k != "index.html" and not k.startswith("renders/")})
+        marker, book = eb.NO_CAPTIONS.as_posix(), ".generated.json"        # the copy's own two: what it is, and that its index.html was made here
+        self.assertEqual({k: v for k, v in twin.items() if k not in ("index.html", marker, book)},
+                         {k: v for k, v in before.items() if k not in ("index.html", book) and not k.startswith("renders/")})
+        self.assertIn(marker, twin)
         self.assertIn("hf_cli.py render", said)
 
     def test_it_never_writes_over_a_folder_that_is_there(self):
@@ -39594,6 +40268,107 @@ class NoCaptions(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no caption layer to leave out", said)
         self.assertFalse(self.p.with_name("project-nocaptions").exists())
+
+
+class WhatTheReviewOf20270102Found(unittest.TestCase):
+    """M3, M4, L8, L9: folders of the same name further down, .env files, a rebuild in the copy, a copy that fails, the message."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.p = project(tmp.name)
+        for step in ("captions", "assemble"):
+            code, said = run(step, "--project", str(self.p))
+            self.assertEqual(code, 0, said)
+        self.twin = self.p.with_name("project-nocaptions")
+
+    def put(self, name, data=b"x"):
+        path = self.p / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    def test_only_the_folders_right_below_the_project_are_left_out(self):
+        for name in ("assets/renders/chart.png", "assets/checks/tick.svg", "compositions/_prev/note.txt", "renders/f.mp4", "checks/a.png",
+                     "node_modules/x/y.js", "01_Final_Output/final.mp4", "_prev/old.html"):
+            self.put(name)
+        code, said = run("no-captions", "--project", str(self.p))
+        self.assertEqual(code, 0, said)
+        for kept in ("assets/renders/chart.png", "assets/checks/tick.svg", "compositions/_prev/note.txt"):
+            self.assertTrue((self.twin / kept).is_file(), kept)
+        for gone in ("renders", "checks", "node_modules", "01_Final_Output", "_prev"):
+            self.assertFalse((self.twin / gone).exists(), gone)
+        self.assertIn("not copied: renders/, node_modules/, _prev/, .git/, checks/, 01_Final_Output/ right below the project, and .env* files", said)
+
+    def test_no_env_file_travels(self):
+        for name in (".env", ".env.local", "assets/.env.production"):
+            self.put(name, b"KEY=made-up")           # secret-scan: allow (made-up test value)
+        self.put("assets/environment.txt")
+        code, said = run("no-captions", "--project", str(self.p))
+        self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(p.name for p in self.twin.rglob(".env*")), [])
+        self.assertTrue((self.twin / "assets" / "environment.txt").is_file())
+
+    def test_building_again_in_the_copy_keeps_the_captions_out(self):
+        code, said = run("no-captions", "--project", str(self.p))
+        self.assertEqual(code, 0, said)
+        self.assertTrue((self.twin / eb.NO_CAPTIONS).is_file())
+        for step in ("assemble", "captions", "assemble"):
+            code, said = run(step, "--project", str(self.twin))
+            self.assertEqual(code, 0, said)
+            page = (self.twin / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("el-captions", page, step)
+        self.assertIn("captions no", said)
+        self.assertIn("captions left out on purpose", said)
+        self.assertIn("skipped (this folder is a copy made by `no-captions`", run("captions", "--project", str(self.twin))[1])
+        self.assertEqual(sorted(p.name for p in (self.twin / ".hyperframes").glob("kept/*/index.html")), [])     # its own page was not taken for an edit
+        code, said = run("assemble", "--project", str(self.p))                                                   # the project itself still has them
+        self.assertIn("captions yes", said)
+
+    def test_a_copy_that_fails_half_way_leaves_nothing_behind(self):
+        real = eb.ke.remember              # the folder is copied, then the next step fails
+
+        def breaks(*_paths, **_kw):
+            raise OSError("disk full (made up for the test)")
+
+        eb.ke.remember = breaks
+        try:
+            code, said = run("no-captions", "--project", str(self.p))
+        finally:
+            eb.ke.remember = real
+        self.assertEqual(code, 1, said)
+        self.assertIn("the copy could not be made (disk full (made up for the test)); nothing is left", said)
+        self.assertEqual([p.name for p in self.p.parent.iterdir() if p.name != self.p.name], [])
+        code, said = run("no-captions", "--project", str(self.p))                 # and the name is free for the next try
+        self.assertEqual(code, 0, said)
+
+    def test_a_link_to_nowhere_is_copied_as_a_link(self):
+        (self.p / "assets").mkdir(exist_ok=True)
+        (self.p / "assets" / "gone.png").symlink_to(self.p / "assets" / "nothing-here.png")
+        code, said = run("no-captions", "--project", str(self.p))
+        self.assertEqual(code, 0, said)
+        self.assertTrue((self.twin / "assets" / "gone.png").is_symlink())
+
+    def test_a_host_written_another_way_is_still_the_caption_track(self):
+        index = self.p / "index.html"
+        page = index.read_text(encoding="utf-8")
+        host = eb.CAPTION_HOST.search(page).group(0)
+        moved = host.replace(' id="el-captions"', "").replace(' data-composition-id="captions"', ' data-composition-id="captions" id="el-captions"').replace("></div>", ">\n      </div>")
+        self.assertNotEqual(moved, host)
+        index.write_text(page.replace(host, moved), encoding="utf-8")
+        code, said = run("no-captions", "--project", str(self.p))
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("el-captions", (self.twin / "index.html").read_text(encoding="utf-8"))
+
+    def test_a_caption_track_it_cannot_take_out_is_not_called_a_mode_b_film(self):
+        index = self.p / "index.html"
+        page = index.read_text(encoding="utf-8")
+        host = eb.CAPTION_HOST.search(page).group(0)
+        index.write_text(page.replace(host, host.replace("></div>", "><span>x</span></div>")), encoding="utf-8")
+        code, said = run("no-captions", "--project", str(self.p))
+        self.assertEqual(code, 1)
+        self.assertIn("names the caption track", said)
+        self.assertNotIn("mode B", said)
+        self.assertFalse(self.twin.exists())
 
 
 if __name__ == "__main__":
@@ -44556,7 +45331,7 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SOURCE_TOOLS_PY_EC80F59C1E
 # code-animation-video/tests/test_spacing_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_spacing_check.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_spacing_check.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SPACING_CHECK_PY_1FC79E3258'
-"""spacing_check.py: Chinese touching an English word or a number is listed before the film is rendered, and never blocks."""
+"""spacing_check.py: Chinese touching an English word or a number is fixed where the build wrote it, and blocks the render where it is left."""
 from __future__ import annotations
 
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401
@@ -44575,6 +45350,10 @@ SCRIPTS = SKILL / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import explainer_build  # noqa: E402
 import spacing_check as sc  # noqa: E402
+
+def spacing_check_name():
+    return sc.ALLOW_FILE
+
 
 FAKE = r'''
 import json, sys
@@ -44601,15 +45380,22 @@ class Find(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(sc.find(text), [])
 
-    def test_urls_files_paths_code_math_flags_and_colours_are_not_reported(self):
-        for text in ("請看https://example.com/a?b=1這一頁", "寄到user@example.com就好", "打開index.html看", "讀SKILL.md再做",
-                     "放在./assets/fonts裡", "在/usr/local/bin底下", "執行`npm run build`後", "算出$x^2+1$的值",
-                     "加上--project參數", "主色#FF7A1A很亮", "寫成{{SYNC_ROOT}}即可", "#AI工具 #用Claude做影片"):
+    def test_urls_files_paths_flags_and_colours_are_words_and_only_their_inside_is_left_alone(self):
+        # until 2027-01-02 the two ends were left alone too, which hid 「Node.js的」 and 「2026/12/31截止」 (tests/test_spacing_rules.py)
+        for text, fixed in (("請看https://example.com/a?b=1這一頁", "請看 https://example.com/a?b=1 這一頁"), ("寄到user@example.com就好", "寄到 user@example.com 就好"),
+                            ("打開index.html看", "打開 index.html 看"), ("讀SKILL.md再做", "讀 SKILL.md 再做"), ("放在./assets/fonts裡", "放在 ./assets/fonts 裡"),
+                            ("在/usr/local/bin底下", "在 /usr/local/bin 底下"), ("加上--project參數", "加上 --project 參數"), ("主色#FF7A1A很亮", "主色 #FF7A1A 很亮")):
+            with self.subTest(text=text):
+                self.assertEqual(sc.fix(text), fixed)
+                self.assertEqual(sc.find(fixed), [])
+
+    def test_code_math_placeholders_and_hashtags_are_not_reported(self):
+        for text in ("執行`npm run build`後", "算出$x^2+1$的值", "寫成{{SYNC_ROOT}}即可", "#AI工具 #用Claude做影片"):
             with self.subTest(text=text):
                 self.assertEqual(sc.find(text), [])
 
     def test_fix_changes_nothing_else(self):
-        self.assertEqual(sc.fix("讀SKILL.md再打開Claude"), "讀SKILL.md再打開 Claude")
+        self.assertEqual(sc.fix("讀 SKILL.md 再打開Claude"), "讀 SKILL.md 再打開 Claude")
 
     def test_places_close_together_are_one_row(self):
         rows = sc.rows_of("第3章", "f", 1)
@@ -44635,7 +45421,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.rows(page), [])
 
     def test_words_marked_as_copied_are_left_alone(self):
-        self.assertEqual(self.rows("<p data-spacing-ignore>原文ABC照抄</p><p>旁邊的字ABC</p>"), [(1, "旁邊的字ABC")])
+        self.assertEqual(self.rows("<p data-spacing-ignore>原文ABC照抄</p><p data-verbatim>原文ABC照抄</p><p>旁邊的字ABC</p>"), [(1, "旁邊的字ABC")])
 
 
 class Files(unittest.TestCase):
@@ -44672,21 +45458,23 @@ class Files(unittest.TestCase):
         self.put("compositions/frames/01-a.html", "<template><h1>認識 GPU</h1><p>第 3 步：打開 index.html</p></template>")
         self.assertEqual(sc.scan(self.p)[0], [])
 
-    def test_the_command_only_warns_unless_strict_and_stops_when_nothing_was_read(self):
+    def test_the_command_blocks_unless_told_to_warn_and_stops_when_nothing_was_read(self):
         page = self.put("title.md", "# 用AI做影片\n\n```\n這段code不算\n```\n連結[看這裡](https://example.com/a路徑)\n")
         run = lambda *a: subprocess.run([sys.executable, str(SCRIPTS / "spacing_check.py"), *a], capture_output=True,  # noqa: E731
                                         text=True, encoding="utf-8")
         r = run("--text", str(page))
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("title.md:1 「# 用AI做影片」→「# 用 AI 做影片」", r.stdout)
-        self.assertIn("RESULT spacing files=1 warnings=1 unread=0", r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)               # blocking since 2027-01-02
+        self.assertIn("ERROR 中文和英文、數字之間沒有半形空白 title.md:1 「# 用AI做影片」→「# 用 AI 做影片」", r.stdout)
+        self.assertIn("RESULT spacing files=1 tight=1 fixed=0 allowed=0 unread=0", r.stdout)
         self.assertEqual(run("--text", str(page), "--strict").returncode, 1)
+        self.assertEqual(run("--text", str(page), "--warn-only").returncode, 0)
         self.assertEqual(run("--text", str(self.p / "none.md")).returncode, 2)
         self.assertEqual(page.read_text(encoding="utf-8").splitlines()[0], "# 用AI做影片")   # never rewritten
 
 
 class Wiring(unittest.TestCase):
-    """The two places a film passes before it is rendered both list the finding, and neither stops for it."""
+    """The two places a film passes before it is rendered both put the space into what the build generated, and both stop
+    for a place that is left (a script table, a subtitle file)."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -44697,28 +45485,368 @@ class Wiring(unittest.TestCase):
         (self.p / "index.html").write_text('<div id="root" data-composition-id="main" data-duration="30">片名</div>', encoding="utf-8")
         (self.p / "compositions" / "frames" / "01-a.html").write_text("<template><h1>認識GPU</h1></template>", encoding="utf-8")
 
-    def test_build_prints_it_as_a_warning(self):
+    def test_build_fixes_its_pages_and_stops_for_what_is_left(self):
         out = io.StringIO()
         with redirect_stdout(out):
-            explainer_build.missing_spaces(self.p)
-        self.assertIn("WARN  中文和英文、數字之間沒有半形空白 compositions/frames/01-a.html:1 「認識GPU」→「認識 GPU」", out.getvalue())
+            code = explainer_build.missing_spaces(self.p)
+        self.assertEqual(code, 0)
+        self.assertIn("FIXED compositions/frames/01-a.html：補了 1 處半形空白", out.getvalue())
+        self.assertEqual((self.p / "compositions" / "frames" / "01-a.html").read_text(encoding="utf-8"), "<template><h1>認識 GPU</h1></template>")
+        (self.p / "SCRIPT.md").write_text("| 幕 | 旁白 |\n| - | - |\n| 1 | 用AI做 |\n", encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = explainer_build.missing_spaces(self.p)
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR 中文和英文、數字之間沒有半形空白 SCRIPT.md:3 「用AI做」→「用 AI 做」", out.getvalue())
+        self.assertEqual((self.p / "SCRIPT.md").read_text(encoding="utf-8"), "| 幕 | 旁白 |\n| - | - |\n| 1 | 用AI做 |\n")    # whose words these are is not known: listed, not changed
+        (self.p / spacing_check_name()).write_text("SCRIPT.md = 使用者給的原稿，照原樣\n", encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(explainer_build.missing_spaces(self.p), 0)
+        self.assertIn("照原樣：使用者給的原稿，照原樣", out.getvalue())
 
-    def test_the_render_gate_lists_it_and_still_passes(self):
+    def test_the_captions_the_build_generates_come_out_spaced(self):
+        timed = [({"number": 1}, 0.0, 4.0)]
+        meta = {"voices": [{"frame": 1, "words": [{"text": "先打開Claude", "start": 0.0, "end": 1.0}, {"text": "第3章", "start": 1.0, "end": 2.0}]}]}
+        groups = explainer_build.caption_groups(timed, meta, 20)
+        self.assertEqual([w["text"] for g in groups for w in g["words"]], ["先打開 Claude", "第 3 章"])
+
+    def gate(self, *more):
         (self.d / "fake_hf.py").write_text(FAKE, encoding="utf-8")
         cli = shlex.join([sys.executable, str(self.d / "fake_hf.py")])
-        r = subprocess.run([sys.executable, str(SCRIPTS / "hf_gate.py"), str(self.p), "--hyperframes", cli],
-                           capture_output=True, text=True, encoding="utf-8", cwd=str(self.d))
+        return subprocess.run([sys.executable, str(SCRIPTS / "hf_gate.py"), str(self.p), "--hyperframes", cli, *more],
+                              capture_output=True, text=True, encoding="utf-8", cwd=str(self.d))
+
+    def test_the_render_gate_fixes_the_pages_first_and_then_passes(self):
+        r = self.gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("[text] cjk_spacing_missing compositions/frames/01-a.html", r.stdout)
-        self.assertIn("「認識GPU」→「認識 GPU」", r.stdout)
-        self.assertIn("RESULT gate=pass blocking=0 allowed=0 warnings=1", r.stdout)
+        self.assertIn("FIXED compositions/frames/01-a.html：補了 1 處半形空白", r.stdout)
+        self.assertIn("RESULT gate=pass blocking=0 allowed=0 warnings=0", r.stdout)
+        self.assertEqual((self.p / "compositions" / "frames" / "01-a.html").read_text(encoding="utf-8"), "<template><h1>認識 GPU</h1></template>")
         record = json.loads((self.p / ".hyperframes" / "hf_check.json").read_text(encoding="utf-8"))
-        self.assertEqual((record["result"], [w["code"] for w in record["warnings"]]), ("pass", ["cjk_spacing_missing"]))
+        self.assertEqual((record["result"], record["blocking"]), ("pass", []))
+        again = self.gate()                                                     # the record is of the pages as they are now
+        self.assertNotIn("FIXED", again.stdout)
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+
+    def test_the_render_gate_blocks_on_what_it_may_not_change_until_a_reason_is_given(self):
+        (self.p / "final.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\n共3步\n", encoding="utf-8")
+        r = self.gate()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("STOP  [text] cjk_spacing_missing final.srt", r.stdout)
+        self.assertIn("「共3步」→「共 3 步」", r.stdout)
+        self.assertIn("RESULT gate=blocked blocking=1", r.stdout)
+        self.assertEqual((self.p / "final.srt").read_text(encoding="utf-8"), "1\n00:00:01,000 --> 00:00:02,000\n共3步\n")
+        (self.p / spacing_check_name()).write_text("final.srt =\n", encoding="utf-8")          # no reason: not let through
+        self.assertEqual(self.gate().returncode, 1)
+        (self.p / spacing_check_name()).write_text("final.srt = 客戶給的字幕檔，照原樣\n", encoding="utf-8")
+        r = self.gate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("放行  [text] cjk_spacing_missing final.srt", r.stdout)
+        self.assertIn("客戶給的字幕檔，照原樣", r.stdout)
+        record = json.loads((self.p / ".hyperframes" / "hf_check.json").read_text(encoding="utf-8"))
+        self.assertEqual([(row["code"], row["file"]) for row in record["allowed"]], [("cjk_spacing_missing", "final.srt")])
 
 
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SPACING_CHECK_PY_1FC79E3258
+
+# code-animation-video/tests/test_spacing_rules.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_spacing_rules.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_spacing_rules.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SPACING_RULES_PY_4DCA1C3A27'
+"""spacing_check.py 的規則：豁免只遮本體、長行不卡、頁面與字幕檔的標記、--fix 的前後對照、會擋與三種出口（2027-01-02 審核與 Arry 當天的決定）。"""
+from __future__ import annotations
+
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import spacing_check as sc  # noqa: E402
+
+
+def run(*args):
+    return subprocess.run([sys.executable, "-B", str(SCRIPTS / "spacing_check.py"), *map(str, args)], capture_output=True,
+                          text=True, encoding="utf-8")
+
+
+class WhatIsExemptOnlyHidesItsInside(unittest.TestCase):
+    """M2：豁免只遮本體，兩側和中文的交界照算。"""
+
+    def test_a_word_that_looks_like_a_file_a_path_or_a_price_is_still_a_word(self):
+        for text, fixed in (("用Node.js的框架", "用 Node.js 的框架"), ("Next.js的路由", "Next.js 的路由"),
+                            ("2026/12/31截止", "2026/12/31 截止"), ("24/7/365全年無休", "24/7/365 全年無休"),
+                            ("input/output/error的", "input/output/error 的"),
+                            ("原價$100現在用Claude只要$50", "原價$100 現在用 Claude 只要$50"),
+                            ("打開README.md的設定", "打開 README.md 的設定"),
+                            ("請看https://example.com/abc的說明", "請看 https://example.com/abc 的說明"),
+                            ("信箱a@example.com的", "信箱 a@example.com 的")):
+            with self.subTest(text=text):
+                self.assertEqual(sc.fix(text), fixed)
+                self.assertEqual(sc.find(fixed), [])
+
+    def test_the_two_ends_of_a_url_a_path_a_flag_and_a_colour_count_whatever_character_stands_there(self):
+        for text, fixed in (("加--strict後", "加 --strict 後"), ("到~/Desktop看", "到 ~/Desktop 看"), ("放在./assets/fonts裡", "放在 ./assets/fonts 裡"),
+                            ("在/usr/local/bin底下", "在 /usr/local/bin 底下"), ("色碼#ff0000的", "色碼 #ff0000 的"),
+                            ("看https://example.com/a/的", "看 https://example.com/a/ 的")):
+            with self.subTest(text=text):
+                self.assertEqual(sc.fix(text), fixed)
+                self.assertEqual(sc.find(fixed), [])
+
+    def test_code_math_placeholders_and_hashtags_stay_as_they_are(self):
+        for text in ("執行`npm run build`後", "算出$x^2+1$的值", "$E=mc^2$很有名", "寫成{{SYNC_ROOT}}即可", "#AI工具 #用Claude做影片 #3步驟",
+                     "MP4、1080p、3D、A4、4K、H.264", "「AI」是什麼？", "今天，Claude（模型）很快。"):
+            with self.subTest(text=text):
+                self.assertEqual(sc.find(text), [])
+
+    def test_more_than_the_basic_characters(self):
+        for text, fixed in (("𠮷A", "𠮷 A"), ("café的", "café 的"), ("E=mc²很有名", "E=mc² 很有名"), ("〇3", "〇 3"), ("々A", "々 A")):
+            with self.subTest(text=text):
+                self.assertEqual(sc.fix(text), fixed)
+        for text in ("Ａ測試", "３個全形數字", "日本語のAI", "한국어ABC"):       # 全形英數、假名、韓文不看
+            with self.subTest(text=text):
+                self.assertEqual(sc.find(text), [])
+
+
+class LongLinesTakeNoTime(unittest.TestCase):
+    """L1：長串不斷開的英數、點、斜線不再是平方時間。"""
+
+    def timed(self, text):
+        best = 9.0
+        for _ in range(3):
+            began = time.perf_counter()
+            sc.rows_of(text, "x", 1)
+            best = min(best, time.perf_counter() - began)
+        return best
+
+    def test_8000_characters_in_a_tenth_of_a_second(self):
+        for label, text in (("英數", "a" * 8000), ("點", "a." * 4000), ("斜線", "/a" * 4000), ("中英交錯", "中a" * 4000),
+                            ("錢字號", "中$a" * 2600), ("井字", "中 #a" * 2000), ("減號", "中 -a" * 2000), ("反引號", "中`" * 4000)):
+            with self.subTest(label=label):
+                self.assertLess(self.timed(text), 0.1)
+
+    def test_two_megabytes_in_two_seconds(self):
+        for label, text in (("英數", "a" * 2_000_000), ("點", "a." * 1_000_000), ("斜線", "/a" * 1_000_000), ("中英交錯", "中a" * 1_000_000)):
+            with self.subTest(label=label):
+                self.assertLess(self.timed(text), 2.0)
+
+    def test_a_long_run_of_places_is_cut_into_rows_one_can_read(self):
+        rows = sc.rows_of("中a" * 200, "x", 1)
+        self.assertGreater(len(rows), 5)
+        self.assertLess(max(len(row["text"]) for row in rows), 80)
+
+
+class Pages(unittest.TestCase):
+    def rows(self, page):
+        return [(r["line"], r["text"]) for r in sc.html_rows(page, "p.html")]
+
+    def test_tspan_joins_and_hidden_is_left_out_and_a_template_is_read(self):
+        self.assertEqual(self.rows("<svg><text>第<tspan>3</tspan>章</text></svg>"), [(1, "第3章")])
+        self.assertEqual(self.rows("<p hidden>打開Claude</p><p>好</p>"), [])
+        self.assertEqual(self.rows("<template><p>打開Claude</p></template>"), [(1, "打開Claude")])      # HyperFrames 的場景頁就是 template
+
+    def test_only_a_class_name_of_its_own_says_code(self):
+        self.assertEqual(self.rows('<p class="qr-code-caption">掃描QR看</p>'), [(1, "掃描QR看")])
+        self.assertEqual(self.rows('<p class="code">值a</p><p class="note code-block">值a</p><p class="inline-code">值a</p><span class="katex">x等於3</span>'), [])
+
+    def test_both_names_mark_words_copied_as_given_and_only_the_whole_name(self):
+        self.assertEqual(self.rows("<p data-spacing-ignore>原文ABC</p><p data-verbatim>原文ABC</p><p data-verbatim=''>原文ABC</p>"), [])
+        self.assertEqual(self.rows('<p data-verbatim="false">第4章</p>'), [(1, "第4章")])
+        self.assertEqual(self.rows('<p data-verbatim-note="x">第5章</p><p data-spacing-ignored>第6章</p>'), [(1, "第5章"), (1, "第6章")])
+
+    def test_no_private_use_character_reaches_the_report(self):
+        rows = sc.html_rows("<p>我說<span data-spacing-ignore>第3章</span>Claude很好用AI</p>", "p.html")
+        self.assertEqual([(r["text"], r["fixed"]) for r in rows], [("…第3章Claude很好用AI", "…第3章Claude 很好用 AI")])
+        for row in rows:
+            self.assertFalse(any(0xE000 <= ord(c) <= 0xF8FF for c in row["text"] + row["fixed"]))
+
+    def test_an_item_never_closed_does_not_swallow_the_next_one(self):
+        self.assertEqual(self.rows("<ul><li data-spacing-ignore>歌詞A<li>第3章</ul><p>第5章</p>"), [(1, "第3章"), (1, "第5章")])
+
+
+class SubtitleFiles(unittest.TestCase):
+    def rows(self, name, text):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / name
+            path.write_text(text, encoding="utf-8")
+            return [(r["line"], r["text"]) for r in sc.file_rows(path, name)]
+
+    def test_srt_markup_is_not_words_and_does_not_hide_a_place(self):
+        srt = "1\n00:00:01,000 --> 00:00:02,000\n{\\an8}第3章<i>AI</i>好\n\n2\n00:00:02,000 --> 00:00:03,000\n<i>今天</i>看\nClaude\n\n12\n00:00:03,000 --> 00:00:04,000\n第 3 章\n"
+        self.assertEqual(self.rows("a.srt", srt), [(3, "第3章AI好")])
+
+    def test_vtt_voice_names_notes_and_classes(self):
+        vtt = ("WEBVTT\n\nNOTE 第3章備註\n第4章也是備註\n\nintro-第1段\n00:01.000 --> 00:02.000 align:center\n<v 講者A>第 3 章</v>\n\n"
+               "00:02.000 --> 00:03.000\n<c.yellow>打開</c><c>Claude</c>\n")
+        self.assertEqual(self.rows("a.vtt", vtt), [(11, "打開Claude")])
+
+
+class ScriptTables(unittest.TestCase):
+    def test_a_pipe_in_code_or_escaped_does_not_move_the_columns(self):
+        md = ("| 鏡 | 旁白 | 備註 |\n|---|---|---|\n| 1 | 用 `A|B` 第4章 | 內部v2版 |\n| 2 | 好 \\| 第5章 | 內部v3版 |\n")
+        self.assertEqual([(r["line"], r["text"]) for r in sc.markdown_rows(md, "SCRIPT.md", True)], [(3, "用 `A|B` 第4章"), (4, "好 \\| 第5章")])
+
+
+class Fix(unittest.TestCase):
+    """--fix：只在會報的交界插一個半形空白，其他位元組不變。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+
+    def fixed(self, name, before, *flags):
+        path = self.d / name
+        path.write_bytes(before.encode("utf-8"))
+        r = run("--text", path, "--fix", *flags)
+        return r, path.read_bytes().decode("utf-8")
+
+    def test_a_page_only_changes_in_its_text_nodes(self):
+        before = ('<!doctype html>\r\n<div title="第3章" class="打開Claude" data-text="字A">\r\n  <h1>認識<b>GPU</b>的&amp;第3章</h1>\r\n'
+                  '  <p data-verbatim>原文ABC照抄</p><code>變數x</code><!-- 字A -->\r\n  <script>var t = "字A";</script>\r\n'
+                  '  <svg><text>第<tspan>3</tspan>章</text></svg>\r\n  <p>打開 Claude Code 的設定</p>\r\n</div>\r\n')
+        r, after = self.fixed("page.html", before)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(after, before.replace("認識<b>GPU</b>的&amp;第3章", "認識 <b>GPU</b> 的&amp;第 3 章").replace("第<tspan>3</tspan>章", "第 <tspan>3</tspan> 章"))
+        self.assertIn("FIXED page.html：補了 6 處半形空白", r.stdout)
+        self.assertIn("RESULT spacing files=1 tight=0 fixed=6 allowed=0 unread=0", r.stdout)
+        again = run("--text", self.d / "page.html", "--fix")
+        self.assertEqual((again.returncode, (self.d / "page.html").read_bytes().decode("utf-8")), (0, after))       # 再跑一次不再動
+
+    def test_json_changes_only_the_strings_it_reads_and_stays_json(self):
+        data = {"groups": [{"text": "先打開Claude\n第3章", "id": "打開Claude", "words": [{"text": "共3步", "start": 1.5}]}],
+                "note": "內部v2版", "title": "用\"AI\"做影片的A\u8def"}
+        before = json.dumps(data, ensure_ascii=False, indent=2).replace("\u8def", "\\u8def") + "\n"
+        r, after = self.fixed("caption_groups.json", before)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        want = json.loads(before)
+        want["groups"][0]["text"], want["groups"][0]["words"][0]["text"], want["title"] = "先打開 Claude\n第 3 章", "共 3 步", "用\"AI\"做影片的 A 路"
+        self.assertEqual(json.loads(after), want)
+        self.assertEqual(len(after) - len(before), 7)                       # 只多了七個空白
+        self.assertIn("\\u8def", after)                                      # 原本怎麼跳脫的照舊
+
+    def test_subtitles_script_tables_and_plain_text(self):
+        r, after = self.fixed("a.srt", "\ufeff1\r\n00:00:01,000 --> 00:00:02,000\r\n{\\an8}第3章<i>AI</i>好\r\n\r\n2\r\n00:00:02,000 --> 00:00:03,000\r\n共3步\r\n")
+        self.assertEqual(after, "\ufeff1\r\n00:00:01,000 --> 00:00:02,000\r\n{\\an8}第 3 章 <i>AI</i> 好\r\n\r\n2\r\n00:00:02,000 --> 00:00:03,000\r\n共 3 步\r\n")
+        md = "# 用AI做影片\n\n```\n這段code不算\n```\n連結[看這裡](https://example.com/a路徑)與`字A`、$x^2$的值\n<!-- 字A -->\n"
+        r, after = self.fixed("title.md", md)
+        self.assertEqual(after, md.replace("# 用AI做影片", "# 用 AI 做影片"))
+        r, after = self.fixed("words.txt", "第3章\n原文Node.js的框架\n")
+        self.assertEqual(after, "第 3 章\n原文 Node.js 的框架\n")
+
+    def test_a_project_fixes_what_a_skill_generates_and_blocks_on_the_rest(self):
+        p = self.d / "film"
+        (p / "compositions").mkdir(parents=True)
+        (p / "index.html").write_text("<h1>認識GPU</h1>", encoding="utf-8")
+        (p / "caption_groups.json").write_text(json.dumps({"groups": [{"text": "共3步"}]}, ensure_ascii=False), encoding="utf-8")
+        script = "| 幕 | 旁白 |\n| - | - |\n| 1 | 今天用AI做影片 |\n"
+        (p / "SCRIPT.md").write_text(script, encoding="utf-8")
+        (p / "final.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\n第3章\n", encoding="utf-8")
+        (p / "timeline.js").write_text('window.CUES = [{text: "歌詞ABC照抄"}];', encoding="utf-8")
+        r = run("--project", p, "--fix")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)               # 講稿與字幕檔不知道是誰寫的：不自動改，擋下
+        self.assertEqual((p / "index.html").read_text(encoding="utf-8"), "<h1>認識 GPU</h1>")
+        self.assertEqual(json.loads((p / "caption_groups.json").read_text(encoding="utf-8")), {"groups": [{"text": "共 3 步"}]})
+        self.assertEqual((p / "SCRIPT.md").read_text(encoding="utf-8"), script)
+        self.assertEqual((p / "timeline.js").read_text(encoding="utf-8"), 'window.CUES = [{text: "歌詞ABC照抄"}];')
+        self.assertIn("ERROR 中文和英文、數字之間沒有半形空白 SCRIPT.md:3 「今天用AI做影片」→「今天用 AI 做影片」", r.stdout)
+        self.assertIn("ERROR 中文和英文、數字之間沒有半形空白 final.srt:3 「第3章」→「第 3 章」", r.stdout)
+        self.assertIn("RESULT spacing files=4 tight=2 fixed=3 allowed=0 unread=0", r.stdout)
+        r = run("--project", p, "--fix-docs")                                 # 技能自己寫的講稿與字幕：一起補
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((p / "SCRIPT.md").read_text(encoding="utf-8"), script.replace("今天用AI做影片", "今天用 AI 做影片"))
+        self.assertIn("RESULT spacing files=4 tight=0 fixed=4 allowed=0 unread=0", r.stdout)
+
+    def test_a_link_is_never_written_through(self):
+        real = self.d / "real.html"
+        real.write_text("<p>第3章</p>", encoding="utf-8")
+        link = self.d / "link.html"
+        link.symlink_to(real)
+        r = run("--text", link, "--fix")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(real.read_text(encoding="utf-8"), "<p>第3章</p>")
+        self.assertIn("NOTE  link.html 沒有自動補：是捷徑或唯讀檔，不改", r.stdout)
+
+
+class ItBlocksAndThreeWaysOut(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.p = Path(tmp.name).resolve() / "film"
+        self.p.mkdir()
+        (self.p / "SCRIPT.md").write_text("| 幕 | 旁白 |\n| - | - |\n| 1 | 用Node.js的框架 |\n| 2 | 第3章 |\n", encoding="utf-8")
+
+    def test_what_is_left_ends_with_1_and_warn_only_with_0(self):
+        r = run("--project", self.p)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERROR 中文和英文、數字之間沒有半形空白 SCRIPT.md:3", r.stdout)
+        self.assertIn("每一處三選一", r.stdout)
+        self.assertIn("RESULT spacing files=1 tight=2 fixed=0 allowed=0 unread=0", r.stdout)
+        r = run("--project", self.p, "--warn-only")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("WARN  中文和英文、數字之間沒有半形空白 SCRIPT.md:3", r.stdout)
+
+    def test_a_reason_lets_a_place_through_and_an_empty_one_does_not(self):
+        r = run("--project", self.p, "--allow-tight", "用Node.js的框架=客戶指定的寫法", "--allow-tight", "SCRIPT.md:4=使用者給的原稿")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("ALLOW SCRIPT.md:3 「用Node.js的框架」照原樣：客戶指定的寫法", r.stdout)
+        self.assertIn("RESULT spacing files=1 tight=0 fixed=0 allowed=3 unread=0", r.stdout)
+        for empty in ("用Node.js的框架=", "用Node.js的框架= ", "用Node.js的框架=。", "用Node.js的框架"):
+            with self.subTest(empty=empty):
+                r = run("--project", self.p, "--allow-tight", empty, "--allow-tight", "SCRIPT.md:4=使用者給的原稿")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("不算放行", r.stdout)
+                self.assertIn("RESULT spacing files=1 tight=1 fixed=0 allowed=1 unread=0", r.stdout)
+
+    def test_the_file_in_the_project_lists_each_place_with_its_reason(self):
+        (self.p / sc.ALLOW_FILE).write_text("# 照原樣的地方\nSCRIPT.md = 整份是使用者給的原稿\n沒有理由的 =\n", encoding="utf-8")
+        r = run("--project", self.p)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("照原樣：整份是使用者給的原稿", r.stdout)
+        self.assertIn("「沒有理由的」的放行沒有寫理由", r.stdout)
+        self.assertEqual(sc.scan(self.p)[0], [])                              # 別的腳本（關卡、交付檢查）用 scan() 讀到的也一樣
+        (self.p / sc.ALLOW_FILE).write_text("SCRIPT.md =\n", encoding="utf-8")
+        self.assertEqual(run("--project", self.p).returncode, 1)
+        self.assertEqual(len(sc.scan(self.p)[0]), 2)
+
+    def test_what_is_let_through_is_not_fixed(self):
+        page = self.p / "index.html"
+        page.write_text("<p>用Node.js的框架做第3章</p>", encoding="utf-8")
+        r = run("--project", self.p, "--fix-docs", "--allow-tight", "Node.js的框架=客戶指定的寫法")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(page.read_text(encoding="utf-8"), "<p>用 Node.js的框架做第 3 章</p>")
+        self.assertIn("| 1 | 用 Node.js的框架 |", (self.p / "SCRIPT.md").read_text(encoding="utf-8"))
+
+
+class TheExamplesThatComeWithTheSkillPass(unittest.TestCase):
+    def test_no_example_is_blocked(self):
+        seen = 0
+        for folder in (SKILL / "references" / "local-examples", SKILL / "assets"):
+            for page in sorted(folder.rglob("*.html")) if folder.is_dir() else []:
+                if "node_modules" in page.parts:
+                    continue
+                seen += 1
+                self.assertEqual(sc.file_rows(page, page.name), [], str(page))
+        examples = SKILL / "references" / "local-examples"
+        for project in sorted(p for p in examples.iterdir() if p.is_dir()) if examples.is_dir() else []:
+            seen += 1
+            self.assertEqual(sc.scan(project)[0], [], str(project))
+        if not seen:
+            self.skipTest("這個技能沒有內附範例頁")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_SPACING_RULES_PY_4DCA1C3A27
 
 # code-animation-video/tests/test_starter_text.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_starter_text.py")"
@@ -45727,7 +46855,10 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "cmd_captions | keep_edits.write_text": [2, "腳本的輸出（字幕、分組）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
   "cmd_inject | keep_edits.update": [1, "index.html", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開；自動區塊裡手改過就整頁先留", "test_a_block_changed_inside_a_page_is_kept_when_only_that_step_runs_again"],
   "cmd_new | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "cmd_no_captions | Path.write_text": [1, "剛複製出來的無字幕副本裡的 index.html", "副本資料夾是這次新建的；原專案只讀", "test_the_copy_has_everything_but_the_caption_track_and_the_project_is_untouched"],
+  "cmd_no_captions | Path.mkdir": [2, "資料夾（--out 的上一層、副本裡的 .hyperframes）", "已存在就沿用，不動裡面的檔", ""],
+  "cmd_no_captions | Path.rename": [1, "這次用暫時名稱做好的副本", "目的地已存在一開始就停；改名只在副本完整之後", "test_a_copy_that_fails_half_way_leaves_nothing_behind"],
+  "cmd_no_captions | Path.write_text": [2, "剛複製出來的無字幕副本裡的 index.html 與 .hyperframes/no-captions.json", "副本資料夾是這次新建的；原專案只讀", "test_the_copy_has_everything_but_the_caption_track_and_the_project_is_untouched"],
+  "cmd_no_captions | shutil.rmtree": [1, "這次自己建的半成品副本（暫時名稱）", "只刪這次建的那個資料夾，不碰原專案與 --out", "test_a_copy_that_fails_half_way_leaves_nothing_behind"],
   "cmd_no_captions | shutil.copytree": [1, "新的無字幕副本資料夾", "已存在就停，不覆寫", "test_it_never_writes_over_a_folder_that_is_there"],
   "cmd_new | Path.write_text": [1, "HyperFrames 剛產生的說明檔", "只在空資料夾或新資料夾跑", "test_new_refuses_a_non_empty_folder"],
   "cmd_packets | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
@@ -45890,6 +47021,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "drop_stale | keep_edits.set_aside": [1, "多出來的舊頁", "改過的、別人的移到 _prev/", "test_a_shorter_run_removes_its_own_pages_and_shelves_the_others"],
   "grab | ffmpeg -y": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
   "main | tempfile.TemporaryDirectory": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""]},
+ "spacing_check.py": {
+  "fix_file | Path.write_bytes": [1, "--fix 要補空白的那個檔（旁邊沒有 keep_edits.py 時才走這條）", "捷徑與唯讀檔不寫；只在會報的交界各插一個半形空白，其他位元組不變", "test_a_link_is_never_written_through"],
+  "fix_file | keep_edits.update": [1, "--fix 要補空白的那個檔（頁面、caption_groups.json；--fix-docs 與 --text 才含講稿與字幕檔）", "只插空白；原本是腳本做的仍算腳本做的、改過的仍算改過；捷徑與唯讀檔不寫", "test_a_page_only_changes_in_its_text_nodes"]},
  "stt_words.py": {
   "main | ffmpeg -y": [1, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
   "main | keep_edits.write_text": [1, "--out 的轉錄稿（會校正）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_corrected_transcript_is_kept"],

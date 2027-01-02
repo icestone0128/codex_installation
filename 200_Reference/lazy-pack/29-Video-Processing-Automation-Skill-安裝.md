@@ -294,7 +294,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.2"
+  version: "0.5.3"
   last-updated: "2027-01-02"
 ---
 
@@ -728,7 +728,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; the master list of voices is `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
@@ -1377,6 +1377,7 @@ tests/test_field_test_t7_t9.py
 tests/test_fixall_0101.py
 tests/test_follow_face.py
 tests/test_font_widths.py
+tests/test_fx_video_0102.py
 tests/test_gate_review4.py
 tests/test_gate_review_1230.py
 tests/test_hdr_roundtrip.py
@@ -1556,7 +1557,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.12.9"
+  version: "1.12.10"
   last-updated: "2027-01-02"
 ---
 
@@ -3657,6 +3658,11 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
   有配樂時會被蓋過、成片量測量不到，所以看到警告要回頭查來源。
   聲音資料還在、內容卻是一段數位靜音的洞（0.3 到 2 秒，正前正後都是正常音量；和成片量測判「sound is cut off」同一組條件）
   也會印 `[WARN]` 並列出秒數：鋪上配樂之後成片量測同樣量不到。講話之間淡出淡入的停頓不算。
+  同一段聲音編成 PCM、AAC、MP3 判斷相同（2027-01-02 起：有損編碼先把洞的兩頭往外對準到殘響結束，再量緊貼的 20 毫秒；
+  之前 50 毫秒的淡出或噪音閘在 AAC、MP3 會被當成切斷）。已知差異：Opus 的硬切抓不到（殘響長 0.2–0.3 秒，和噪音閘分不出來）；
+  48k 這類低位元率 AAC 裡 20 毫秒上下的淡出算停頓、PCM 算切斷；音量離 −35 dBFS 門檻 2 dB 以內的也可能不同。
+- 來源的聲音比畫面早結束超過 1 秒時印 `[WARN] 原片的聲音比畫面短 …`：後面補的是靜音（有配樂時只剩配樂），照樣做出來；
+  不是故意的就回頭查來源或剪接（聲音比畫面長本來就有 `[WARN]`）。
 - `--out` 不能在交付資料夾裡（`100_Todo/projects/`、`01_Final_Output/`）：以 2 停下。裁直式、剪接、去靜音、燒字幕的腳本也一樣，
   都先寫草稿資料夾，量過再用 `outputs.py copy` 放。
 - `--music-volume <0–1>` 是舊的寫法，仍可用；都不給時是 `0.16`，實測多半低到 30 dB 以上、幾乎聽不到，腳本會
@@ -4109,6 +4115,25 @@ Default max duration is 120 seconds. YouTube Shorts 自 2024-10 起可到 3 分�
   要 ffmpeg 有 `zscale` 與 `tonemap` 兩個濾鏡；沒有時只能降成 8 位元，程式會印 `[WARN] … 沒有做色調對應，顏色會偏灰`，
   標籤照來源留著（內容仍是 HDR 的編法）。要保留 HDR：`clip_cut.py`、`make_vertical.py` 加 `--keep-hdr`（維持 10 位元與原標籤）；
   組片一律輸出一般亮度。帶 Dolby Vision 資料的原始檔沒有實測過。
+  色調對應的代價（2027-01-02 用合成素材量；真的手機 HLG 檔沒有樣本）：一般亮度的白和 HDR 的參考白（203 尼特）在同一個位置，
+  白留得越高，上面留給高光（天空、白衣、反光）的階數就越少，沒有一組固定曲線兩頭都顧得到。現在用中間那一組（`mobius`、`param=0.5`）：
+  中間調不動，偏亮的地方會暗一點（白 235 變 220、最亮的膚色差 10 以內），比參考白亮的部分留 25 階。要改只改 `probe_media.py` 的 `TONE_MAP`，
+  改完跑 `tests/test_hdr_roundtrip.py`（兩種量法都在裡面）。
+
+  | 做法（都是 `npl=203`，除了第一列） | 回程平均亮度 | 白 235 變成 | 膚色、中灰最多差 | 203–1000 尼特剩幾階 | PQ 幾尼特起貼頂 |
+  | :-- | --: | --: | --: | --: | --: |
+  | `npl=100`＋`hable`（2027-01-02 前） | −21.5% | 183 | 48 | 61 | 1072 |
+  | `mobius` 0.7（2027-01-02 上午） | −3.4% | 231 | 1 | 15 | 1328 |
+  | `mobius` 0.6 | −5.1% | 226 | 5 | 20 | 2880 |
+  | **`mobius` 0.5（現在）** | −7.0% | 220 | 10 | 25 | 2512 |
+  | `mobius` 0.4、`peak=6` | −8.9% | 214 | 17 | 31 | 1584 |
+  | `mobius` 0.3、`peak=5` | −10.8% | 208 | 22 | 38 | 1184 |
+  | `mobius` 0.2、`peak=5` | −13.1% | 203 | 28 | 44 | 1152 |
+  | `reinhard`、`peak=5` | −15.0% | 198 | 34 | 49 | 1120 |
+  | `hable`（`npl=203`） | −36.8% | 148 | 84 | 75 | 2168 |
+
+  回程＝一般亮度的測試畫面照 BT.2408 轉成 HLG 再轉回來（PQ 的數字差 1 個百分點以內）；階數是 8 位元、0–1000 尼特灰階量的，全部單調。
+  `peak` 寫小會讓高光多一兩階，但 PQ 超過那個亮度就一刀切平，所以現在不寫。這台 ffmpeg 的 `tonemap` 沒有 bt2390 曲線。
 - **可變幀率**：`clip_cut.py` 與 `assemble_sources.py` 會轉成固定幀率（補格會有輕微頓感）；`make_vertical.py` 不動每一格的時間，
   輸出仍是可變幀率並印警告——先剪（或 `smart_cut.py --force-cfr`）再轉直式。
 
@@ -4243,14 +4268,21 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
   字幕往臉框裡蓋進去超過畫面高的 1% 算碰到；碰到的時間合計 2 秒以上、或佔「畫面上有臉的字幕時間」兩成以上是 **FAIL**
   （`vertical-check` 結束碼 4、燒錄腳本 8，不寫檔），更短的只印 WARN。片旁沒有紀錄時，會在附近（同資料夾、上一層、
   同層資料夾）找畫面軌雜湊相同的那一份：裁好之後混過音、調過響度、換過檔名的片仍然查得到（畫面重編過的對不上）。
-  都沒有、或紀錄不是這支片的，印 `[UNCHECKED]`：那是沒查，不是通過，回報照寫。FAIL 時訊息會給做法：字幕放到臉上方的 `--margin-v`（放不下會說）、改用縮小補背景、
+  都沒有、或紀錄不是這支片的，印 `[UNCHECKED]`：那是沒查，不是通過，回報照寫。紀錄要寫明它是哪一支片的：沒有 `sha256`
+  也沒有 `picture_sha256` 的紀錄（手寫的 `{"faces": []}`、很舊的紀錄）對任何片都「對得上」，所以不論放在片旁還是用 `--faces`
+  指定，一律當成沒查（2027-01-02 起；之前會印「字幕沒有蓋到臉」）。FAIL 時訊息會給做法：字幕放到臉上方的 `--margin-v`（放不下會說）、改用縮小補背景、
   或不燒字幕交外掛 SRT；確定要照燒才在燒錄腳本加 `--allow-face-overlap "<理由>"`（記進放行紀錄）。
   兩支燒錄腳本（`burn_subtitles_ffmpeg.py`、`burn_subtitles.py`）都做這個檢查。
-- **沒查或放行的直式片不會當成一般通過交付**（2027-01-02 起）：直式片燒了字幕卻是 `[UNCHECKED]`（手機直拍、
+- **沒查或放行的直式片不會當成一般通過交付**（2027-01-02 起）：這裡的「直式」是高不小於寬，**方形片（1:1）也算**
+  （和 4:5、9:16 一樣是把人裁近的版型；燒錄與成片量測同一條線，橫式片不算）。直式片燒了字幕卻是 `[UNCHECKED]`（手機直拍、
   沒有臉框資料），或用 `--allow-face-overlap` 燒的，成片量測會在紀錄加一筆 `subtitle-face` 標記：`check_render.py --status`
   回 `FLAGGED`、`outputs.py copy` 以 3 停下。做法依序：有臉框資料就用 `--faces` 重燒；沒有的話看過成片（或確定畫面上
   沒有人）再寫理由放行，`outputs.py copy … --allow-unchecked "<理由>"` 或 `check_render.py --accept-flags <成片> --reason "<理由>"`。
   放行的片登記為 `allowed`（不是 `pass`），理由留在交付資料夾的 `未過關卡放行紀錄.md`，回報要寫明。
+  成片量測怎麼知道一支片「燒過字幕」：片旁的 `.subtitle-face.json`、片裡的 comment 標籤，或附近（同資料夾、上一層、同層資料夾）
+  有一份畫面軌雜湊相同的 `.subtitle-face.json`——燒完只換檔名、換封裝、去掉 metadata（`-map_metadata -1 -c copy`）的片仍然認得。
+  **已知限制**：燒完之後畫面重新編碼而且標籤被洗掉的片（剪輯軟體匯出、社群平台下載回來的），或搬到更遠資料夾的片，
+  沒有任何痕跡可認，量測會當成沒燒過字幕、不會標記；這種片交付前自己打開看字幕有沒有壓在臉上。
   疊層（標題卡、圖卡）遮臉是製作技能 `frame_check.py` 管的，規則不同：眉眼到鼻子被蓋 15% 以上或整張臉 30% 以上、
   而且持續 0.3 秒以上是 FAIL，整張臉 5% 以上的輕碰是 WARN（進出場途中的也只算 WARN）；近景（臉高超過畫面高 33%）時額頭被蓋住四分之一以上也是 FAIL。兩邊的共通點：長時間蓋在臉上擋，短暫輕碰提醒。
 - 臉的偵測用本機 OpenCV 的 YuNet（和 `media-asset-kit` 的 `castcheck.py` 同一個模型檔與位置，程式不下載），要用
@@ -4634,6 +4666,11 @@ TikTok 在 y 840 以下較窄的右緣，改成上下兩段；`make_vertical.py`
 `crop-track.json` 時，改找附近畫面軌雜湊相同的那一份（`make_vertical.py` 的紀錄多記 `picture_sha256`）；直式片燒了字幕卻沒查、
 或用 `--allow-face-overlap` 燒的，成片量測設 `subtitle-face` 標記，`--status` 回 `FLAGGED`，交付要寫理由、登記 `allowed`；
 `burn_subtitles.py`（OpenCV 路線）補上同一個檢查與 `--faces`、`--allow-face-overlap`。
+
+2027-01-02 下午（1.12.10，獨立審核後的修正）：HDR 色調對應從 `mobius` 0.7 改成 0.5（上午那一組把 203–1000 尼特壓到只剩 15 階；
+現在 25 階，代價是偏亮的地方暗一點，對照表在 `short-video.md`〈HDR 與可變幀率的來源〉）；來源聲音「被切掉還是停頓」在 PCM、AAC、MP3
+判斷一致（Opus 的硬切抓不到，寫明了）；聲音比畫面短超過 1 秒印提醒；沒有 `sha256`／`picture_sha256` 的臉框紀錄當成沒查；
+方形片和直式片一樣要查字幕有沒有蓋到臉；燒完去掉標籤換檔名的片，成片量測用附近同畫面的紀錄認回來（畫面重編過的認不回來，寫進已知限制）。
 
 ## Codex Adaptation
 
@@ -6122,7 +6159,7 @@ def main():
             sys.exit(f"[ERR] 放不到 {out_video}：{exc}")
         if args.no_gate and not subtitle_gate.state(in_srt)[0]:
             mark_no_gate(out_video, in_srt, "burn_subtitles.py --no-gate")
-        keep_face_result(out_video, in_video, in_srt, "burn_subtitles.py", height > width, face_found, face_why, face_place,
+        keep_face_result(out_video, in_video, in_srt, "burn_subtitles.py", height >= width, face_found, face_why, face_place,
                          args.faces, covered, face_reason)
         print(f"[OK] 字幕影片製作完成：{out_video}")
     finally:
@@ -6245,7 +6282,7 @@ def face_check_box(video: Path, srt: Path, width: int, height: int, font_size: i
     有臉框紀錄才會被呼叫（量字寬要花時間）。兩支燒錄腳本共用：libass 路線與 OpenCV 路線的字幕位置不同，各給各的 box_maker。"""
     faces, why, place = subtitle_layout.face_track(video, given)
     if faces is None:
-        if height > width or given is not None:
+        if height >= width or given is not None:      # 方形片也算（見 keep_face_result）
             subtitle_layout.face_report(None, why, height, font_size)
         return True, None, why, None
     beside = Path(video).with_name(Path(video).name + subtitle_layout.TRACK_SUFFIX)
@@ -6255,7 +6292,7 @@ def face_check_box(video: Path, srt: Path, width: int, height: int, font_size: i
         cues = subtitle_layout.read_timed_cues(srt)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         why = f"字幕的時間讀不出來（{type(exc).__name__}）"
-        if height > width or given is not None:
+        if height >= width or given is not None:      # 方形片也算（見 keep_face_result）
             subtitle_layout.face_report(None, why, height, font_size)
         return True, None, why, None
     found = subtitle_layout.face_findings(cues, faces, box_maker(), height)
@@ -6290,6 +6327,7 @@ def keep_face_result(out: Path, video: Path, srt: Path, by: str, portrait: bool,
     """燒完之後：把「字幕蓋臉」那次檢查的結果留在成片旁（直式成片一定寫，沒有臉框資料記成 UNCHECKED）；
     用 --allow-face-overlap 放行的另外記進草稿資料夾的放行紀錄。成片量測讀這份紀錄：長時間蓋臉而放行的、直式片沒查的，
     都會在量測紀錄留一筆 subtitle-face 標記，--status 回 FLAGGED，交付要寫理由（2027-01-02 起）。兩支燒錄腳本共用。"""
+    # portrait：高不小於寬。方形片（1:1）也算：它和 4:5、9:16 一樣是把人裁近的版型，字幕一樣壓在臉附近（2027-01-02 起；之前只算高大於寬）
     if found is not None or portrait or given is not None:
         kept = subtitle_layout.write_face_note(out, found, why, srt, by, reason if covered else None,
                                                place.name if found is not None and place is not None else None)
@@ -6556,7 +6594,7 @@ def main() -> int:
             return 1
     if args.no_gate and not subtitle_gate.state(args.srt)[0]:
         mark_no_gate(args.out, args.srt, "burn_subtitles_ffmpeg.py --no-gate")
-    keep_face_result(args.out, args.video, args.srt, "burn_subtitles_ffmpeg.py", size is None or size[1] > size[0],
+    keep_face_result(args.out, args.video, args.srt, "burn_subtitles_ffmpeg.py", size is None or size[1] >= size[0],
                      face_found, face_why, face_place, args.faces, covered, face_reason)
     print(f"Wrote FFmpeg/libass subtitle burn without cropping: {args.out}")
     return 0
@@ -10760,6 +10798,7 @@ PEAK_CEILING = -2.0        # AAC 編碼會把真峰值推高約 0.2 dB；設 -1.
 RETRY_LU = 0.5             # 和目標差超過這麼多就補一次
 FAIL_LU = 1.0              # 補完還差這麼多就不交付
 LENGTH_TOLERANCE = 0.1     # 成品畫面最多可以比原片短幾秒
+SOUND_SHORT = 1.0          # 原片的聲音比畫面早結束超過這麼多秒，就印一行提醒（後面補的是靜音）
 AUDIBLE_DB = -50.0         # 畫面結束後的聲音，最大音量超過這個才算還有內容
 NEAR_SILENT_LUFS = -60.0   # 整條比這還小聲，當成沒有聲音
 SHORTEST_MEASURED = 0.4    # 響度用 0.4 秒一格來算，片子比這還短，量出來永遠是「沒有聲音」
@@ -10776,8 +10815,9 @@ START_APART = 0.5          # 畫面與聲音的起點差超過這麼多秒，就
 QUIET_MIN, QUIET_EDGE = 0.3, 0.5     # 靜音至少這麼長才看；離聲音開頭或結尾這麼近的是片頭片尾，不算
 QUIET_LONG = 2.0                     # 到這麼長就不是掉一段聲音的樣子（整段沒有原聲的畫面、刻意消音），成片量測也從這裡起另外算
 EDGE_WINDOW, CUT_OFF_DB, EDGE_RATE = 0.02, -35.0, 8000   # 靜音前後各這麼長都比這個大聲：是被切掉，不是停頓
-# 有損編碼（AAC、MP3、Opus）在切點留下的殘響有多長；再往外多長算「原本維持的音量」；離那個音量多近算沒有淡出
-EDGE_SMEAR, EDGE_BEFORE, EDGE_HELD_DB = 0.03, 0.2, 6.0
+# 有損編碼（AAC、MP3）在切點留下的殘響：比 SMEAR_DB 小聲的每 SMEAR_STEP 秒都算洞的一部分，最多往外推 EDGE_SMEAR 秒
+EDGE_SMEAR, SMEAR_STEP, SMEAR_DB = 0.05, 0.005, -55.0
+EDGE_LEAD = 0.2            # 多讀這麼多秒再開始量：MP3 這類格式從中間開始解碼，頭幾個音框不準
 LOSSLESS_SOUND = ("flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd")   # 加上所有 pcm_*：這些格式的切點一個取樣都不差
 GAP_NOTE_SUFFIX, GAP_NOTE_FORMAT = ".sound-gaps.json", "sound-gaps/1"   # 成片旁：來源原聲的缺口（配樂蓋住之後成片量不到）
 GAP_KINDS = ("no-data", "digital-silence")   # 沒有聲音資料（缺封包）；資料在、內容被切成數位靜音
@@ -10912,6 +10952,9 @@ def reach_target(sound: Path, target: float, tries: int, workspace: Path) -> tup
 def film_length(video: Path, picture: float, use_sound: bool) -> float:
     """成品聲音要多長：平常到畫面結束（picture 秒）；原片聲音比畫面晚結束而且後面真的有聲音時，留到聲音講完。"""
     sound = probe_media.track_ends(video, "a:0") if use_sound else None
+    if sound is not None and picture - sound > SOUND_SHORT:
+        print(f"[WARN] 原片的聲音比畫面短 {picture - sound:.2f} 秒（聲音到 {sound:.2f} 秒、畫面到 {picture:.2f} 秒）：後面補的是靜音"
+              "（有配樂時只剩配樂）。不是故意的話先查來源或剪接", file=sys.stderr)
     if sound is None or sound - picture <= LENGTH_TOLERANCE:
         return picture
     if loudest_after(video, picture) <= AUDIBLE_DB:
@@ -11014,12 +11057,14 @@ def lossy_sound(video: Path) -> bool:
 def edge_levels(video: Path, start: float, end: float, lossy: bool = False) -> tuple[float, float] | None:
     """一段靜音正前面與正後面各 EDGE_WINDOW 秒的音量（dBFS）。停頓是淡進淡出的；被切掉的聲音兩邊都是正常音量。
 
-    lossy（AAC、MP3、Opus）：編碼會把切點抹開，聲音和零之間留 10–30 毫秒、-45 到 -90 dBFS 的殘響，緊貼著洞的那一格
-    有一半是殘響，雜訊類的聲音量起來就低於門檻、被當成停頓。所以有損的聲音另外看：往外最多 EDGE_SMEAR 秒的那一格
-    比 CUT_OFF_DB 大聲，而且和它再往外 EDGE_BEFORE 秒維持的音量差不到 EDGE_HELD_DB，也算「這一邊是正常音量」
-    （沒有淡出，是直接掉下去）。淡出、噪音閘、尾音衰減在那裡都比先前小聲，照舊算停頓。
+    lossy（AAC、MP3 這類不是 PCM、FLAC、ALAC 的）：編碼會把切點抹開，聲音和零之間留 10–30 毫秒、-45 到 -90 dBFS 的殘響，所以零的那一段
+    比真正的洞短，緊貼著它的那一格量到的是殘響。有損的聲音先把洞的兩頭往外推到殘響結束（每 SMEAR_STEP 秒一格，比 SMEAR_DB 小聲
+    就還在洞裡），再量緊貼的 EDGE_WINDOW 秒，門檻和無損的一樣是 CUT_OFF_DB：同一段聲音編成 PCM、AAC、MP3 判斷相同。
+    2027-01-02 前是「往外最多 30 毫秒有一格夠大聲就算」，50 毫秒的淡出（噪音閘）在 AAC、MP3 會被當成切斷，PCM 不會。
+    已知差異：Opus 的殘響長 0.2–0.3 秒、慢慢收掉，和「噪音閘先壓到很小聲再靜音」分不出來，所以 Opus 的硬切抓不到（當成停頓）；低位元率 AAC（48k）的殘響會蓋住 20 毫秒上下的淡出尾巴，這種淡出在它那裡算
+    停頓、在 PCM 算切斷；音量離門檻 2 dB 以內的硬切也可能不同。
     零的那一段不到 QUIET_MIN 的一半時回 None（只是小聲，不是洞）。和 check_render.py 的 edge_levels 同一組條件。"""
-    reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_BEFORE + 0.01
+    reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_LEAD + 0.01
     first = max(0.0, start - reach)
     done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{first:.4f}", "-t", f"{end - first + reach:.4f}",
                            "-i", str(video), "-map", "0:a:0", "-ac", "1", "-ar", str(EDGE_RATE), "-f", "s16le", "-"],
@@ -11043,32 +11088,26 @@ def edge_levels(video: Path, start: float, end: float, lossy: bool = False) -> t
     window = round(EDGE_WINDOW * EDGE_RATE)
     if b - a + 1 < QUIET_MIN / 2 * EDGE_RATE:
         return None
-    before, after = pcm[max(0, a - window):a], pcm[b + 1:b + 1 + window]
-    if len(before) < window // 2 or len(after) < window // 2:
-        return None
 
     def level(samples) -> float:
         if not len(samples):
             return -120.0
         mean = sum(x * x for x in samples) / len(samples)
         return 10 * math.log10(mean / 32768.0 ** 2) if mean > 0 else -120.0
-    levels = [level(before), level(after)]
     if lossy:
-        held = round(EDGE_BEFORE * EDGE_RATE)
-        for side in (0, 1):
-            if levels[side] > CUT_OFF_DB:
-                continue
-            for shift in range(window // 2, round(EDGE_SMEAR * EDGE_RATE) + 1, window // 2):
-                # 往外移 shift 的那一格，以及它再往外、說明聲音原本維持多大聲的那一段
-                near = pcm[max(0, a - shift - window):max(0, a - shift)] if side == 0 else pcm[b + 1 + shift:b + 1 + shift + window]
-                far = (pcm[max(0, a - shift - window - held):max(0, a - shift - window)] if side == 0
-                       else pcm[b + 1 + shift + window:b + 1 + shift + window + held])
-                if len(near) < window or len(far) < held // 2:
-                    break
-                if level(near) > CUT_OFF_DB and level(near) >= level(far) - EDGE_HELD_DB:
-                    levels[side] = level(near)
-                    break
-    return levels[0], levels[1]
+        step, most = round(SMEAR_STEP * EDGE_RATE), round(EDGE_SMEAR * EDGE_RATE)
+        for _ in range(most // step):
+            if a - step < 0 or level(pcm[a - step:a]) >= SMEAR_DB:
+                break
+            a -= step
+        for _ in range(most // step):
+            if b + 1 + step > len(pcm) or level(pcm[b + 1:b + 1 + step]) >= SMEAR_DB:
+                break
+            b += step
+    before, after = pcm[max(0, a - window):a], pcm[b + 1:b + 1 + window]
+    if len(before) < window // 2 or len(after) < window // 2:
+        return None
+    return level(before), level(after)
 
 
 def cut_off_holes(video: Path) -> list[tuple[float, float]]:
@@ -12497,11 +12536,18 @@ HDR_TRANSFERS = {"arib-std-b67": "HLG", "smpte2084": "PQ"}
 VARIABLE_FRAMES = 1.5      # 把畫面當固定幀率播，任何一格和原本的時間差超過這麼多格，就算可變幀率
 # HDR 轉一般亮度：先轉線性光、換成 bt709 的原色、壓高光、再編回 bt709。要 ffmpeg 有 zscale 與 tonemap。
 # npl=203：HDR 的參考白是 203 尼特（BT.2408；HLG 訊號 75%），轉成線性光後剛好是 1.0，也就是一般亮度的白。
-# mobius、param=0.7：線性光 0.7 以下（一般畫面的中間調、膚色）原樣不動，以上才平順地往 1.0 收，留位置給比白更亮的高光。
-# 2027-01-02 前是 npl=100 加 hable：參考白落在 2.03、整條曲線連中間調一起壓，把一般亮度的測試畫面照 BT.2408 轉成
-# HLG 再轉回來，平均亮度少 21%、白 235 變 183、亮膚色 228 變 180（PQ 也一樣）；現在這組是少 3% 上下、白 231、
-# 色塊最多差 4（tests/test_hdr_roundtrip.py；param 0.6 少 5%、0.8 少 2%，取中間留一點高光的位置）。desat=0：不另外把高光洗白。手機拍的真 HLG／Dolby Vision 檔沒有樣本，未驗。
-TONE_MAP = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.7:desat=0,"
+# mobius、param=0.5：線性光 0.5 以下（一般畫面的中間調，8 位元約 188 以下）原樣不動，以上才平順地往 1.0 收，留位置給比白更亮的高光。
+# 這個數字是兩頭折衷，沒有一組固定曲線兩頭都顧得到（tests/test_hdr_roundtrip.py 兩種量法都在；對照表在
+# references/short-video.md〈HDR 與可變幀率的來源〉）：
+#   回程：一般亮度的測試畫面照 BT.2408 轉成 HLG／PQ 再轉回來，和原本差多少。
+#   高光：0–1000 尼特的灰階轉完後，203–1000 尼特（比參考白亮的天空、白衣、反光）還分得出幾階（8 位元）。
+#   param 0.7（2027-01-02 上午用過）回程只少 3%、色塊最多差 4，但高光只剩 15 階，天空會變成一片接近白；
+#   param 0.5（現在）回程少 6–7%、白 235 變 220、亮膚色最多差 10，高光 25 階；
+#   param 0.2 加 peak=5 高光 44 階，回程少 13%、白變 203；再往前的 npl=100 加 hable 高光 61 階，回程少 21%、白變 183。
+#   原因：一般亮度的白和 HDR 的參考白是同一個位置，曲線只能往上走，白留得越高，上面剩給高光的階數就越少。
+# 不寫 peak：用濾鏡預設（約 2000 尼特），PQ 到 2500 尼特上下才貼到頂，沒有一刀切平。desat=0：不另外把高光洗白。
+# 手機拍的真 HLG／Dolby Vision 檔沒有樣本，未驗。
+TONE_MAP = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.5:desat=0,"
             "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 SDR_TAGS = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
 _FILTERS: dict[str, bool] = {}
@@ -16442,10 +16488,14 @@ def face_track(video: Path, given: Path | None = None) -> tuple[list | None, str
             note, why = None, f"臉框紀錄 {place.name} 讀不懂（{type(exc).__name__}）"
         if not why and _track_faces(note) is None:
             why = f"{place.name} 是舊版的紀錄，裡面沒有臉框：重跑一次 make_vertical.py 再檢查"
-        if not why and note.get("sha256"):
+        if not why and not (note.get("sha256") or note.get("picture_sha256")):
+            # 沒寫是哪一支片的紀錄對任何片都「對得上」：一份 {"faces": []} 就能讓每支片都變成「沒有臉、字幕沒蓋到」（審核 2027-01-02）
+            why = (f"{place.name} 沒有寫它是哪一支片的（沒有 sha256 也沒有 picture_sha256），不能確定是這支片的臉框：當成沒查。"
+                   "用 make_vertical.py --follow-face 或 face_follow.py 重新量一份")
+        if not why:
             import keep_edits
             try:
-                same = keep_edits.digest(Path(video)) == note["sha256"]
+                same = bool(note.get("sha256")) and keep_edits.digest(Path(video)) == note["sha256"]
             except OSError:
                 same = False
             if not same and not (note.get("picture_sha256") and note["picture_sha256"] == picture_digest(Path(video))):
@@ -24826,7 +24876,8 @@ class FaceNoteBesideTheFilm(Scratch):
 
     def track(self, faces):
         place = self.portrait.with_name(self.portrait.name + layout.TRACK_SUFFIX)
-        place.write_text(json.dumps({"format": "crop-track/1", "faces": faces}), encoding="utf-8")
+        import keep_edits                    # 沒寫是哪一支片的紀錄不算數（2027-01-02 起），所以帶上這支片的雜湊
+        place.write_text(json.dumps({"format": "crop-track/1", "sha256": keep_edits.digest(self.portrait), "faces": faces}), encoding="utf-8")
 
     def burn(self, name, *more):
         out = self.dir / "draft" / name
@@ -25803,6 +25854,237 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FONT_WIDTHS_PY_096BE01C25
 
+# video-processing-automation/tests/test_fx_video_0102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_fx_video_0102.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_fx_video_0102.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FX_VIDEO_0102_PY_A0F32C81D6'
+"""2027-01-02 獨立審核找到的幾件事：同一段聲音在 AAC／MP3／PCM 判成不一樣（M7）、聲音比畫面短很多沒有提醒（L10）、
+沒寫是哪一支片的臉框紀錄被採信與方形片不算直式（M8）。聲音與畫面全部用 ffmpeg lavfi 合成；不連外、不合成人聲。"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+CHECK = SKILL.parent / "code-animation-video" / "scripts" / "check_render.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+
+import keep_edits  # noqa: E402
+import mix_audio  # noqa: E402
+import subtitle_layout as layout  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+X264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+CODECS = {"PCM": ("pcm.mov", ("-c:a", "pcm_s16le")), "AAC 128k": ("a128.mp4", ("-c:a", "aac", "-b:a", "128k")),
+          "MP3": ("mp3.mov", ("-c:a", "libmp3lame"))}
+NOISE = "anoisesrc=color=pink:amplitude=0.3:d=6:seed={seed}"
+
+
+def fade(a, b, f):
+    if not f:
+        return f"if(between(t,{a},{b}),0,1)"
+    return f"if(lt(t,{a - f}),1,if(lt(t,{a}),({a}-t)/{f},if(lt(t,{b}),0,if(lt(t,{b + f}),(t-{b})/{f},1))))"
+
+
+def ff(*argv):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, argv)], check=True)
+
+
+def tool(script, *argv):
+    done = subprocess.run([sys.executable, "-B", str(script), *map(str, argv)], capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg")
+class OneSoundOneVerdict(unittest.TestCase):
+    """M7：同一段聲音編成 PCM、AAC、MP3，「被切掉還是停頓」的答案一樣。改之前 50 毫秒的淡出入在 AAC、MP3 是切掉、PCM 是停頓。"""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def verdicts(self, volume, source):
+        wav = self.dir / f"s{abs(hash((volume, source))) % 10 ** 8}.wav"
+        ff("-f", "lavfi", "-i", source, "-af", f"volume='{volume}':eval=frame", "-ar", 48000, "-c:a", "pcm_s16le", wav)
+        told = {}
+        for name, (ending, codec) in CODECS.items():
+            film = wav.with_name(wav.stem + "." + ending)
+            ff("-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=6", "-i", wav, *X264, *codec, "-shortest", film)
+            told[name] = bool(mix_audio.cut_off_holes(film))
+        return told
+
+    def test_a_50_ms_fade_into_silence_is_a_pause_in_every_codec(self):
+        for seed in (1, 2, 3):
+            with self.subTest(seed=seed):
+                self.assertEqual(self.verdicts(fade(2.5, 3.1, 0.05), NOISE.format(seed=seed)), {name: False for name in CODECS})
+
+    def test_a_hard_cut_and_a_very_short_fade_are_cuts_in_every_codec(self):
+        for label, volume in (("硬切", fade(2.5, 3.1, 0)), ("5 毫秒", fade(2.5, 3.1, 0.005))):
+            with self.subTest(fade=label):
+                self.assertEqual(self.verdicts(volume, NOISE.format(seed=1)), {name: True for name in CODECS})
+        told = self.verdicts(fade(2.5, 3.1, 0.02), NOISE.format(seed=1))          # 20 毫秒在門檻邊上：哪一邊都可以，三種編碼要一樣
+        self.assertEqual(len(set(told.values())), 1, told)
+        self.assertEqual(self.verdicts(fade(2.5, 3.1, 0), "sine=f=220:d=6,volume=3"), {name: True for name in CODECS})
+
+    def test_longer_fades_and_quiet_sound_stay_pauses(self):
+        for label, volume, source in (("150 毫秒", fade(2.5, 3.1, 0.15), NOISE.format(seed=1)), ("小聲的硬切", fade(2.5, 3.1, 0), "anoisesrc=color=pink:amplitude=0.02:d=6:seed=1")):
+            with self.subTest(case=label):
+                self.assertEqual(self.verdicts(volume, source), {name: False for name in CODECS})
+
+    def test_the_check_of_the_finished_film_reads_edges_the_same_way(self):
+        """code-animation-video 的 check_render.py 用同一組數字（旁邊沒裝那個技能就略過）。"""
+        if not CHECK.is_file():
+            self.skipTest("code-animation-video 沒裝在旁邊")
+        sys.path.insert(0, str(CHECK.parent))
+        import check_render
+        self.assertEqual((check_render.EDGE_SMEAR, check_render.SMEAR_STEP, check_render.SMEAR_DB, check_render.EDGE_WINDOW, check_render.CUT_OFF_DB),
+                         (mix_audio.EDGE_SMEAR, mix_audio.SMEAR_STEP, mix_audio.SMEAR_DB, mix_audio.EDGE_WINDOW, mix_audio.CUT_OFF_DB))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg")
+class SoundShorterThanThePicture(unittest.TestCase):
+    """L10：聲音比畫面短很多時印一行提醒（聲音比畫面長本來就有）。"""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def film(self, picture, sound):
+        out = self.dir / f"v{picture}-{sound}.mp4"
+        ff("-f", "lavfi", "-i", f"color=c=gray:s=160x90:r=10:d={picture}", "-f", "lavfi", "-i", f"sine=f=300:d={sound},volume=3", *X264, "-c:a", "aac", out)
+        return out
+
+    def test_a_sound_that_ends_seconds_early_is_said(self):
+        code, said = tool(SCRIPTS / "mix_audio.py", self.film(8, 3), "--normalize-only", "--out", self.dir / "out.mp4")
+        self.assertEqual(code, 0, said[-800:])
+        self.assertRegex(said, r"\[WARN\] 原片的聲音比畫面短 (4\.9|5\.0)\d 秒")
+        self.assertIn("後面補的是靜音", said)
+
+    def test_a_sound_as_long_as_the_picture_is_not(self):
+        code, said = tool(SCRIPTS / "mix_audio.py", self.film(5, 5), "--normalize-only", "--out", self.dir / "out.mp4")
+        self.assertEqual(code, 0, said[-800:])
+        self.assertNotIn("比畫面短", said)
+
+
+def write_srt(path, rows):
+    def clock(seconds):
+        ms = round(seconds * 1000)
+        return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+    path.write_text("\n\n".join(f"{n}\n{clock(a)} --> {clock(b)}\n{text}" for n, (a, b, text) in enumerate(rows, 1)) + "\n", encoding="utf-8")
+    return path
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg")
+class AFaceRecordHasToSayWhoseItIs(unittest.TestCase):
+    """M8：沒有 sha256 也沒有 picture_sha256 的臉框紀錄，對任何片都「對得上」。現在當成沒查。"""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.film = self.dir / "phone.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=180x320:r=10:d=2", *X264, self.film)
+
+    def test_a_record_without_a_digest_is_not_this_films_record(self):
+        for label, note in (("空的臉框", {"format": "crop-track/1", "faces": []}),
+                            ("有臉框", {"format": "crop-track/1", "faces": [{"t": 0, "x": 1, "y": 1, "w": 5, "h": 5}]})):
+            for where in ("--faces 指定的", "片旁同名的"):
+                with self.subTest(note=label, where=where):
+                    place = self.dir / ("given.json" if where.startswith("--faces") else self.film.name + layout.TRACK_SUFFIX)
+                    place.write_text(json.dumps(note), encoding="utf-8")
+                    faces, why, used = layout.face_track(self.film, place if where.startswith("--faces") else None)
+                    self.assertIsNone(faces, why)
+                    self.assertIsNone(used)
+                    self.assertIn("沒有寫它是哪一支片的", why)
+                    place.rename(place.with_name(place.name + f".{abs(hash((label, where)))}.bak"))
+
+    def test_the_same_record_with_the_films_digest_is_read(self):
+        place = self.dir / (self.film.name + layout.TRACK_SUFFIX)
+        for key, value in (("sha256", keep_edits.digest(self.film)), ("picture_sha256", layout.picture_digest(self.film))):
+            with self.subTest(key=key):
+                place.write_text(json.dumps({"format": "crop-track/1", key: value, "faces": []}), encoding="utf-8")
+                faces, why, used = layout.face_track(self.film)
+                self.assertEqual((faces, why), ([], ""))
+                self.assertEqual(used, place)
+
+    def test_the_burner_says_unchecked_for_such_a_record(self):
+        tall = self.dir / "tall.mp4"
+        ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=10:d=4", "-f", "lavfi", "-i", "sine=f=440:d=4", *X264, "-c:a", "aac", tall)
+        srt = write_srt(self.dir / "tall.srt", [(k * 0.8, k * 0.8 + 0.78, f"第 {k + 1} 段字幕放在畫面的下半部") for k in range(5)])
+        self.assertEqual(tool(SCRIPTS / "subtitle_gate.py", srt, "--video", tall)[0], 0)
+        given = self.dir / "none.json"
+        given.write_text(json.dumps({"format": "crop-track/1", "faces": []}), encoding="utf-8")
+        out = self.dir / "tall.sub.mp4"
+        code, said = tool(SCRIPTS / "burn_subtitles_ffmpeg.py", tall, srt, "--out", out, "--preset", "ultrafast", "--faces", given)
+        self.assertEqual(code, 0, said[-1200:])
+        self.assertIn("[UNCHECKED]", said)
+        self.assertNotIn("字幕沒有蓋到臉", said)
+        self.assertEqual(json.loads((self.dir / "tall.sub.mp4.subtitle-face.json").read_text(encoding="utf-8"))["result"], "UNCHECKED")
+
+
+@unittest.skipUnless(HAVE_FFMPEG and CHECK.is_file(), "需要 ffmpeg 與旁邊的 code-animation-video")
+class SquareFilmsAndFilmsThatLostTheirName(unittest.TestCase):
+    """M8：方形片算直式（和 4:5、9:16 一樣要查字幕有沒有蓋到臉）；燒完去掉標籤、換檔名的片還認得出來。"""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.draft = self.dir / "job" / "draft"
+        self.draft.mkdir(parents=True)
+        self.srt = write_srt(self.draft / "s.srt", [(k * 0.4, k * 0.4 + 0.38, f"第 {k + 1} 段是燒在畫面下方的一句字幕") for k in range(10)])
+
+    def burned(self, name, size):
+        source = self.draft / name
+        ff("-f", "lavfi", "-i", f"testsrc2=s={size}:r=10:d=4", "-f", "lavfi", "-i", "sine=f=440:d=4", *X264, "-c:a", "aac", source)
+        self.assertEqual(tool(SCRIPTS / "subtitle_gate.py", self.srt, "--video", source)[0], 0)
+        out = source.with_name(source.stem + ".sub.mp4")
+        code, said = tool(SCRIPTS / "burn_subtitles_ffmpeg.py", source, self.srt, "--out", out, "--preset", "ultrafast")
+        self.assertEqual(code, 0, said[-1200:])
+        return out, said
+
+    def status(self, film, *how):
+        code, said = tool(CHECK, film, *how, "--fps", 10, "--out-dir", film.parent / f"check-{film.stem}")
+        self.assertEqual(code, 0, said[-1200:])
+        told = tool(CHECK, "--status", film, "--strict", "--json")
+        return json.loads(told[1])
+
+    def test_a_square_film_without_face_data_is_flagged_like_a_portrait_one(self):
+        out, said = self.burned("sq.mp4", "1080x1080")
+        self.assertIn("[UNCHECKED]", said)
+        self.assertTrue(Path(str(out) + ".subtitle-face.json").is_file())
+        told = self.status(out, "--width", 1080, "--height", 1080)
+        self.assertEqual((told["status"], [f["gate"] for f in told["flags"]]), ("FLAGGED", ["subtitle-face"]), told["line"])
+
+    def test_a_landscape_film_still_gets_no_flag(self):
+        out, said = self.burned("wide.mp4", "1920x1080")
+        self.assertNotIn("[UNCHECKED]", said)
+        self.assertEqual(self.status(out)["flags"], [])
+
+    def test_a_burned_film_renamed_with_its_tags_stripped_is_still_known_nearby(self):
+        out, _ = self.burned("phone.mp4", "1080x1920")
+        upload = self.dir / "job" / "upload"
+        upload.mkdir()
+        bare = upload / "final.mp4"
+        ff("-i", out, "-map_metadata", "-1", "-c", "copy", bare)
+        tags = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=comment", "-of", "default=nw=1:nk=1", str(bare)],
+                              capture_output=True, text=True).stdout
+        self.assertNotIn("gate=subtitle", tags)                                  # 標籤真的洗掉了
+        told = self.status(bare, "--portrait")
+        self.assertEqual((told["status"], [f["gate"] for f in told["flags"]]), ("FLAGGED", ["subtitle-face"]), told["line"])
+        self.assertIn("the burner's record of the same picture lies at", told["flags"][0]["reason"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_FX_VIDEO_0102_PY_A0F32C81D6
+
 # video-processing-automation/tests/test_gate_review4.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_gate_review4.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_gate_review4.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_GATE_REVIEW4_PY_AF1E8FEE5D'
@@ -26774,7 +27056,13 @@ PATCHES = [("白", "EBEBEB"), ("中灰", "808080"), ("暗灰", "4A4A4A"), ("膚�
 W, H, CELL = 960, 360, 80
 OLD = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
        "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
-LUMA_LIMIT, PATCH_LIMIT = 0.05, 6         # 平均亮度差 5% 以內；每個色塊每個色版差 6（滿分 255）以內
+# 兩頭折衷後的界線（probe_media.TONE_MAP 上面的說明）：平均亮度差 8% 以內、每個色塊每個色版差 16 以內、膚色與中灰差 11 以內，
+# 而比參考白亮的 203–1000 尼特至少留 24 階。曲線往任何一頭移過頭，兩個量測會有一個不過。
+LUMA_LIMIT, PATCH_LIMIT, MID_LIMIT = 0.08, 16, 11
+HIGHLIGHT_STEPS = 24
+MORNING = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.7:desat=0,"
+           "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")     # 2027-01-02 上午那一組：回程好看，高光只剩 15 階
+RAMP = 1000                                 # 灰階的寬度（像素）
 
 
 def ff(*args):
@@ -26849,14 +27137,80 @@ class RoundTrip(unittest.TestCase):
                 drift, worst, spots = self.back(path, probe_media.hdr_plan(path)["chain"].rstrip(","))
                 self.assertLess(abs(drift), LUMA_LIMIT, f"{kind} 轉回來平均亮度差 {drift:+.1%}")
                 self.assertLessEqual(worst, PATCH_LIMIT, f"{kind} 色塊差太多：{spots}")
-                for name in ("膚色一", "膚色二", "膚色三", "中灰"):          # 中間調要原樣回來
-                    self.assertLessEqual(max(abs(a - b) for a, b in zip(spots[name], self.base[1][name])), 4, name)
+                for name in ("膚色一", "膚色二", "膚色三", "中灰"):          # 中間調差不多原樣回來
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(spots[name], self.base[1][name])), MID_LIMIT, name)
+                for name in ("膚色三", "中灰", "暗灰"):                       # 線性光 0.5 以下的不動
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(spots[name], self.base[1][name])), 3, name)
 
     def test_the_curve_used_before_fails_the_same_measurement(self):
         """這個量法分得出好壞：2027-01-02 前的那一組（npl=100 加 hable）在同一份樣本上暗超過一成。"""
         drift, worst, _ = self.back(self.hdr["HLG"], OLD)
         self.assertLess(drift, -0.10)
         self.assertGreater(worst, 30)
+
+
+def ramp_row(path: Path) -> bytes:
+    """灰階那一列的 8 位元亮度（全範圍），一個像素一個值。"""
+    data = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf",
+                           "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=gray", "-f", "rawvideo", "-"],
+                          capture_output=True, check=True).stdout
+    return data[RAMP * 8:RAMP * 9]
+
+
+@unittest.skipUnless(HAVE_FFMPEG and probe_media.can_tone_map(), "需要有 zscale 與 tonemap 的 ffmpeg")
+class Highlights(unittest.TestCase):
+    """比參考白（203 尼特）亮的部分轉完還有層次：線性光的灰階（橫軸就是尼特）編成 HLG／PQ，轉回一般亮度後數階數。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        cls.ramps = {}
+        for kind, transfer, top in (("HLG", "arib-std-b67", 1000), ("PQ", "smpte2084", 1000), ("PQ4000", "smpte2084", 4000)):
+            k = top / 203.0
+            out = cls.dir / f"ramp-{kind}.mov"
+            ff("-f", "lavfi", "-i", f"color=c=black:s={RAMP}x16:r=25:d=0.2,format=gbrpf32le,"
+                                    f"geq=r='X/{RAMP}*{k}':g='X/{RAMP}*{k}':b='X/{RAMP}*{k}'",
+               "-vf", "setparams=color_primaries=bt2020:color_trc=linear:colorspace=gbr,"
+                      f"zscale=tin=linear:pin=2020:t={transfer}:m=2020_ncl:r=tv:npl=203:p=2020,format=yuv420p10le",
+               "-c:v", "libx264", "-crf", "4", "-preset", "ultrafast",
+               "-color_primaries", "bt2020", "-color_trc", transfer, "-colorspace", "bt2020nc", out)
+            cls.ramps[kind] = (out, top)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+    def levels(self, kind: str, chain: str):
+        source, top = self.ramps[kind]
+        out = self.dir / f"sdr-{kind}-{abs(hash(chain))}.mp4"
+        ff("-i", source, "-vf", chain, "-c:v", "libx264", "-crf", "4", "-preset", "ultrafast", *probe_media.SDR_TAGS, out)
+        row = ramp_row(out)
+        self.assertEqual(len(row), RAMP)
+        return row, (lambda nits: row[min(RAMP - 1, int(nits / top * RAMP))])
+
+    def test_above_reference_white_there_are_still_steps(self):
+        for kind in ("HLG", "PQ"):
+            with self.subTest(kind=kind):
+                plan = probe_media.hdr_plan(self.ramps[kind][0])
+                self.assertEqual(plan["chain"], probe_media.TONE_MAP + ",")
+                row, at = self.levels(kind, probe_media.TONE_MAP)
+                steps = at(999) - at(203)
+                self.assertGreaterEqual(steps, HIGHLIGHT_STEPS, f"{kind} 203–1000 尼特只剩 {steps} 階（203={at(203)}、1000={at(999)}）")
+                self.assertTrue(all(b >= a - 1 for a, b in zip(row, row[1:])), "亮度要一路往上，不能回頭")
+                self.assertGreater(at(600), at(400))                       # 中段沒有被切平
+                self.assertGreater(at(999), at(600))
+                self.assertLess(at(203), 235)                              # 參考白沒有貼在頂上
+
+    def test_brighter_than_1000_nits_is_not_cut_flat_at_1000(self):
+        _, at = self.levels("PQ4000", probe_media.TONE_MAP)
+        self.assertGreater(at(2000), at(1000))
+        self.assertGreaterEqual(at(3999), at(2000))
+
+    def test_the_curve_of_that_morning_fails_this_measurement(self):
+        """這個量法分得出好壞：param 0.7 那一組在同一份灰階上只剩十幾階。"""
+        _, at = self.levels("HLG", MORNING)
+        self.assertLess(at(999) - at(203), 18)
 
 
 if __name__ == "__main__":
@@ -34310,6 +34664,13 @@ class CloseUps(unittest.TestCase):
         self.assertIn("舊版的紀錄", tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320")[1])
         given = self.dir / "given.json"                                               # 別處來的片：用 --faces 指定
         given.write_text(json.dumps({"faces": faces_at(30, 250, x=20, w=140)}), encoding="utf-8")
+        code, said = tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320", "--faces", given)
+        self.assertEqual(code, 0, said)                                               # 沒寫是哪一支片的：不算數（2027-01-02 起）
+        self.assertIn("[UNCHECKED]", said)
+        self.assertIn("沒有寫它是哪一支片的", said)
+        sys.path.insert(0, str(SCRIPTS))
+        import keep_edits
+        given.write_text(json.dumps({"sha256": keep_edits.digest(bare), "faces": faces_at(30, 250, x=20, w=140)}), encoding="utf-8")
         code, said = tool("subtitle_layout.py", "vertical-check", bare, self.srt, "--canvas", "180x320", "--faces", given)
         self.assertEqual(code, layout.EXIT_FACE, said)
 

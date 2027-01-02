@@ -148,6 +148,7 @@ assets/orange-light/cta.html
 package-lock.json
 package.json
 preview-all.html
+references/check-limits.md
 references/source-adaptation.md
 references/upstream-readme.md
 scripts/card_checks.mjs
@@ -161,7 +162,8 @@ scripts/setup-runtime.mjs
 tests/card_checks.test.mjs
 tests/image_files.test.mjs
 tests/png_mark.test.mjs
-tests/screenshot.integration.test.mjs'
+tests/screenshot.integration.test.mjs
+tests/spacing-core.test.mjs'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -245,7 +247,7 @@ name: social-cards
 description: "觸發：Social Cards、$social-cards、做圖卡、幫我做 IG 圖、IG 圖卡、輪播貼文、/cards。把文章、筆記、網址或文字轉成品牌風格的社群 PNG 圖卡。"
 metadata:
   short-description: Social Cards
-  version: "0.3.4"
+  version: "0.3.5"
   last-updated: "2027-01-02"
 ---
 
@@ -257,7 +259,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
-- 卡上給人看的字，中文和英文、數字之間留一個半形空白（「用 AI 做圖卡」「第 3 步」），全形標點旁邊不留；帳號、主題標籤、網址照原樣，使用者逐字給的標題與引文不改（那個元素加 `data-verbatim`）。截圖前檢查會把漏掉的逐處列成提醒，匯出前補上，或在回報寫明為什麼不改。
+- 卡上給人看的字，中文和英文、數字之間留一個半形空白（「用 AI 做圖卡」「第 3 步」），全形標點旁邊不留；帳號、主題標籤、網址照原樣。截圖前檢查遇到漏掉的會擋下整批：自己寫的字加 `--fix-spacing` 自動補；使用者逐字給的標題、引文與文案不改，先在那個元素加 `data-verbatim`（或 `data-spacing-ignore`）再跑補空白，分不清是誰寫的就不自動補、把列出的片段拿去問；確定要留的用 `--allow-spacing <片段> <理由>` 放行並在回報寫明。細節見 `references/check-limits.md`。
 
 ## Trigger Phrases
 
@@ -362,6 +364,7 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 - 字型裡沒有的字（會變成方框或直接消失），以及任何私用區字元（從 Word、PowerPoint、PDF 複製的項目符號常見）。
 - 一個 HTML 檔有兩張以上看得見的 `.card`（只會截第一張；包在卡片裡、class 也叫 `card` 的小元件不算）。
 - 卡片引用了網路資源（截圖時網路一律擋下）。
+- 中文字緊貼英文字母或數字（逐處列出行號與片段，最多 30 處）：`--fix-spacing` 補上，或照〈個人風格優先序〉最後一條標記、放行。不看的範圍與已知限制見 `references/check-limits.md`。
 - 文字的有效字級小於 24px。有效字級看畫面上實際渲染的大小，任何縮放方式都算：`transform`、`scale`、`zoom`（含外層）、SVG `viewBox`、`font-size: 0`，以及 `::before`／`::after` 的字、清單 `::marker` 的符號或編號，和 `::first-line`／`::first-letter` 另設的字級。
 - 刻意的小裝飾字（頁碼、符號）在該元素加 `data-decorative`：下限放寬到 16px，但每個元素的字（含它的 `::before`／`::after`／`::marker`，不含空白）不能超過 8 個，整張卡所有 `data-decorative` 合計不能超過 16 個，超過照樣擋。8 字夠放「01 / 05」這類頁碼，16 字是頁碼加幾個符號；再多就是在用小字放內容，拆成好幾段也算進合計。只有 `aria-hidden` 不算豁免。符號必須是內附字型裡有的字，否則字型檢查仍會擋（寫在 `::before` 也一樣）：Noto Sans TC 有 `★ ● ◆ ▲ → ✓ ※ •`，沒有 `✦ ✔ ✕ ✗`。
 - 設定了帳號卻找不到看得見的帳號元素（class 含 `handle`）。
@@ -371,12 +374,13 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
   - 不算主標題、也不算進主標題字數：副標題與說明（class 帶 `sub`、`subtitle`、`desc`、`description`、`note`、`label`、`caption`、`meta` 這些字，如 `sub-title`、`title-desc`、`title-note`），以及眉標（class 帶 `kicker` 或 `eyebrow`）。眉標若用 h1／h2，一定要加 `kicker` 或 `eyebrow` class，否則它會被當成卡片第一個 h1／h2。`subtle`、`submit` 這種只是字首相同的 class 不受影響。
   - 以最外層的主標題元素計數：包在裡面的強調（如 `span.title-accent`、`em`、`small`）不論 display 都算進同一個標題。
   - 版位外框只看 class 名稱：`title`／`headline` 後面接 `-area`、`-wrap`、`-wrapper`、`-block`、`-box`、`-group`、`-container`、`-section`（如 `title-area`、`title__wrap`、`headline-block`、`card-title-box`）。外框本身不算主標題，改算它裡面的主標題：外框裡所有的 h1／h2（不論是不是卡片第一個），以及 class 有 `title`／`headline` 的元素。外框裡找不到看得見的主標題時，退回把外框本身（扣掉眉標、副標題、說明）當主標題計，所以把長字直接放在 `title-box` 裡一樣會被提醒。h1／h2 一律算標題，不當外框。寫範本時，要包住標題和其他文字的容器就用這些字尾命名。
-- 卡片原始碼裡還留著預設範本的主色（`orange-light`、`blue-dark` 各一個，色碼在 `scripts/card_checks.mjs` 的 `TEMPLATE_MAIN_COLORS`），只提醒「還是範本預設色」（不擋、結束碼不變）：個人風格檔有定義就照〈個人風格優先序〉換；使用者當次指定用預設色就不用理會。`brand-*` 是使用者指名才用的，不提醒。
+- 卡片原始碼裡還留著預設範本的主色（`orange-light`、`blue-dark` 各一個，色碼在 `scripts/card_checks.mjs` 的 `TEMPLATE_MAIN_COLORS`），只提醒「還是範本預設色」（不擋、結束碼不變；帶透明度的八碼色碼與 `rgb()`／`rgba()` 寫的同一個顏色也算，所以 `blue-dark` 的光暈要一起換）：個人風格檔有定義就照〈個人風格優先序〉換；使用者當次指定用預設色就不用理會。`brand-*` 是使用者指名才用的，不提醒。
 - 另外四種只提醒（不擋、結束碼不變，門檻在 `scripts/card_checks.mjs` 開頭的常數），看到就打開預覽確認：
   - 文字被不透明的色塊蓋住：每段字取幾個點，看上面有沒有不透明度 0.9 以上的色塊（`pointer-events:none` 的也算）。半透明的罩色不算；刻意的在其中一個元素加 `data-allow-overlap`。
   - 字色和底色幾乎相同：對比低於 1.3:1。底是圖片、字有陰影／描邊／漸層填色，或顏色寫法讀不出來時判斷不了，不提醒，所以沒提醒不代表看得清楚。
   - 小圖被放大：`<img>` 在卡片上畫得比原圖大超過 1.5 倍（匯出是 2 倍，成品裡是 3 倍以上）；SVG 不算，CSS 背景圖不查。
-  - 只剩一組佔位字：整個元素只寫「標題」「副標題」「內文」（或 Title、Subtitle）。
+  - 只剩一組佔位字：整個元素只寫「標題」「副標題」「內文」「請輸入標題」這類字（或 Title、Heading 1、Lorem ipsum）。
+  - 這幾種提醒判斷不了的情況列在 `references/check-limits.md`，沒提醒不代表沒問題。
 - 匯出的檔名（`<卡片檔名>.png`）已經有別的檔：正被某張卡當圖用，或不是這支工具匯出的（成品裡有標記，匯出後改過也算別的檔）。不會蓋掉，改名或移走再重跑；0.2.0 以前匯出的舊成品沒有標記，移到垃圾桶就好。
 - 加 `--check-only` 只做檢查不產出 PNG。
 
@@ -4936,6 +4940,38 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/assets/orange-light/cta.html" <<'AGENT_
 </html>
 AGENT_LAZYPACK_SOCIAL_CARDS_ASSETS_ORANGE_LIGHT_CTA_HTML_B487BC5599
 
+# social-cards/references/check-limits.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/references/check-limits.md")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/references/check-limits.md" <<'AGENT_LAZYPACK_SOCIAL_CARDS_REFERENCES_CHECK_LIMITS_MD_33915CC7C9'
+# 截圖前檢查：中英空白的細節與已知限制
+
+`SKILL.md`〈截圖前檢查〉只寫會擋什麼、怎麼處理；這裡是細節。判斷都在 `scripts/card_checks.mjs`。
+
+## 中英文之間的半形空白（會擋）
+
+- 一處的定義：中文字緊貼英文字母或數字（兩個方向都算，隔著 `**` 也算）。全形英數當成半形判斷，訊息照卡片上的原文列。行號是那個交界所在的行。最多列 30 處，其餘寫「還有 N 處」。
+- 不算的：`<script>`、`<style>`、`<textarea>`、`<code>`、`<pre>`、`<kbd>`、`<samp>`、`<var>`、上下標、`<blockquote>`、`<q>`、`<template>`、`<noscript>`、註解、屬性值；標了 `data-verbatim` 或 `data-spacing-ignore` 的元素（值寫 `false` 不算標記）；class 有 `katex`、`mathjax`、`math`、`formula`、`code`、`verbatim` 這幾個完整名稱的元素（`promo-code`、`math-note` 不算）；「」『』裡照抄的原話、反引號、`$…$` 算式、`{{樣板}}`、網址、信箱、`@帳號` 與 `#標籤`（只到中文字前）、路徑、檔名與網域。
+- 要報的：日期與比例（`3/31`、`24/7`）、量詞（`共3堂`）、一般引號 `"…"` 裡的字、`AI/ML` 這類並列的詞。`3D`、`A4`、`1080p` 這類英數混合的詞內部不算，只看它和中文字的交界。
+- 補：`--fix-spacing` 就地改每張卡片的 HTML，只在文字節點裡該補的交界插入一個半形空白，標籤、屬性、樣式與其他位元組不動，印「補了 N 處半形空白」後照常檢查。`preview.html` 不動（重新產生即可）。
+- 不自動補的：使用者逐字給的標題、引文與文案。先在那個元素加 `data-verbatim`，再跑 `--fix-spacing`；分不清哪些字是使用者原稿時，不要用 `--fix-spacing`，把檢查列出的片段拿去問。
+- 放行：`--allow-spacing <片段> <理由>`（可重複）。片段出現的地方連同它前後緊貼的交界都不算，也不會被 `--fix-spacing` 改；片段或理由是空的，腳本直接以結束碼 2 停下。放行了什麼、理由是什麼會印在輸出開頭，交付回報要照抄。
+- `<script>`、`<blockquote>` 這類不看的元素一路沒關到檔尾時，會印一行提醒「後面的字都沒檢查」：補上結束標籤再跑。
+
+已知限制：
+
+- `class="form code"` 這種寫法，`code` 是完整的一個 class 名稱，整個元素仍然不看；別拿 `code`、`math`、`formula`、`verbatim` 當一般版面的 class 名稱。
+- Markdown 連結 `[字](網址)` 前後的交界不看（卡片是 HTML，不會有）。
+- `.env` 這類點開頭的字、`名稱.副檔名` 樣子的字（`Node.js`、`example.com`）一律當檔名或網域，前後不報。
+
+## 預設色與四種壞卡提醒（只提醒）的已知限制
+
+- 預設色：認六碼色碼、帶透明度的八碼色碼與 `rgb()`／`rgba()` 寫的同一個顏色。`hsl()`、CSS 變數繞一層、三碼簡寫、腳本裡動態設定的顏色不認。
+- 字色和底色：每個色標都不透明的漸層當成底（不再往下找實色）；底是圖片、半透明漸層底下沒有實色、顏色寫法讀不出來時判斷不了，不提醒。
+- 被色塊蓋住：不透明度 0.9 以上才算；0.85 這種很濃的半透明罩色不提醒，要自己看預覽。
+- 小圖被放大：只看 `<img>`。CSS 背景圖不查；`blob:` 來源的 SVG 從網址看不出是向量圖，會被當成點陣圖提醒，可以不理會。
+- 只剩一組佔位字：認「標題、主／副／小／大標題、內文、標題一、標題文字、請輸入標題、【標題】、Title、Subtitle、Heading 1、Your Title、Body text、Lorem ipsum…」；其他語言或自創的佔位字不認。
+AGENT_LAZYPACK_SOCIAL_CARDS_REFERENCES_CHECK_LIMITS_MD_33915CC7C9
+
 # social-cards/references/source-adaptation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/references/source-adaptation.md")"
 cat > "{{SYNC_ROOT}}/skills/social-cards/references/source-adaptation.md" <<'AGENT_LAZYPACK_SOCIAL_CARDS_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40'
@@ -5079,7 +5115,7 @@ export const PLACEHOLDERS = [
 ];
 
 // 只剩一組的佔位字（整個元素只寫「標題」「副標題」「內文」）：只提醒，不擋（真的有人拿它當內容時照樣能匯出）。
-export const LONE_PLACEHOLDER = /^(?:主?標題|副標題|內文|title|subtitle|heading|body ?text)[?？!！:：。.]*$/i;
+export const LONE_PLACEHOLDER = /^(?:[【\[（(]?(?:請輸入|your)?[主副小大]?(?:標題|內文|title|subtitle|heading|body ?text)(?:文字|[一二三四五六0-9])?[】\]）)]?[?？!！:：。.]*|loremipsum.*)$/i;
 // 字色和底色的對比（WCAG 算法，1 是同色、21 是黑白）低於這個值算「幾乎相同」；範本最淡的帳號字是 1.5 上下。
 export const NEAR_SAME_CONTRAST = 1.3;
 // 蓋在字上面的色塊、字後面的底：不透明度到這個值才算實色。
@@ -5099,13 +5135,17 @@ export function usage() {
     '  --check-only      只做檢查，不產出 PNG',
     '  --clean-html      匯出成功後把 HTML 與 preview.html 移到垃圾桶（預設保留，可再編輯）',
     '  --browser <路徑>   指定 Chromium 系瀏覽器執行檔（也可設 SOCIAL_CARDS_BROWSER）',
-    '任何一張卡有問題（文字溢出、圖片被裁或沒載入、佔位字、帳號不符、字型沒載入、引用網路資源）',
+    '  --fix-spacing     先把卡片裡中文緊貼英文、數字的地方補上半形空白（就地改 HTML，只動文字節點），再照常檢查；',
+    '                    使用者逐字給的標題與文案先在那個元素加 data-verbatim，分不清是誰寫的就不要用這個選項',
+    '  --allow-spacing <片段> <理由>   這個片段不補空白也放行（可重複；理由不能是空的）',
+    '任何一張卡有問題（文字溢出、圖片被裁或沒載入、佔位字、帳號不符、字型沒載入、引用網路資源、中英文之間沒留空白）',
     '就整批停下、列出是哪張哪裡，不產出任何 PNG。',
   ].join('\n');
 }
 
 export function parseArgs(argv) {
-  const opts = { folder: null, handle: null, size: '4:5', checkOnly: false, cleanHtml: false, browser: null, help: false, errors: [] };
+  const opts = { folder: null, handle: null, size: '4:5', checkOnly: false, cleanHtml: false, browser: null, help: false,
+    fixSpacing: false, allowSpacing: [], allowed: [], errors: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {
@@ -5120,10 +5160,18 @@ export function parseArgs(argv) {
     else if (arg === '--clean-html') opts.cleanHtml = true;
     else if (arg === '--keep-html') opts.cleanHtml = false;
     else if (arg === '--browser') opts.browser = next();
+    else if (arg === '--fix-spacing') opts.fixSpacing = true;
+    else if (arg === '--allow-spacing') {
+      const piece = next();
+      opts.allowed.push([piece, next()]);
+    }
     else if (arg.startsWith('--')) opts.errors.push(`不認得的選項 ${arg}`);
     else if (!opts.folder) opts.folder = arg;
     else opts.errors.push(`多了一個參數 ${arg}`);
   }
+  const { fine, wrong } = spacingAllowances(opts.allowed.map(([piece, reason]) => [piece ?? '', reason ?? '']));
+  opts.allowSpacing = fine;
+  opts.errors.push(...wrong.map((message) => `--allow-spacing：${message}`));
   if (opts.size && !CARD_SIZES[opts.size]) opts.errors.push(`--size 只能是 ${Object.keys(CARD_SIZES).join(' 或 ')}`);
   if (opts.handle && !opts.handle.startsWith('@')) opts.handle = `@${opts.handle}`;
   if (!opts.folder && !opts.help) opts.errors.push('要給圖卡資料夾');
@@ -5153,110 +5201,453 @@ export function stripComments(html) {
 // tests 會確認每個色碼真的在該套的四個範本裡，範本改色時這裡要一起改。brand-* 是使用者指名才用的相容範本，不列。
 export const TEMPLATE_MAIN_COLORS = { 'orange-light': '#E27F2E', 'blue-dark': '#4AB897' };
 
-// 卡片原始碼裡還留著哪幾套預設範本的主色（HTML 與 CSS 註解不算）。
+// 卡片原始碼裡還留著哪幾套預設範本的主色（HTML 與 CSS 註解不算）。同一個顏色的其他寫法也算：
+// 帶透明度的八碼色碼（#E27F2E80）、rgb()／rgba()（範本的光暈就是用 rgba 寫的同一個顏色）。
 export function templateColorsLeft(html) {
   const source = stripComments(html).replace(/\/\*[\s\S]*?\*\//g, '');
   return Object.entries(TEMPLATE_MAIN_COLORS)
-    .filter(([, color]) => new RegExp(`${color}(?![0-9a-f])`, 'i').test(source))
+    .filter(([, color]) => {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+      const hex = new RegExp(`${color}(?:[0-9a-f]{2})?(?![0-9a-f])`, 'i');
+      const rgb = new RegExp(`rgba?\\(\\s*${r}\\s*[,\\s]\\s*${g}\\s*[,\\s]\\s*${b}\\s*(?:[,/][^)]*)?\\)`, 'i');
+      return hex.test(source) || rgb.test(source);
+    })
     .map(([theme, color]) => `${theme} ${color}`);
 }
 
-// ---- 中文和英數之間的半形空白（只提醒）----
-const CJK = '\\u3400-\\u4dbf\\u4e00-\\u9fff';
-const SPACING_GAP = new RegExp(`(?<=[${CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[${CJK}])`, 'g');
-// 不算的片段：數學式、行內程式碼、樣板變數、網址、信箱、帳號與主題標籤、路徑、檔名。整段換成一個佔位字元再找交界。
-const SPACING_EXEMPT = new RegExp([
-  '\\$\\$.+?\\$\\$', '\\$[^$\\n]+\\$', '\\\\\\(.+?\\\\\\)', '\\\\\\[.+?\\\\\\]', '`[^`\\n]+`', '\\{\\{.*?\\}\\}', '\\$\\{.*?\\}',
-  `(?:https?://|www\\.)[^\\s\\u3000-\\u303f\\uff00-\\uffef${CJK}]+`,
-  '[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+',
-  '[@#][^\\s@#\\u3000-\\u303f\\uff00-\\uffef]+',
-  '(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*',
-  '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])',
-].join('|'), 'gs');
-const SPACING_INLINE = new Set('a abbr b bdi bdo cite del dfn em font i ins mark s small span strong u'.split(' '));
-const SPACING_SKIP = new Set('script style code pre kbd samp var sub sup math textarea blockquote q template noscript'.split(' '));
-const SPACING_SKIP_INLINE = new Set('code kbd samp var sub sup q'.split(' '));
-const SPACING_VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
-const SPACING_SKIP_CLASS = /(?:^|[\s_-])(?:katex|mathjax|math|formula|code|verbatim)(?:$|[\s_-])/i;
-const SPACING_TOKEN = /<!--[\s\S]*?(?:-->|$)|<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>|[^<]+|</g;
-const SPACING_CLASS = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
-const SPACING_ENTITY = { '&nbsp;': ' ', '&ensp;': ' ', '&emsp;': ' ', '&thinsp;': ' ', '&#160;': ' ', '&amp;': '&' };
-const SPACING_MASK = '\ufffc';
+// ==== spacing-core begin ====
+// 中文和英文字母、數字之間的半形空白。判斷規則和各技能 Python 檢查裡的 spacing-core 相同（同一張案例表把關），這一份是 Node 版。
+// 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
+// 不算的：``` 程式碼區塊、> 引用行、反引號、$…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、
+// 〔？聽不準的詞〕、<!-- 註解 -->、網址、信箱、@帳號與 #標籤（只到中文字前）、路徑、檔名與網域。
+// 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML 這類斜線並列的詞。
+const SP_CJK = '\\u3400-\\u4dbf\\u4e00-\\u9fff';
+const SP_WIDE = '\\u3000-\\u303f\\uff00-\\uffef';
+export const SP_SHOWN = 30; // 每次最多列幾處，其餘只報「還有 N 處」
+const SP_FULLWIDTH = /[\uff10-\uff19\uff21-\uff3a\uff41-\uff5a]/g;
+const SP_FENCE = /^[ \t]*(```|~~~)[^\n]*/gm;
+const SP_QUOTE_LINE = /^[ \t]*>[^\n]*/gm;
+// 成對記號：每一條的內文都不含自己的開頭記號，配不到時只掃到下一個開頭就放棄。
+const SP_SPANS = new RegExp([
+  '`[^`\\n]*`',
+  '\\$\\$[^$]*\\$\\$',
+  `\\$[^$\\n${SP_WIDE}${SP_CJK}]+\\$`,
+  '\\\\\\([^\\\\\\n]*(?:\\\\(?![()])[^\\\\\\n]*)*\\\\\\)',
+  '\\\\\\[[^\\\\\\n]*(?:\\\\(?![\\[\\]])[^\\\\\\n]*)*\\\\\\]',
+  '\\$?\\{\\{[^{}\\n]*\\}\\}', '\\$\\{[^{}\\n]*\\}', '\\{[^{}\\s]+\\}',
+  '「[^「」\\n]*」', '『[^『』\\n]*』', '〔？[^〔〕\\n]*〕',
+  '<!--[^<\\-]*(?:(?:-(?!->)|<(?!!--))[^<\\-]*)*-->',
+  `(?:https?://|www\\.)[^\\s${SP_WIDE}${SP_CJK}]+`,
+].join('|'), 'gi');
+const SP_CHUNK = /[A-Za-z0-9_.~+\-/@#%]+/g;
+const SP_MAIL = /^[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+$/;
+const SP_TAG = /^[@#][A-Za-z0-9_.\-]+$/;
+const SP_SEGMENT = /^[a-z][a-z0-9\-]{2,}$/;
+const SP_EXT = /^[A-Za-z][A-Za-z0-9]{1,4}$/;
+const SP_STEM = new RegExp(`[A-Za-z0-9_\\-${SP_CJK}]`);
+const SP_GAP = new RegExp(`(?=([${SP_CJK}]\\*{0,3}[A-Za-z0-9]|[A-Za-z0-9]\\*{0,3}[${SP_CJK}]))`, 'g');
+const SP_STOP = '\x00，。；：！？、,;:!?（）()「」『』｜|';
+const SP_SPACE = /\s/;
+const SP_ALNUM = /[A-Za-z0-9]/;
 
-// 一段給人看的文字裡，中文字緊貼英文字母或數字的地方（兩個方向都算）；擠在一起的幾個交界（「用AI做圖」）合成一處。
-export function spacingGapsInText(text) {
-  const masked = String(text).replace(SPACING_EXEMPT, SPACING_MASK);
-  const spans = [];
-  for (const match of masked.matchAll(SPACING_GAP)) {
-    const last = spans[spans.length - 1];
-    if (last && match.index - last[1] <= 8) last[1] = match.index;
-    else spans.push([match.index, match.index]);
+// 一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、@帳號、#標籤、路徑、檔名、網域）；0 是照常判斷。
+function spExempt(chunk) {
+  const core = chunk.replace(/\.+$/, '');
+  if (!core) return 0;
+  if (core[0] === '@' || core[0] === '#') return SP_TAG.test(core) ? core.length : 0;
+  if (core.includes('@')) return SP_MAIL.test(core) ? core.length : 0;
+  if (core.includes('/')) {
+    // 路徑至少要有英文字母（3/31、2027/1/2、24/7 是日期與比例），而且看得出是路徑：
+    // / ~ . 開頭、/ 結尾、含 . 或 _，或有一段是三個字以上的小寫字（AI/ML、A/B、iOS/Android 是並列的詞）。
+    if (!/[A-Za-z]/.test(core)) return 0;
+    if ('/~.'.includes(core[0]) || core.endsWith('/') || core.includes('.') || core.includes('_')) return core.length;
+    return core.split('/', 8).some((part) => SP_SEGMENT.test(part)) ? core.length : 0;
   }
-  return spans.map(([start, end]) => masked.slice(Math.max(0, start - 5), end + 5).replace(/\n/g, ' ').replaceAll(SPACING_MASK, '…').trim());
+  if (/[~+#%]/.test(core) || core.includes('..')) return 0;
+  // 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字）；.env 這類點開頭的檔名也算。
+  const cut = core.lastIndexOf('.');
+  if (cut < 0) return 0;
+  if (cut === 0) return /[A-Za-z]/.test(core) ? core.length : 0;
+  return SP_EXT.test(core.slice(cut + 1)) ? core.length : 0;
 }
 
-// 卡片原始碼裡看得到的字：回傳 [{ line, text }]。粗體、連結這類行內標籤前後的字接起來看（兩個行內元素緊鄰並排時不接）；
-// script、style、code、pre、kbd、數學式、引文（blockquote、q）、上下標、屬性值，以及標了 data-verbatim 的元素不看。
-export function spacingGapsInHtml(html) {
+// 把 spans（[起, 迄]，照起點排好）蓋成等長的 \x00。
+function spMasked(text, spans) {
+  const out = [];
+  let at = 0;
+  for (const [from, hi] of spans) {
+    if (hi <= at) continue;
+    const lo = Math.max(from, at);
+    out.push(text.slice(at, lo), '\x00'.repeat(hi - lo));
+    at = hi;
+  }
+  out.push(text.slice(at));
+  return out.join('');
+}
+
+// { masked, points }：points 是每一處交界 [起點, 長度, 該插入空白的位置]。
+// hide：另外不看的 [起, 迄]。allow：放行的片段，出現的地方（連同它前後緊貼的交界）都不算。
+export function spacingPoints(text, hide = [], allow = []) {
+  const half = (value) => String(value).replace(SP_FULLWIDTH, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+  let masked = half(text);
+  let spans = hide.map((span) => [span[0], span[1]]);
+  for (const raw of allow) {
+    const piece = half(raw);
+    let at = piece ? masked.indexOf(piece) : -1;
+    while (at >= 0) {
+      spans.push([at, at + piece.length]);
+      at = masked.indexOf(piece, at + piece.length);
+    }
+  }
+  let fence = null;
+  for (const match of masked.matchAll(SP_FENCE)) {
+    if (fence === null) fence = [match[1], match.index];
+    else if (match[1] === fence[0]) {
+      spans.push([fence[1], match.index + match[0].length]);
+      fence = null;
+    }
+  }
+  if (fence !== null) spans.push([fence[1], masked.length]);
+  for (const match of masked.matchAll(SP_QUOTE_LINE)) spans.push([match.index, match.index + match[0].length]);
+  if (spans.length) masked = spMasked(masked, spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  spans = [];
+  for (const match of masked.matchAll(SP_SPANS)) spans.push([match.index, match.index + match[0].length]);
+  if (spans.length) masked = spMasked(masked, spans);
+  spans = [];
+  for (const match of masked.matchAll(SP_CHUNK)) {
+    const size = spExempt(match[0]);
+    if (!size) continue;
+    let lo = match.index;
+    if (masked[lo] === '.' && lo) {
+      // 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
+      const floor = Math.max(0, lo - 40);
+      while (lo > floor && SP_STEM.test(masked[lo - 1])) lo -= 1;
+    }
+    spans.push([lo, match.index + size]);
+  }
+  if (spans.length) masked = spMasked(masked, spans);
+  const points = [];
+  for (const match of masked.matchAll(SP_GAP)) {
+    const at = match.index;
+    const size = match[1].length;
+    points.push([at, size, masked[at] > '\u2fff' ? at + 1 : at + size - 1]);
+  }
+  return { masked, points };
+}
+
+function spSnippets(text, masked, points) {
   const found = [];
+  const end = masked.length;
+  const open = (ch) => !SP_SPACE.test(ch) && !SP_STOP.includes(ch);
+  let seenTo = 0;
+  for (const [at, size] of points) {
+    if (at < seenTo) continue;
+    let lo = at;
+    let hi = at + size;
+    while (lo > seenTo && at - lo < 5 && open(masked[lo - 1])) lo -= 1;
+    while (hi < end && hi - at < 7 && open(masked[hi])) hi += 1;
+    while (hi < end && hi - at < 24 && SP_ALNUM.test(masked[hi])) hi += 1; // 把這個英文詞或數字列完，緊接的中文字一起列
+    let stars = hi;
+    while (stars < end && stars - hi < 3 && masked[stars] === '*') stars += 1; // 粗體記號後面緊接的中文字也一起列
+    if (stars < end && masked[stars] >= '\u3400' && masked[stars] <= '\u9fff') hi = stars + 1;
+    // 不切在代理對（表情符號這類佔兩個位置的字）中間
+    if (lo > 0 && /[\udc00-\udfff]/.test(text[lo]) && /[\ud800-\udbff]/.test(text[lo - 1])) lo += 1;
+    if (hi < end && /[\udc00-\udfff]/.test(text[hi]) && /[\ud800-\udbff]/.test(text[hi - 1])) hi -= 1;
+    found.push([at, text.slice(lo, hi)]);
+    seenTo = hi;
+  }
+  return found;
+}
+
+// [[位置, 前後一小段原文]]：擠在一起的幾個交界（「用AI做圖」）合成一處。
+export function spacingGaps(text, hide = [], allow = []) {
+  const source = String(text);
+  const { masked, points } = spacingPoints(source, hide, allow);
+  return spSnippets(source, masked, points);
+}
+
+function spInsert(text, cuts) {
+  const out = [];
+  let last = 0;
+  for (const cut of cuts) {
+    out.push(text.slice(last, cut));
+    last = cut;
+  }
+  out.push(text.slice(last));
+  return out.join(' ');
+}
+
+// { text, count }：只在該報的交界插入一個半形空白，其他字元不動。
+export function spacingFix(text, hide = [], allow = []) {
+  const source = String(text);
+  const { points } = spacingPoints(source, hide, allow);
+  return { text: spInsert(source, points.map((point) => point[2])), count: points.length };
+}
+
+// 最多列 SP_SHOWN 處，其餘寫「還有 N 處」。
+export function spacingListed(spots, joiner = '、') {
+  const more = spots.length - SP_SHOWN;
+  return spots.slice(0, SP_SHOWN).join(joiner) + (more > 0 ? `…還有 ${more} 處` : '');
+}
+
+// 放行參數 [[片段, 理由]] → { fine: 放行的片段, wrong: 說不通的參數 }。片段或理由是空的不放行。
+export function spacingAllowances(pairs) {
+  const fine = [];
+  const wrong = [];
+  for (const [piece, reason] of pairs) {
+    const named = piece && String(piece).trim();
+    if (named && reason && String(reason).trim()) fine.push(String(piece));
+    else wrong.push(named ? `「${piece}」的放行理由是空的` : '放行參數沒有寫片段');
+  }
+  return { fine, wrong };
+}
+
+// ---- HTML ----
+// 看得到的字：粗體、連結這類行內標籤前後的字接起來看（兩個行內元素緊鄰並排時不接）。
+// 不看的：script、style、textarea（當原始文字，只找它自己的結束標籤）、code、pre、kbd、samp、var、上下標、math、
+// 引文（blockquote、q）、template、noscript、註解、屬性值，以及標了 data-verbatim 或 data-spacing-ignore 的元素
+// （值寫 false 不算）、aria-hidden="true" 的裝飾字（圖示字型）、class 有 katex、mathjax、math、formula、code、verbatim 這幾個完整名稱的元素。
+// 沒寫結束標籤的 <p>、<li>、<td> 遇到下一個同層元素就收掉；略過中的元素遇到外層的結束標籤也收掉。
+const words = (list) => new Set(list.split(' '));
+const SP_INLINE = words('a abbr b bdi bdo cite del dfn em font i ins mark s small span strong u');
+const SP_SKIP = words('script style code pre kbd samp var sub sup math textarea blockquote q template noscript');
+const SP_SKIP_INLINE = words('code kbd samp var sub sup q');
+const SP_RAW = { script: /<\/script(?![A-Za-z0-9:-])/gi, style: /<\/style(?![A-Za-z0-9:-])/gi, textarea: /<\/textarea(?![A-Za-z0-9:-])/gi };
+const SP_VOID = words('area base br col embed hr img input link meta param source track wbr');
+const SP_SKIP_CLASSES = words('katex mathjax math formula code verbatim');
+const SP_OPT_OUT = ['data-verbatim', 'data-spacing-ignore'];
+const SP_TOKEN = /<!--[\s\S]*?(?:-->|$)|<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>|[^<]+|</y;
+const SP_ATTR = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+const SP_ENTITY = /&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g;
+const SP_NAMED = { nbsp: '\u00a0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const SP_CLOSES_P = words('address article aside blockquote details div dl dd dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 '
+  + 'header hr li main nav ol p pre section table ul');
+const SP_SIBLINGS = { li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], td: ['td', 'th'], th: ['td', 'th'], tr: ['tr'], option: ['option'] };
+const SP_SCOPE = words('ul ol dl table select button template');
+const SP_P_SCOPE = words('td th table button template');
+
+// 這個開始標籤是不是把整個元素標成不看。
+function spMarked(name, attrs) {
+  if (SP_SKIP.has(name)) return true;
+  const low = attrs.toLowerCase();
+  if (!low.includes('class') && !low.includes('data-') && !low.includes('aria-hidden')) return false;
+  for (const match of attrs.matchAll(SP_ATTR)) {
+    const key = match[1].toLowerCase();
+    const value = match[2] ?? match[3] ?? match[4] ?? '';
+    if (SP_OPT_OUT.includes(key) && value.trim().toLowerCase() !== 'false') return true;
+    if (key === 'aria-hidden' && value.trim().toLowerCase() === 'true') return true;
+    if (key === 'class' && value.toLowerCase().split(/\s+/).some((word) => SP_SKIP_CLASSES.has(word)
+      || word.startsWith('katex-') || word.startsWith('mjx-') || word.startsWith('mathjax'))) return true;
+  }
+  return false;
+}
+
+function spEntity(entity) {
+  const body = entity.slice(1, -1);
+  if (body[0] !== '#') return Object.hasOwn(SP_NAMED, body) ? SP_NAMED[body] : entity;
+  const code = /^#[xX]/.test(body) ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+  if (!(code > 0 && code <= 0x10ffff) || (code >= 0xd800 && code <= 0xdfff)) return entity;
+  return String.fromCodePoint(code);
+}
+
+// [換掉字元參照的文字, 每個字在原始碼裡的位置；沒有參照時是 null]
+function spDecoded(token) {
+  if (!token.includes('&')) return [token, null];
+  const out = [];
+  const places = [];
+  let last = 0;
+  for (const match of token.matchAll(SP_ENTITY)) {
+    const plain = spEntity(match[0]);
+    if (plain === match[0]) continue;
+    out.push(token.slice(last, match.index));
+    for (let i = last; i < match.index; i += 1) places.push(i);
+    out.push(plain);
+    for (let i = 0; i < plain.length; i += 1) places.push(match.index);
+    last = match.index + match[0].length;
+  }
+  out.push(token.slice(last));
+  for (let i = last; i <= token.length; i += 1) places.push(i);
+  return [out.join(''), places];
+}
+
+// 第一個大於 value 的位置（list 由小到大）。
+function spUpper(list, value) {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid] <= value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+// { gaps: [{ line, text }], cuts: 該插入空白的原始碼位置, unclosed: 一路沒關到檔尾的略過元素 { line, name } 或 null }
+export function spacingHtmlScan(html, allow = []) {
+  const source = String(html);
+  const breaks = [];
+  for (let at = source.indexOf('\n'); at >= 0; at = source.indexOf('\n', at + 1)) breaks.push(at);
+  const lineOf = (offset) => spUpper(breaks, offset - 1) + 1;
+  const gaps = [];
+  const cuts = [];
   let pieces = [];
-  let firstLine = 1;
-  const skipping = [];
+  const stack = [];
+  const opened = new Map();
+  let skipping = 0;
   let justClosed = false;
+
   const flush = () => {
-    for (const text of spacingGapsInText(pieces.join(''))) found.push({ line: firstLine, text });
+    if (!pieces.length) return;
+    const text = pieces.map((piece) => piece[0]).join('');
+    const { masked, points } = spacingPoints(text, [], allow);
+    if (points.length) {
+      const starts = [];
+      let at = 0;
+      for (const piece of pieces) {
+        starts.push(at);
+        at += piece[0].length;
+      }
+      // joined 文字第 index 個字在原始碼的位置；after 是這個字的後面。
+      const place = (index, after) => {
+        const k = spUpper(starts, index) - 1;
+        const [, begin, places] = pieces[k];
+        const local = index - starts[k] + (after ? 1 : 0);
+        return begin + (places ? places[local] : local);
+      };
+      const first = new Map();
+      for (const [start, size] of points) { // 空白補在中文字那一側
+        const spot = masked[start] > '\u2fff' ? place(start, true) : place(start + size - 1, false);
+        cuts.push(spot);
+        first.set(start, spot);
+      }
+      for (const [start, snippet] of spSnippets(text, masked, points)) {
+        gaps.push({ line: lineOf(first.get(start)), text: snippet.replace(/\n/g, ' ') });
+      }
+    }
     pieces = [];
   };
-  for (const match of html.matchAll(SPACING_TOKEN)) {
-    const closing = match[1];
+  const push = (name, skipped, at) => {
+    stack.push([name, skipped, at]);
+    opened.set(name, (opened.get(name) || 0) + 1);
+  };
+  // 收掉 stack[depth:]；回傳裡面有沒有區塊層級的元素。
+  const popTo = (depth) => {
+    let block = false;
+    while (stack.length > depth) {
+      const [name, skipped] = stack.pop();
+      opened.set(name, opened.get(name) - 1);
+      skipping -= skipped;
+      block = block || (!SP_INLINE.has(name) && !SP_SKIP_INLINE.has(name));
+    }
+    return block;
+  };
+  const nearest = (names, scope) => {
+    for (let index = stack.length - 1; index >= 0; index -= 1) {
+      if (names.includes(stack[index][0])) return index;
+      if (scope.has(stack[index][0])) return null;
+    }
+    return null;
+  };
+  const skipRaw = (name, from) => {
+    const close = SP_RAW[name];
+    close.lastIndex = from;
+    const hit = close.exec(source);
+    return hit ? hit.index : source.length;
+  };
+
+  let pos = 0;
+  while (pos < source.length) {
+    SP_TOKEN.lastIndex = pos;
+    const match = SP_TOKEN.exec(source);
+    const start = pos;
+    pos = SP_TOKEN.lastIndex;
     const name = (match[2] || '').toLowerCase();
-    const attrs = match[3] || '';
     if (!name) {
-      let token = match[0];
-      if (token.startsWith('<!--')) continue;
-      if (!skipping.length) {
-        if (!pieces.length) {
-          const lead = token.length - token.trimStart().length;
-          firstLine = html.slice(0, match.index + lead).split('\n').length;
-        }
-        for (const [entity, plain] of Object.entries(SPACING_ENTITY)) token = token.replaceAll(entity, plain);
-        pieces.push(token);
+      const token = match[0];
+      if (!token.startsWith('<!--') && !skipping) {
+        const [decoded, places] = spDecoded(token);
+        pieces.push([decoded, start, places]);
         justClosed = false;
       }
       continue;
     }
-    const selfClosed = attrs.trimEnd().endsWith('/') || SPACING_VOID.has(name);
-    if (skipping.length) {
-      if (name === skipping[skipping.length - 1]) {
-        if (closing) skipping.pop();
-        else if (!selfClosed) skipping.push(name);
+    if (match[1]) {
+      if (!opened.get(name)) {
+        if (!skipping && !SP_INLINE.has(name)) flush();
+        continue;
+      }
+      const depth = nearest([name], new Set());
+      const wasSkipping = skipping;
+      const closedSkip = stack[depth][1];
+      const block = popTo(depth);
+      if (block && !(wasSkipping && skipping)) flush();
+      justClosed = SP_INLINE.has(name) && !wasSkipping && !closedSkip;
+      continue;
+    }
+    const attrs = match[3] || '';
+    const isVoid = SP_VOID.has(name) || attrs.trimEnd().endsWith('/');
+    let implied = null;
+    if (SP_CLOSES_P.has(name) && opened.get('p')) implied = nearest(['p'], SP_P_SCOPE);
+    if (implied === null && Object.hasOwn(SP_SIBLINGS, name) && SP_SIBLINGS[name].some((other) => opened.get(other))) {
+      implied = nearest(SP_SIBLINGS[name], name === 'td' || name === 'th' ? new Set([...SP_SCOPE, 'tr']) : SP_SCOPE);
+    }
+    if (implied !== null) {
+      popTo(implied);
+      if (!skipping) flush();
+    }
+    if (skipping) {
+      if (!isVoid) {
+        push(name, 0, start);
+        if (Object.hasOwn(SP_RAW, name)) pos = skipRaw(name, pos);
       }
       continue;
     }
-    const classes = SPACING_CLASS.exec(attrs);
-    const marked = /\bdata-verbatim\b/i.test(attrs) || (classes && SPACING_SKIP_CLASS.test(classes[1] || classes[2] || classes[3] || ''));
-    if (!closing && !selfClosed && (SPACING_SKIP.has(name) || marked)) {
-      skipping.push(name);
-      if (SPACING_INLINE.has(name) || SPACING_SKIP_INLINE.has(name)) pieces.push(SPACING_MASK);  // 行內的略過段：前後的字不要接在一起
+    if (!isVoid && spMarked(name, attrs)) {
+      push(name, 1, start);
+      skipping += 1;
+      if (SP_INLINE.has(name) || SP_SKIP_INLINE.has(name)) pieces.push(['\x00', start, null]); // 行內的略過段：前後的字不要接在一起
       else flush();
+      if (Object.hasOwn(SP_RAW, name)) pos = skipRaw(name, pos);
       continue;
     }
     if (name === 'wbr') continue;
-    if (!SPACING_INLINE.has(name) || (justClosed && !closing)) flush();
-    justClosed = Boolean(closing) && SPACING_INLINE.has(name);
+    if (!SP_INLINE.has(name) || justClosed) flush();
+    justClosed = false;
+    if (!isVoid) push(name, 0, start);
   }
   flush();
-  return found;
+  const open = stack.find((entry) => entry[1]);
+  return { gaps, cuts: cuts.sort((a, b) => a - b), unclosed: open ? { line: lineOf(open[2]), name: open[0] } : null };
 }
 
-export function spacingWarning(gaps, shown = 30) {
+// { html, count }：只在文字節點裡該報的交界插入一個半形空白，標籤、屬性與其他位元組不動。
+export function spacingHtmlFix(html, allow = []) {
+  const source = String(html);
+  const { cuts } = spacingHtmlScan(source, allow);
+  return { html: spInsert(source, cuts), count: cuts.length };
+}
+// ==== spacing-core end ====
+
+// 一段給人看的文字裡該補空白的每一處（前後一小段原文）。
+export function spacingGapsInText(text, allow = []) {
+  return spacingGaps(text, [], allow).map((gap) => gap[1]);
+}
+
+// 卡片原始碼裡看得到的字：回傳 [{ line, text }]，line 是交界所在行。
+export function spacingGapsInHtml(html, allow = []) {
+  return spacingHtmlScan(html, allow).gaps;
+}
+
+// 還有緊貼處就不能匯出：這一行說有幾處、在哪裡、怎麼補、怎麼放行。
+export function spacingProblem(gaps) {
   const spots = gaps.map((gap) => (typeof gap === 'string' ? `「${gap}」` : `第 ${gap.line} 行「${gap.text}」`));
-  const more = spots.length > shown ? `…（只列前 ${shown} 處）` : '';
-  return `中文和英文、數字之間沒有半形空白：${spots.length} 處：${spots.slice(0, shown).join('；')}${more}`
-    + '（自己寫的字補上空白；使用者逐字給的標題與引文不改，在那個元素加 data-verbatim；程式碼、網址、檔名、帳號不用改）';
+  return `中文和英文、數字之間沒有半形空白：${spots.length} 處：${spacingListed(spots, '；')}`
+    + '（自己寫的字加 --fix-spacing 自動補；使用者逐字給的標題與引文不改，在那個元素加 data-verbatim 或 data-spacing-ignore；'
+    + '確定要留的加 --allow-spacing 片段 理由）';
 }
 
-export function scanSource(html) {
+// allowSpacing：--allow-spacing 放行的片段。
+export function scanSource(html, { allowSpacing = [] } = {}) {
   const problems = [];
   const warnings = [];
   const source = stripComments(html);
@@ -5270,8 +5661,11 @@ export function scanSource(html) {
   if (/fonts\.(googleapis|gstatic)\.com/i.test(source)) {
     warnings.push('還連著 Google Fonts（截圖時網路會被擋，字型改由技能內附檔案載入；可刪掉那行 <link>）');
   }
-  const gaps = spacingGapsInHtml(html);
-  if (gaps.length) warnings.push(spacingWarning(gaps));
+  const spacing = spacingHtmlScan(html, allowSpacing);
+  if (spacing.gaps.length) problems.push(spacingProblem(spacing.gaps));
+  if (spacing.unclosed) {
+    warnings.push(`第 ${spacing.unclosed.line} 行的 <${spacing.unclosed.name}> 沒有結束標籤，後面的字都沒檢查中英空白`);
+  }
   return { problems, warnings };
 }
 
@@ -5516,15 +5910,18 @@ export function contrastRatio(a, b) {
 
 // 字後面可能是哪些顏色。layers 由上到下：每層有底色 color、漸層用到的顏色 stops。
 // 走到第一個實色底為止，把上面的半透明層疊回去；漸層在每個點的顏色不一定，所以每個色標都算一種可能。
-// 碰到圖片、認不得的顏色寫法，或整疊都沒有實色底，回 null（判斷不了就不提醒）。
+// 每個色標都不透明的漸層也算底（它把下面蓋住了）。碰到圖片、認不得的顏色寫法，或整疊都沒有實色底，回 null（判斷不了就不提醒）。
 export function backdropColours(layers) {
   const above = [];
   for (const layer of layers || []) {
     if (layer.picture || layer.unknown) return null;
     above.push(layer);
-    if (!layer.color || layer.color[3] < OPAQUE_ALPHA) continue;
-    let colours = [layer.color.slice(0, 3)];
+    // 每個色標都不透明的漸層把底下整個蓋住：它自己就是底，不再往下找實色
+    const wall = !layer.color?.[3] && layer.stops?.length > 0 && layer.stops.every((stop) => stop[3] >= OPAQUE_ALPHA);
+    if (!wall && (!layer.color || layer.color[3] < OPAQUE_ALPHA)) continue;
+    let colours = wall ? layer.stops.map((stop) => stop.slice(0, 3)) : [layer.color.slice(0, 3)];
     for (const one of above.reverse()) {
+      if (wall && one === layer) continue;
       if (one !== layer && one.color && one.color[3] > 0) colours = colours.map((c) => over(one.color, c));
       const stops = (one.stops || []).filter((stop) => stop[3] > 0);
       if (stops.length) colours = colours.flatMap((c) => [c, ...stops.map((stop) => over(stop, c))]).slice(0, 64);
@@ -6535,15 +6932,15 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/screenshot.mjs" <<'AGENT_LAZYPA
 // 改寫自 Raymond Hou（雷蒙）的 social-cards 截圖腳本，授權 CC BY-NC-SA 4.0；本機加上截圖前檢查、
 // 內附字型離線載入、共用執行環境與瀏覽器選擇，HTML 預設保留。
 //
-// 用法：node scripts/screenshot.mjs <圖卡資料夾> [--handle @帳號] [--size 4:5|1:1] [--check-only] [--clean-html] [--browser <路徑>]
+// 用法：node scripts/screenshot.mjs <圖卡資料夾> [--handle @帳號] [--size 4:5|1:1] [--check-only] [--clean-html] [--browser <路徑>] [--fix-spacing] [--allow-spacing <片段> <理由>]
 
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   collectCardMeasurements, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, loadBackgrounds, loadBundledFonts,
-  otherFileProblems, parseArgs, scanSource, unmatchedFamilies, usage, CARD_SIZES,
+  otherFileProblems, parseArgs, scanSource, spacingHtmlFix, unmatchedFamilies, usage, CARD_SIZES,
 } from './card_checks.mjs';
 import { collectFontUsage, resolveFamilies } from './card_fonts.mjs';
 import { BUNDLED_FACES, FONT_DIR, FONT_SOURCES, buildFontCss, missingFontFiles } from './fonts.mjs';
@@ -6592,8 +6989,16 @@ console.log(handleInfo
   ? `帳號比對：${handleInfo.handle}（來自 ${handleInfo.path}）`
   : '帳號比對：沒有 --handle 也找不到 .handle，只檢查範本佔位字（第一次確認帳號後請寫入 .handle）');
 
+for (const [piece, reason] of opts.allowed) console.log(`中英空白放行：「${piece}」（${reason}）`);
+if (opts.fixSpacing) {
+  for (const file of files) {
+    const fixed = spacingHtmlFix(readFileSync(join(dir, file), 'utf8'), opts.allowSpacing);
+    if (fixed.count) writeFileSync(join(dir, file), fixed.html);
+    console.log(`[${file}] 補了 ${fixed.count} 處半形空白`);
+  }
+}
 for (const file of files) {
-  const { problems, warnings } = scanSource(readFileSync(join(dir, file), 'utf8'));
+  const { problems, warnings } = scanSource(readFileSync(join(dir, file), 'utf8'), { allowSpacing: opts.allowSpacing });
   report.get(file).problems.push(...problems);
   report.get(file).warnings.push(...warnings);
 }
@@ -6861,7 +7266,7 @@ import {
   TEMPLATE_MAIN_COLORS, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, otherFileProblems, outside, overlap, parseArgs,
   parseFontStack, scanSource, templateColorsLeft, unmatchedFamilies,
   LONE_PLACEHOLDER, NEAR_SAME_CONTRAST, UPSCALE_LIMIT, backdropColours, contrastRatio, lowestContrast, upscale,
-  spacingGapsInHtml, spacingGapsInText, spacingWarning,
+  spacingGapsInHtml, spacingGapsInText, spacingListed, spacingProblem,
 } from '../scripts/card_checks.mjs';
 import { aliasKey, collectFontUsage, resolveFamilies } from '../scripts/card_fonts.mjs';
 import { BUNDLED_FACES, FONT_DIR, buildFontCss, missingFontFiles, nearestWeight } from '../scripts/fonts.mjs';
@@ -6906,13 +7311,14 @@ test('主色還是預設範本的顏色只提醒，不算問題；換過色就�
       assert.equal(colorLine(kept).length, 1, `${theme}/${file} 沒換色要提醒`);
       assert.match(colorLine(kept)[0], new RegExp(`${theme} ${color}.*個人風格檔有定義就照它換.*當次指定用預設色就不用理會`));
       // 提醒不會變成問題：問題數和換過色的那一份一樣（擋不擋、結束碼都看問題數）
-      const swapped = scanSource(html.replaceAll('標題', '題目').replaceAll('內文', '文字').replaceAll(color, '#7A3B1D'));
+      const swapped = scanSource(html.replaceAll('標題', '題目').replaceAll('內文', '文字').replaceAll(color, '#7A3B1D').replaceAll('rgba(74,184,151,', 'rgba(122,59,29,'));  // 光暈是同一個顏色的 rgba 寫法，要一起換
       assert.deepEqual(colorLine(swapped), [], `${theme}/${file} 換過色不提醒`);
       assert.deepEqual(kept.problems, swapped.problems);
     }
   }
   assert.deepEqual(templateColorsLeft('<style>.t{color:#e27f2e}</style>'), ['orange-light #E27F2E'], '大小寫不分');
-  assert.deepEqual(templateColorsLeft('<!-- #E27F2E --><style>/* #4AB897 */ .t{color:#E27F2E99}</style>'), [], '註解與更長的色碼不算');
+  assert.deepEqual(templateColorsLeft('<!-- #E27F2E --><style>/* #4AB897 */ .t{color:#E27F2E9}</style>'), [], '註解與別的色碼不算');
+  assert.deepEqual(templateColorsLeft('<style>.t{color:#E27F2E99}</style>'), ['orange-light #E27F2E'], '帶透明度的八碼是同一個顏色');
   assert.deepEqual(colorLine(scanSource('<h1 style="color:#0072CE">指名用的品牌版</h1>')), [], '使用者指名才用的 brand 範本不提醒');
   assert.deepEqual(scanSource('<h1>真正的標題</h1>').warnings, []);
 });
@@ -7335,20 +7741,21 @@ test('字色和底色幾乎相同只提醒；看得見的淡字、有描邊陰�
   assert.match(both[0], /色塊蓋住/);
 });
 
-test('中文字緊貼英文字母或數字只提醒：中英、英中、中數、數中都列出來', () => {
+test('中文字緊貼英文字母或數字會擋匯出：中英、英中、中數、數中都列出來', () => {
   for (const words of ['打開Claude', 'Claude很好', '第3', '3章']) assert.equal(spacingGapsInText(words).length, 1, words);
   assert.deepEqual(spacingGapsInText('用AI做圖卡'), ['用AI做圖卡'], '擠在一起的兩個交界算一處');
   assert.equal(spacingGapsInText('打開Claude Code的設定').length, 2);
   const { problems, warnings } = scanSource('<div class="card"><h1>用AI做圖卡</h1><p>共3步驟</p></div>');
-  assert.deepEqual(problems, [], '只提醒，不擋匯出');
-  const lines = warnings.filter((w) => w.includes('沒有半形空白'));
-  assert.equal(lines.length, 1);
+  assert.deepEqual(warnings, []);
+  const lines = problems.filter((w) => w.includes('沒有半形空白'));
+  assert.equal(lines.length, 1, '沒補就擋（2027-01-02 起）');
   assert.match(lines[0], /2 處/);
   assert.match(lines[0], /第 1 行「用AI做圖卡」/);
-  assert.match(spacingWarning(['甲A', '乙B', '丙C', '丁D'], 3), /只列前 3 處/);
+  assert.match(spacingProblem(Array.from({ length: 33 }, (_, n) => `甲${n}`)), /…還有 3 處/);
+  assert.ok(!spacingListed(['甲A']).includes('還有'));
 });
 
-test('有空白的字、程式碼、網址、檔名、帳號、數學式、引文與屬性值不提醒', () => {
+test('有空白的字、程式碼、網址、檔名、帳號、數學式、引文與屬性值不算', () => {
   for (const words of ['打開 Claude Code 的設定', '第 3 章', '3D 列印、A4 紙、4K 螢幕、H3 模型、MP4 檔、1080p 畫質',
     '「AI」很強（GPT）好，Claude。', '到https://example.com/a看', '寄到me@example.com即可', '改report.html再跑',
     '放在assets/fonts/裡', '用`npm install`安裝', '算$x^2+1$的值', '標籤#AI工具 帳號@someone', '色碼#E27F2E很亮',
@@ -7609,6 +8016,38 @@ test('filled templates pass the checks and export 2x PNG while keeping HTML', { 
     assert.equal(exported.status, 0, exported.stdout + exported.stderr);
     assert.deepEqual(pngSize(join(out, 'cover.png')), [2160, 2700]);
     assert.ok(existsSync(join(out, 'cover.html')), 'HTML 預設保留');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('中英緊貼會擋匯出；--fix-spacing 只補空白後通過；--allow-spacing 要寫理由才放行', { skip }, () => {
+  const { root, out } = setup();
+  try {
+    const cover = join(out, 'cover.html');
+    const original = readFileSync(cover, 'utf8');
+    const crowded = original.replace('三個步驟，', '用AI做3個步驟，');
+    assert.notEqual(crowded, original);
+    writeFileSync(cover, crowded);
+    const blocked = run([out, '--check-only']);
+    assert.equal(blocked.status, 1, blocked.stdout + blocked.stderr);
+    assert.match(blocked.stdout, /沒有半形空白：1 處：第 \d+ 行「用AI做3個步驟」/);
+    assert.match(blocked.stdout, /RESULT=FAIL/);
+    assert.equal(readFileSync(cover, 'utf8'), crowded, '沒加 --fix-spacing 不改檔');
+
+    const empty = run([out, '--check-only', '--allow-spacing', '用AI做3個步驟', '']);
+    assert.equal(empty.status, 2, empty.stdout + empty.stderr);
+    assert.match(empty.stderr, /放行理由是空的/);
+
+    const allowed = run([out, '--check-only', '--allow-spacing', '用AI做3個步驟', '活動名稱，主辦單位指定寫法']);
+    assert.equal(allowed.status, 0, allowed.stdout + allowed.stderr);
+    assert.match(allowed.stdout, /中英空白放行：「用AI做3個步驟」（活動名稱，主辦單位指定寫法）/);
+
+    const fixed = run([out, '--check-only', '--fix-spacing']);
+    assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+    assert.match(fixed.stdout, /\[cover\.html\] 補了 4 處半形空白/);
+    assert.match(fixed.stdout, /\[content-image\.html\] 補了 0 處半形空白/);
+    assert.equal(readFileSync(cover, 'utf8'), original.replace('三個步驟，', '用 AI 做 3 個步驟，'), '只多出半形空白');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -7922,7 +8361,8 @@ test('all 16 templates, filled in, pass --check-only in every theme without warn
       const out = join(root, `${theme}-swapped`);
       mkdirSync(out);
       for (const name of readdirSync(join(SKILL, 'assets', theme)).filter((f) => f.endsWith('.html'))) {
-        writeFileSync(join(out, name), fill(readFileSync(join(SKILL, 'assets', theme, name), 'utf8'), image).replaceAll(color, '#7A3B1D'));
+        writeFileSync(join(out, name), fill(readFileSync(join(SKILL, 'assets', theme, name), 'utf8'), image).replaceAll(color, '#7A3B1D')
+          .replaceAll('rgba(74,184,151,', 'rgba(122,59,29,'));  // 光暈是同一個顏色的 rgba 寫法，要一起換
       }
       const result = run([out, '--check-only']);
       assert.equal(result.status, 0, `${theme}\n${result.stdout}${result.stderr}`);
@@ -8146,6 +8586,930 @@ test('an export never replaces a picture it did not make', { skip }, () => {
   }
 });
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_SCREENSHOT_INTEGRATION_TEST_MJS_57E5E39441
+
+# social-cards/tests/spacing-core.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/tests/spacing-core.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/tests/spacing-core.test.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_SPACING_CORE_TEST_MJS_DC3B127E79'
+// 中英空白共用核心（Node 版）：和各技能 Python 檢查同一張案例表、結果逐項相同；核心用雜湊核對；長而沒有空白的輸入不會卡住。
+// 案例表或核心要改時，每個技能的那一份一起改。執行：node --test tests/
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  SP_SHOWN, parseArgs, scanSource, spacingAllowances, spacingFix, spacingGaps, spacingGapsInHtml, spacingGapsInText, spacingHtmlFix,
+  spacingHtmlScan, spacingListed, spacingProblem, templateColorsLeft, LONE_PLACEHOLDER, lowestContrast,
+} from '../scripts/card_checks.mjs';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'card_checks.mjs');
+const CORE_SHA256 = '699f5c0f7a7186c152acacafde1a9ea2047e3c2cf5cd77395a4546ce82eeca1e';
+// [輸入, 該列出的片段, 補好空白的結果]
+const TEXT_CASES = [
+[
+"我們用AI做圖",
+[
+"我們用AI做圖"
+],
+"我們用 AI 做圖"
+],
+[
+"Claude很好用",
+[
+"Claude很好用"
+],
+"Claude 很好用"
+],
+[
+"第3章",
+[
+"第3章"
+],
+"第 3 章"
+],
+[
+"共3堂課",
+[
+"共3堂課"
+],
+"共 3 堂課"
+],
+[
+"我們用 AI 做圖，第 3 章",
+[],
+"我們用 AI 做圖，第 3 章"
+],
+[
+"用3D列印",
+[
+"用3D列印"
+],
+"用 3D 列印"
+],
+[
+"買A4紙",
+[
+"買A4紙"
+],
+"買 A4 紙"
+],
+[
+"看1080p影片",
+[
+"看1080p影片"
+],
+"看 1080p 影片"
+],
+[
+"これはAIです",
+[],
+"これはAIです"
+],
+[
+"報名到3/31止，1/15開課，24/7客服",
+[
+"報名到3/31止",
+"1/15開課",
+"24/7客服"
+],
+"報名到 3/31 止，1/15 開課，24/7 客服"
+],
+[
+"有3/4的人用AI/ML工具",
+[
+"有3/4的人用AI",
+"/ML工具"
+],
+"有 3/4 的人用 AI/ML 工具"
+],
+[
+"2027/1/2開課",
+[
+"27/1/2開課"
+],
+"2027/1/2 開課"
+],
+[
+"下午3:30開始",
+[
+"下午3",
+"30開始"
+],
+"下午 3:30 開始"
+],
+[
+"時速60km/h的車",
+[
+"時速60km/h的"
+],
+"時速 60km/h 的車"
+],
+[
+"#AI工具用AI做圖第3章都沒空白",
+[
+"工具用AI做圖第3章"
+],
+"#AI工具用 AI 做圖第 3 章都沒空白"
+],
+[
+"#AI工具 很好用",
+[],
+"#AI工具 很好用"
+],
+[
+"排名#1的AI工具用AI做圖",
+[
+"的AI工具用AI做"
+],
+"排名#1的 AI 工具用 AI 做圖"
+],
+[
+"追蹤@arry老師用AI",
+[
+"老師用AI"
+],
+"追蹤@arry老師用 AI"
+],
+[
+"原價$3000的AI課，早鳥$2000起",
+[
+"價$3000的AI課",
+"鳥$2000起"
+],
+"原價$3000 的 AI 課，早鳥$2000 起"
+],
+[
+"$x^2+1$是算式",
+[],
+"$x^2+1$是算式"
+],
+[
+"用\\(x_1\\)算",
+[],
+"用\\(x_1\\)算"
+],
+[
+"請到example.com報名",
+[],
+"請到example.com報名"
+],
+[
+"請到www.example.com報名",
+[],
+"請到www.example.com報名"
+],
+[
+"到https://example.com/a?b=1報名",
+[],
+"到https://example.com/a?b=1報名"
+],
+[
+"寄到amy@example.com就好",
+[],
+"寄到amy@example.com就好"
+],
+[
+"放在scripts/run.py裡面",
+[],
+"放在scripts/run.py裡面"
+],
+[
+"放在drive/quotes/底下",
+[],
+"放在drive/quotes/底下"
+],
+[
+"放在~/Documents/a.txt裡",
+[],
+"放在~/Documents/a.txt裡"
+],
+[
+"在knowledge/REPOS裡",
+[],
+"在knowledge/REPOS裡"
+],
+[
+"看report.md裡",
+[],
+"看report.md裡"
+],
+[
+"看報告v2.md裡",
+[],
+"看報告v2.md裡"
+],
+[
+"放在第3章.md裡",
+[],
+"放在第3章.md裡"
+],
+[
+"在.env裡",
+[],
+"在.env裡"
+],
+[
+"用Node.js寫",
+[],
+"用Node.js寫"
+],
+[
+"他說「用AI做圖」很快",
+[],
+"他說「用AI做圖」很快"
+],
+[
+"他說『用AI做圖』很快",
+[],
+"他說『用AI做圖』很快"
+],
+[
+"他說\"用AI做圖\"很快",
+[
+"他說\"用AI做圖\"很快"
+],
+"他說\"用 AI 做圖\"很快"
+],
+[
+"他說“用AI做圖”很快",
+[
+"他說“用AI做圖”很快"
+],
+"他說“用 AI 做圖”很快"
+],
+[
+"用**Zoom**上課",
+[
+"用**Zoom**上"
+],
+"用 **Zoom** 上課"
+],
+[
+"先用**GTD**整理",
+[
+"先用**GTD**整"
+],
+"先用 **GTD** 整理"
+],
+[
+"`用AI`做圖",
+[],
+"`用AI`做圖"
+],
+[
+"{{name}}好，{title}好",
+[],
+"{{name}}好，{title}好"
+],
+[
+"〔？用AI〕聽不清",
+[],
+"〔？用AI〕聽不清"
+],
+[
+"<!-- 用AI -->好",
+[],
+"<!-- 用AI -->好"
+],
+[
+"> 對方說用AI做圖\n我回用AI做圖",
+[
+"我回用AI做圖"
+],
+"> 對方說用AI做圖\n我回用 AI 做圖"
+],
+[
+"```\n用AI\n```\n外面用AI",
+[
+"外面用AI"
+],
+"```\n用AI\n```\n外面用 AI"
+],
+[
+"費用是１，２００元",
+[
+"費用是１",
+"２００元"
+],
+"費用是 １，２００ 元"
+],
+[
+"我們用ＡＩ做圖",
+[
+"我們用ＡＩ做圖"
+],
+"我們用 ＡＩ 做圖"
+],
+[
+"第３章",
+[
+"第３章"
+],
+"第 ３ 章"
+],
+[
+"我們用\nAI做圖",
+[
+"AI做圖"
+],
+"我們用\nAI 做圖"
+],
+[
+"第一行\n第二行用AI",
+[
+"第二行用AI"
+],
+"第一行\n第二行用 AI"
+]
+];
+const HTML_CASES = [
+[
+"<p>我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p>我們用 AI 做圖</p>",
+null
+],
+[
+"<p>我們用<b>AI</b>做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p>我們用 <b>AI</b> 做圖</p>",
+null
+],
+[
+"<a href=\"x\">Claude Code</a>的設定",
+[
+[
+1,
+"Code的設定"
+]
+],
+"<a href=\"x\">Claude Code</a> 的設定",
+null
+],
+[
+"<p>我們用<span class=\"hl\">AI</span>做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p>我們用 <span class=\"hl\">AI</span> 做圖</p>",
+null
+],
+[
+"<span class=\"num\">01</span>打開設定",
+[
+[
+1,
+"01打開設定"
+]
+],
+"<span class=\"num\">01</span> 打開設定",
+null
+],
+[
+"<span>01</span><span>打開設定</span>",
+[],
+"<span>01</span><span>打開設定</span>",
+null
+],
+[
+"<title>用AI做圖</title>",
+[
+[
+1,
+"用AI做圖"
+]
+],
+"<title>用 AI 做圖</title>",
+null
+],
+[
+"<p>我們用<br>AI做圖</p>",
+[
+[
+1,
+"AI做圖"
+]
+],
+"<p>我們用<br>AI 做圖</p>",
+null
+],
+[
+"<script>for(i=0;i<n;i++){}</script><p>我們用AI做圖</p><p>第3章</p>",
+[
+[
+1,
+"我們用AI做圖"
+],
+[
+1,
+"第3章"
+]
+],
+"<script>for(i=0;i<n;i++){}</script><p>我們用 AI 做圖</p><p>第 3 章</p>",
+null
+],
+[
+"<script>var s=\"<script>x<\\/script>\";</script><p>我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<script>var s=\"<script>x<\\/script>\";</script><p>我們用 AI 做圖</p>",
+null
+],
+[
+"<style>a>b{color:red}</style><p>第3章</p>",
+[
+[
+1,
+"第3章"
+]
+],
+"<style>a>b{color:red}</style><p>第 3 章</p>",
+null
+],
+[
+"<textarea>a<b</textarea><p>用AI</p>",
+[
+[
+1,
+"用AI"
+]
+],
+"<textarea>a<b</textarea><p>用 AI</p>",
+null
+],
+[
+"<p data-verbatim>原文用AI<p>我們用AI做圖<p>第3章",
+[
+[
+1,
+"我們用AI做圖"
+],
+[
+1,
+"第3章"
+]
+],
+"<p data-verbatim>原文用AI<p>我們用 AI 做圖<p>第 3 章",
+null
+],
+[
+"<ul><li data-verbatim>原文AI工具<li>我們用AI做圖</ul><p>第3章</p>",
+[
+[
+1,
+"我們用AI做圖"
+],
+[
+1,
+"第3章"
+]
+],
+"<ul><li data-verbatim>原文AI工具<li>我們用 AI 做圖</ul><p>第 3 章</p>",
+null
+],
+[
+"<p>執行<code>npm</p><p>我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p>執行<code>npm</p><p>我們用 AI 做圖</p>",
+null
+],
+[
+"<p>H<sub>2O是水</p><p>我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p>H<sub>2O是水</p><p>我們用 AI 做圖</p>",
+null
+],
+[
+"<p>他說<q>好</p><p>我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p>他說<q>好</p><p>我們用 AI 做圖</p>",
+null
+],
+[
+"<p>用<code>npm</code>安裝AI工具</p>",
+[
+[
+1,
+"安裝AI工具"
+]
+],
+"<p>用<code>npm</code>安裝 AI 工具</p>",
+null
+],
+[
+"<pre>用AI</pre><blockquote>用AI</blockquote><q>用AI</q><kbd>用AI</kbd>",
+[],
+"<pre>用AI</pre><blockquote>用AI</blockquote><q>用AI</q><kbd>用AI</kbd>",
+null
+],
+[
+"<div class=\"promo-code\">輸入折扣碼享8折，限AI課程</div>",
+[
+[
+1,
+"輸入折扣碼享8折"
+],
+[
+1,
+"限AI課程"
+]
+],
+"<div class=\"promo-code\">輸入折扣碼享 8 折，限 AI 課程</div>",
+null
+],
+[
+"<section class=\"code-of-conduct\"><p>第3條</p></section>",
+[
+[
+1,
+"第3條"
+]
+],
+"<section class=\"code-of-conduct\"><p>第 3 條</p></section>",
+null
+],
+[
+"<div class=\"math-note\">第3章說明用AI</div>",
+[
+[
+1,
+"第3章說明用AI"
+]
+],
+"<div class=\"math-note\">第 3 章說明用 AI</div>",
+null
+],
+[
+"<div class=\"codeblock\">用AI做圖</div>",
+[
+[
+1,
+"用AI做圖"
+]
+],
+"<div class=\"codeblock\">用 AI 做圖</div>",
+null
+],
+[
+"<div class=\"code\">用AI</div><span class=\"katex\">第3章</span><span class=\"katex-display\">第3章</span><div class=\"hl verbatim\">用AI</div>",
+[],
+"<div class=\"code\">用AI</div><span class=\"katex\">第3章</span><span class=\"katex-display\">第3章</span><div class=\"hl verbatim\">用AI</div>",
+null
+],
+[
+"<p data-verbatim=\"false\">我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p data-verbatim=\"false\">我們用 AI 做圖</p>",
+null
+],
+[
+"<p title=\"not data-verbatim\">我們用AI做圖</p>",
+[
+[
+1,
+"我們用AI做圖"
+]
+],
+"<p title=\"not data-verbatim\">我們用 AI 做圖</p>",
+null
+],
+[
+"<h1 data-verbatim>用AI做圖卡</h1>",
+[],
+"<h1 data-verbatim>用AI做圖卡</h1>",
+null
+],
+[
+"<h1 data-spacing-ignore>用AI做圖卡</h1>",
+[],
+"<h1 data-spacing-ignore>用AI做圖卡</h1>",
+null
+],
+[
+"<h1 DATA-SPACING-IGNORE=\"\">用AI做圖卡</h1>",
+[],
+"<h1 DATA-SPACING-IGNORE=\"\">用AI做圖卡</h1>",
+null
+],
+[
+"<p>我們用&#x41;I做圖 第&#51;章</p>",
+[
+[
+1,
+"我們用AI做圖"
+],
+[
+1,
+"第3章"
+]
+],
+"<p>我們用 &#x41;I 做圖 第 &#51; 章</p>",
+null
+],
+[
+"<p>&#29992;AI做圖</p>",
+[
+[
+1,
+"用AI做圖"
+]
+],
+"<p>&#29992; AI 做圖</p>",
+null
+],
+[
+"<p>若a&lt;b則用AI</p>",
+[
+[
+1,
+"若a<b則用AI"
+]
+],
+"<p>若 a&lt;b 則用 AI</p>",
+null
+],
+[
+"<p>用&nbsp;AI&nbsp;做圖</p>",
+[],
+"<p>用&nbsp;AI&nbsp;做圖</p>",
+null
+],
+[
+"<html>\n<p>\n第一行沒事\n第二行沒事\n第五行有第3章\n</p>",
+[
+[
+5,
+"第五行有第3章"
+]
+],
+"<html>\n<p>\n第一行沒事\n第二行沒事\n第五行有第 3 章\n</p>",
+null
+],
+[
+"<p alt=\"用AI\" title=\"第3章\">好</p><img alt=\"用AI\">",
+[],
+"<p alt=\"用AI\" title=\"第3章\">好</p><img alt=\"用AI\">",
+null
+],
+[
+"<p>他說「用AI做圖」很快，我們用AI</p>",
+[
+[
+1,
+"我們用AI"
+]
+],
+"<p>他說「用AI做圖」很快，我們用 AI</p>",
+null
+],
+[
+"<p>用AI<script>x=1",
+[
+[
+1,
+"用AI"
+]
+],
+"<p>用 AI<script>x=1",
+[
+1,
+"script"
+]
+],
+[
+"<span class=\"mi\" aria-hidden=\"true\">download</span>下載第3版",
+[
+[
+1,
+"下載第3版"
+]
+],
+"<span class=\"mi\" aria-hidden=\"true\">download</span>下載第 3 版",
+null
+],
+[
+"<span aria-hidden=\"false\">第3章</span>",
+[
+[
+1,
+"第3章"
+]
+],
+"<span aria-hidden=\"false\">第 3 章</span>",
+null
+]
+];
+// 長而沒有空白的輸入：以前會平方級變慢的樣式
+const LONG_TEXT = ['a', '中', 'a.', '_', '{', '\\(', '中a', '「', '$', '#a', 'a@', '中.md', 'a*中', '/'];
+const LONG_HTML = ['<a ', '<a "', '<li>x', '<b>', '<', '&#x41;', '<p class="a b" data-x>中a'];
+const LIMITS = [[50_000, 200], [2_000_000, 2000]];
+
+const fastest = (call, arg, tries = 3) => {
+  let best = Infinity;
+  for (let i = 0; i < tries && best >= 50; i += 1) {
+    const started = performance.now();
+    call(arg);
+    best = Math.min(best, performance.now() - started);
+  }
+  return best;
+};
+const long = (unit, size) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+
+test('核心和共用的那一份逐字相同', () => {
+  const source = readFileSync(SCRIPT, 'utf8');
+  const [begin, end] = ['// ==== spacing-core begin ====', '// ==== spacing-core end ===='];
+  const block = source.slice(source.indexOf(begin), source.indexOf(end) + end.length);
+  assert.equal(createHash('sha256').update(block, 'utf8').digest('hex'), CORE_SHA256,
+    'spacing-core 改過了；要改就連同 Python 各技能的那一份一起改，並更新這個雜湊');
+});
+
+test('文字案例表：結論、片段與補好的結果都和 Python 各支相同', () => {
+  for (const [text, pieces, fixed] of TEXT_CASES) {
+    assert.deepEqual(spacingGaps(text).map((gap) => gap[1]), pieces, text);
+    assert.deepEqual(spacingGapsInText(text), pieces, text);
+    const result = spacingFix(text);
+    assert.equal(result.text, fixed, text);
+    assert.equal(result.count, fixed.length - text.length, text);
+    assert.deepEqual(spacingGaps(fixed), [], `補完再查要是 0 處：${fixed}`);
+    assert.equal(fixed.replaceAll(' ', ''), text.replaceAll(' ', ''), '只能多出半形空白');
+  }
+});
+
+test('HTML 案例表：行號、片段、補好的結果與沒關上的元素都相同', () => {
+  for (const [source, gaps, fixed, unclosed] of HTML_CASES) {
+    const scan = spacingHtmlScan(source);
+    assert.deepEqual(scan.gaps.map((gap) => [gap.line, gap.text]), gaps, source);
+    assert.deepEqual(scan.unclosed ? [scan.unclosed.line, scan.unclosed.name] : null, unclosed, source);
+    assert.deepEqual(spacingHtmlFix(source), { html: fixed, count: scan.cuts.length }, source);
+    assert.deepEqual(spacingHtmlScan(fixed).gaps, [], `補完再查要是 0 處：${fixed}`);
+    assert.equal(fixed.replaceAll(' ', ''), source.replaceAll(' ', ''), '只能多出半形空白');
+  }
+});
+
+test('F4 <script> 裡的 i<n 不會吃掉後面整份；沒寫結束標籤的 <p>、<li> 與略過中的元素會收掉', () => {
+  assert.equal(spacingGapsInHtml('<script>for(i=0;i<n;i++){}</script><p>我們用AI做圖</p><p>第3章</p>').length, 2);
+  assert.equal(spacingGapsInHtml('<script>el.innerHTML=`<b>${x}</b>`;if(a<b)c();</script><p>我們用AI做圖</p>').length, 1);
+  assert.equal(spacingGapsInHtml('<p data-verbatim>原文用AI<p>我們用AI做圖<p>第3章').length, 2);
+  assert.equal(spacingGapsInHtml('<p>執行<code>npm</p><p>我們用AI做圖</p>').length, 1);
+  const open = scanSource('<p>好</p><script>var a = 1;');
+  assert.ok(open.warnings.some((line) => /第 1 行的 <script> 沒有結束標籤/.test(line)), '後半沒檢查要說一聲');
+});
+
+test('F8 日期、#標籤與 @帳號後面的字、兩個價錢中間的字都要報', () => {
+  assert.deepEqual(spacingGapsInText('報名到3/31止，1/15開課，24/7客服'), ['報名到3/31止', '1/15開課', '24/7客服']);
+  assert.equal(spacingGapsInText('#AI工具用AI做圖第3章都沒空白').length, 1);
+  assert.deepEqual(spacingGapsInText('追蹤@arry老師用AI'), ['老師用AI']);
+  assert.deepEqual(spacingGapsInText('原價$3000的AI課，早鳥$2000起'), ['價$3000的AI課', '鳥$2000起']);
+});
+
+test('F11 F12 F13 class 與 data-verbatim 只認完整名稱、數字字元參照會解、行號是交界所在行', () => {
+  assert.equal(spacingGapsInHtml('<div class="promo-code">輸入折扣碼享8折，限AI課程</div>').length, 2);
+  assert.equal(spacingGapsInHtml('<p data-verbatim="false">我們用AI做圖</p>').length, 1);
+  assert.equal(spacingGapsInHtml('<p title="not data-verbatim">我們用AI做圖</p>').length, 1);
+  assert.deepEqual(spacingGapsInHtml('<h1 data-spacing-ignore>用AI做圖卡</h1><h1 data-verbatim>用AI做圖卡</h1>'), [], '兩個標記名稱都認');
+  assert.deepEqual(spacingGapsInHtml('<p>我們用&#x41;I做圖</p>'), [{ line: 1, text: '我們用AI做圖' }]);
+  assert.deepEqual(spacingGapsInHtml('<html>\n<p>\n第一行沒事\n第二行沒事\n第五行有第3章\n</p>'), [{ line: 5, text: '第五行有第3章' }]);
+});
+
+test('F14 片段不切在表情符號這類代理對中間', () => {
+  for (const text of ['👍👍👍字用AI', '用AI字👍👍👍👍👍', '👍👍字用AI做👍👍👍']) {
+    for (const piece of spacingGapsInText(text)) {
+      assert.ok(!/^[\udc00-\udfff]/.test(piece) && !/[\ud800-\udbff]$/.test(piece), JSON.stringify(piece));
+      assert.ok(piece.isWellFormed?.() ?? true, JSON.stringify(piece));
+    }
+  }
+  assert.deepEqual(spacingGapsInText('👍👍👍字用AI'), ['👍👍字用AI']);
+});
+
+test('全形英數照半形判斷，訊息用原文', () => {
+  assert.deepEqual(spacingGapsInText('共３堂ＡＩ課'), ['共３堂ＡＩ課']);
+});
+
+test('長而沒有空白的輸入：50 KB 0.2 秒內、2 MB 2 秒內（核心與整支檢查的入口 scanSource）', () => {
+  for (const [size, limit] of LIMITS) {
+    for (const unit of LONG_TEXT) {
+      const text = long(unit, size);
+      assert.ok(fastest(spacingGaps, text) < limit, `text ${unit} ${size}`);
+      assert.ok(fastest(spacingFix, text) < limit, `fix ${unit} ${size}`);
+      assert.ok(fastest(spacingHtmlScan, `<p>${text}</p>`) < limit, `html ${unit} ${size}`);
+      assert.ok(fastest(scanSource, `<p>${text}</p>`) < limit, `scanSource ${unit} ${size}`);
+    }
+    for (const unit of LONG_HTML) {
+      assert.ok(fastest(spacingHtmlScan, long(unit, size)) < limit, `html ${unit} ${size}`);
+      assert.ok(fastest(scanSource, long(unit, size)) < limit, `scanSource ${unit} ${size}`);
+    }
+  }
+});
+
+test('還有緊貼處就擋匯出；最多列 30 處，其餘寫還有 N 處', () => {
+  const { problems } = scanSource('<div class="card"><h1>用AI做圖卡</h1><p>共3步驟</p></div>');
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /2 處/);
+  assert.match(problems[0], /--fix-spacing/);
+  assert.match(problems[0], /data-verbatim 或 data-spacing-ignore/);
+  assert.match(problems[0], /--allow-spacing 片段 理由/);
+  const many = Array.from({ length: SP_SHOWN + 5 }, (_, n) => `<p>第${n}章</p>`).join('\n');
+  const line = scanSource(many).problems[0];
+  assert.match(line, /35 處/);
+  assert.ok(line.includes(`第 ${SP_SHOWN} 行「第${SP_SHOWN - 1}章」`) && !line.includes(`第 ${SP_SHOWN + 1} 行`));
+  assert.match(line, /…還有 5 處/);
+  assert.ok(!spacingListed(['a', 'b']).includes('還有'));
+  assert.match(spacingProblem(['甲A']), /1 處：「甲A」/);
+});
+
+test('補空白：只動文字節點，標籤、屬性、程式碼、標了原文的元素與引號裡的原話不動；補完再查是 0', () => {
+  const source = '<div class="card" title="用AI"><h1 data-verbatim>使用者給的AI標題</h1>\n'
+    + '<p class="用AI">我們用<b class="k">AI</b>做圖，他說「用AI很快」</p><code>用AI</code>\n'
+    + '<script>var s = "用AI";</script><style>.a::after{content:"第3章"}</style><!-- 用AI --><p>共3步，見https://example.com/a說明</p></div>';
+  const fixed = spacingHtmlFix(source);
+  assert.equal(fixed.count, 4);
+  assert.equal(fixed.html, source.replace('我們用<b class="k">AI</b>做圖', '我們用 <b class="k">AI</b> 做圖').replace('共3步', '共 3 步'));
+  assert.deepEqual(scanSource(fixed.html).problems, []);
+  assert.deepEqual(spacingHtmlFix(fixed.html), { html: fixed.html, count: 0 }, '再補一次不會多加');
+});
+
+test('放行：帶理由的片段不擋也不補；片段或理由是空的不放行', () => {
+  const page = '<h1>iPhone15發表會</h1><p>第3章</p>';
+  assert.equal(scanSource(page).problems.length, 1);
+  const allowed = scanSource(page, { allowSpacing: ['iPhone15發表會'] }).problems;
+  assert.ok(allowed[0].includes('1 處') && allowed[0].includes('第3章') && !allowed[0].includes('iPhone'));
+  assert.equal(spacingHtmlFix(page, ['iPhone15發表會']).html, '<h1>iPhone15發表會</h1><p>第 3 章</p>');
+  const good = parseArgs(['out', '--fix-spacing', '--allow-spacing', 'iPhone15發表會', '活動正式名稱']);
+  assert.deepEqual(good.errors, []);
+  assert.ok(good.fixSpacing);
+  assert.deepEqual(good.allowSpacing, ['iPhone15發表會']);
+  for (const argv of [['out', '--allow-spacing', '用AI', ''], ['out', '--allow-spacing', '用AI', '  '], ['out', '--allow-spacing', '', '理由'], ['out', '--allow-spacing', '用AI']]) {
+    const bad = parseArgs(argv);
+    assert.ok(bad.errors.length, JSON.stringify(argv));
+    assert.deepEqual(bad.allowSpacing, []);
+  }
+  assert.deepEqual(spacingAllowances([['甲A', '理由'], ['乙B', '']]).fine, ['甲A']);
+});
+
+test('--fix-spacing 寫回的檔只多出半形空白', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'social-cards-spacing-'));
+  const file = join(dir, 'card.html');
+  const before = '<div class="card">\r\n<h1>用AI做圖卡</h1>\t<p data-spacing-ignore>原文AI</p>\r\n</div>\n';
+  writeFileSync(file, before);
+  const fixed = spacingHtmlFix(readFileSync(file, 'utf8'));
+  writeFileSync(file, fixed.html);
+  assert.equal(readFileSync(file, 'utf8'), before.replace('用AI做圖卡', '用 AI 做圖卡'));
+});
+
+test('F15 預設色也認帶透明度的色碼與 rgb()／rgba()；佔位字多認幾種；不透明漸層就是底', () => {
+  for (const css of ['color: rgb(226,127,46)', 'color: rgb(226 127 46 / 50%)', 'color:#E27F2E80', 'color:#e27f2eff', 'background: rgba(226, 127, 46, 0.5)']) {
+    assert.deepEqual(templateColorsLeft(`<style>.t{${css}}</style>`), ['orange-light #E27F2E'], css);
+  }
+  assert.deepEqual(templateColorsLeft('<style>.t{background:rgba(74,184,151,0.5)}</style>'), ['blue-dark #4AB897'], '只換掉色碼、光暈還是範本色');
+  assert.deepEqual(templateColorsLeft('<style>.t{color:#E27F2E9;background:rgb(226,127,461)}</style>'), [], '別的顏色不算');
+  for (const words of ['小標題', '大標題', '標題一', '標題1', '標題文字', '請輸入標題', 'YourTitle', 'Heading1', 'Loremipsum', '【標題】', '標題', 'bodytext']) {
+    assert.ok(LONE_PLACEHOLDER.test(words), words);
+  }
+  for (const words of ['標題怎麼下', '內文排版三原則', 'Title Case 寫法', '大標題要短']) assert.ok(!LONE_PLACEHOLDER.test(words.replace(/\s+/g, '')), words);
+  const dark = [10, 20, 40, 1];
+  assert.ok(lowestContrast({ color: dark, layers: [{ stops: [dark, [12, 24, 48, 1]] }, { color: [255, 255, 255, 1] }] }) < 1.3, '深色字在同色不透明漸層上');
+  assert.ok(lowestContrast({ color: dark, layers: [{ stops: [[10, 20, 40, 0.2]] }, { color: [255, 255, 255, 1] }] }) > 5, '半透明漸層仍看底下的實色');
+});
+AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_SPACING_CORE_TEST_MJS_DC3B127E79
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

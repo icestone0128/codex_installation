@@ -176,7 +176,7 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.6.6"
+  version: "0.6.7"
   last-updated: "2026-12-30"
 ---
 
@@ -305,7 +305,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 - 人看完成片（人工關卡 3）之後的修改，照 `video-creation-automation/references/gotchas.md`〈修改回合〉：一輪只動一層，第二版起逐句對帳上一輪的意見。
 - 要另外做或改字卡、片名卡、投票卡的進出場時，有裝 `motion-craft` 就先查動態做法目錄：`python3 "{{SYNC_ROOT}}/skills/motion-craft/scripts/motion_pick.py" --need <情境詞> --media live-footage`（疊在成片上的卡；做成網頁互動時用 `--media web`），代號記進 `out/review/qa/issues.md` 那一條的處理欄；上游範本原有的字卡樣式不因為目錄有就換。沒裝就略過。
-- 字卡、片名卡、投票卡、封面字與上架包的標題說明是自己寫給人看的字：中文和英文、數字之間留一個半形空白（「第 3 回合」「DJ 開場」），全形標點旁不留。歌詞與 DJ 口白照上游格式寫（要給生歌、對齊與字幕程式用），不為了這條在裡面加空白；人物的正式名稱照原樣。
+- 字卡、片名卡、投票卡、封面字與上架包的標題說明是自己寫給人看的字：中文和英文、數字之間留一個半形空白（「第 3 回合」「DJ 開場」），全形標點旁不留。歌詞與 DJ 口白是這條全域規則（`core-rules.md` 的中英文間距）以外的例外：它們雖然是自己寫的，卻要原樣餵給生歌、強制對齊與字幕程式，多一個空白會讓對齊的字數對不上、唱法也可能變，所以照上游格式寫，不為了這條在裡面加空白（影片類的間距檢查要擋時，用那支檢查的放行寫明這個理由）；人物的正式名稱照原樣。
 - 字卡上的字慢慢漂、或跟著畫面慢推時，算出來會一格一格跳：原因與修法見 `code-animation-video/references/pitfalls.md`〈文字與字型〉「文字進場之後還在一格一格跳」。
 
 - **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，`lyric_audit.py`、`resing_lines.py` 這類只讀文字的聽寫走 WhisperX，對齊與 `pron_guard.py` 用 CPU 上的 faster-whisper `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音；`--audio` 先跑 `dj_align.py`，2026-11-27 Mac 實跑出 DJ 錄音比對）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`splice_resing.py`（2026-11-28 Mac 實跑：接點報告、拍子差、「接點還在字上」警告都正常）、`resing_lines.py`（`media-asset-kit` 的替身：上游那支寫死〈Bravo 之戰〉的檔名，替身改成照 `battle.json` 找原曲、候選可以給檔案路徑或標籤）、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`、`finger_sheet.py`。這些大多不用手動跑：`film_mac.py run` 在每個關卡自動跑（見 `media-asset-kit` 的 `references/film-mac.md`〈人工關卡與自審〉），修完用 `film_mac.py qa <對決資料夾> <關卡>` 重跑。

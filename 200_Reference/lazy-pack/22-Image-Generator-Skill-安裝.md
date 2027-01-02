@@ -135,6 +135,7 @@ scripts/ai_image_record.py
 scripts/codex_image.py
 scripts/validate_high_density_knowledge_card_plan.py
 scripts/validate_image_aspect.py
+tests/test_sample_wording.py
 tests/test_scripts.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
@@ -219,7 +220,7 @@ name: image-generator
 description: "觸發：生圖、修圖、圖像提示、教學圖片、封面、插圖、角色、背景、去背素材、縮圖、漫畫分格。"
 metadata:
   short-description: Generate and edit images across three agents
-  version: "1.0.6"
+  version: "1.0.7"
   last-updated: "2027-01-02"
 ---
 
@@ -371,8 +372,11 @@ for wording or spacing: stop regenerating and move it to the editable skill in t
    Samples are the second step, only after the user has seen a picture and says
    the taste is off without being able to name what they want (不對味、不是這個
    感覺、換個風格看看): say first that three or four samples will use three or
-   four generations, then make three (at most four) clearly different ones, let
-   the user pick, and redo the chosen one as the final. A user who names the
+   four generations, and **wait for the user's yes before generating any of
+   them** (先講會用掉幾次，等使用者點頭才生; only a user who asked for several
+   styles themselves needs no second yes: state the count and go on). Then make
+   three (at most four) clearly different ones, let the user pick, and redo the
+   chosen one as the final. A user who names the
    change ("warmer", "flat, not 3D") gets one regenerated picture, not samples.
    Sample size, the sentence to say and where samples go:
    `references/imagegen-codex-workflow.md` (Taste Samples).
@@ -1074,7 +1078,7 @@ Use these fields when the user needs help writing a prompt:
 
 做小樣前先講：
 
-- 動手前先說一句「接下來做三張小樣讓你挑，會用掉三次生成；挑中的那張再生一張正式圖」（四張就說四次），等使用者點頭才生。使用者自己開口要「幾個風格看看」時，講完張數就可以直接做。
+- 動手前先說一句「接下來做三張小樣讓你挑，會用掉三次生成；挑中的那張再生一張正式圖」（四張就說四次），先講會用掉幾次，等使用者點頭才生。只有使用者自己開口要「幾個風格看看」時不用再等一次點頭，講完張數就可以直接做。
 - 目前引擎這次對話已經出現過額度或登入的訊息時，把它一起講；額度用完要換引擎照 `SKILL.md`〈Core Rule〉另外問。
 - 一輪就是三或四張。都不對味要再做一輪時，重新講一次會再用掉幾次。
 
@@ -3047,6 +3051,33 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_IMAGE_GENERATOR_SCRIPTS_VALIDATE_IMAGE_ASPECT_PY_825F866365
+
+# image-generator/tests/test_sample_wording.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/tests/test_sample_wording.py")"
+cat > "{{SYNC_ROOT}}/skills/image-generator/tests/test_sample_wording.py" <<'AGENT_LAZYPACK_IMAGE_GENERATOR_TESTS_TEST_SAMPLE_WORDING_PY_489B856A87'
+"""小樣要先講會用掉幾次、等使用者點頭才生：SKILL.md 與 references 兩處要說同一件事。"""
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+SENTENCE = "先講會用掉幾次，等使用者點頭才生"
+
+
+class SampleWording(unittest.TestCase):
+    def test_both_places_say_to_wait_for_a_yes(self):
+        for name in ("SKILL.md", "references/imagegen-codex-workflow.md"):
+            with self.subTest(name):
+                self.assertIn(SENTENCE, (SKILL / name).read_text(encoding="utf-8"))
+
+    def test_the_skill_file_does_not_tell_to_go_on_without_it(self):
+        text = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
+        self.assertIn("wait for the user's yes before generating", text)
+        self.assertNotIn("four generations, then make three", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_IMAGE_GENERATOR_TESTS_TEST_SAMPLE_WORDING_PY_489B856A87
 
 # image-generator/tests/test_scripts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/image-generator/tests/test_scripts.py")"

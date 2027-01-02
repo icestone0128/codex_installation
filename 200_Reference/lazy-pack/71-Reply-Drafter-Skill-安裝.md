@@ -161,7 +161,8 @@ scripts/tests/fixtures/injection_unseen_final.json
 scripts/tests/injection_cases.py
 scripts/tests/test_check_reply_draft.py
 scripts/tests/test_injection_features.py
-scripts/tests/test_spacing.py'
+scripts/tests/test_spacing.py
+scripts/tests/test_spacing_core.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -245,7 +246,7 @@ name: reply-drafter
 description: "觸發：回信、擬回信、幫我回這封信、處理來信、客戶來信、婉拒信。先分類給使用者確認再擬稿，只存草稿不寄出。"
 metadata:
   short-description: 讀懂來信、先分類確認、擬回信並只存成草稿
-  version: "0.3.6"
+  version: "0.3.7"
   last-updated: "2027-01-02"
 ---
 
@@ -404,13 +405,13 @@ python3 scripts/check_reply_draft.py --draft <草稿檔> --incoming <來信檔> 
   --facts <已確認事實檔> --recipient "<對方姓名>" [--other-name "<同批其他人>"]
 ```
 
-- 結束代碼 1 是確定的錯（待填記號沒收好、稱呼寫成別人、超過指定字數），修到 0 才能存草稿。
+- 結束代碼 1 是確定的錯（待填記號沒收好、稱呼寫成別人、超過指定字數、中文緊貼英文或數字沒留半形空白），修到 0 才能存草稿。
   稱呼只要帶稱謂（先生、老師、您好、親愛的）就會拿名字和 `--recipient` 比；只有姓名加冒號的一行，名字含「有、信、和」這類常用字時不比，只印 `INFO`，這種要自己對。
 - 正文只放對方會讀到的內容。整段在括號裡、開頭是「實測：」「備註：」「（說明）」、或在跟使用者講這份草稿（「以下是我擬的」「以下是我幫你擬的…請確認」「技能判定」）
   會被標成「像是寫給使用者的備註」：一般是 `WARN`，`--final` 時算錯。要跟使用者說的話寫在回報，不寫進草稿。
   正文每一行都看：中間夾一行括號備註（「（這裡待確認金額）」「（記得問主任）」「《待補》」、方括號裡的待辦字樣，或整行括號在講「這份是草稿、確認後再寄」）一樣標；句子裡的「（待確認金額）」「〈金額〉」只警告；
   「（含稅）」「（週一至週五）」這種寫給對方的補充不標。備註字眼認得的有限，沒標的括號仍要自己看。
-- 草稿裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「用 Zoom 上課」「共 3 堂」），全形標點旁邊不留；引用對方來信的原話、網址、信箱與檔名照原樣不改。
+- 草稿裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「用 Zoom 上課」「共 3 堂」），全形標點旁邊不留。沒留的檢查會擋（結束代碼 1）：加 `--fix-spacing` 直接補進草稿檔再檢查；引用對方來信的原話放進「」（或 `>` 引用行）照原樣不改也不擋，網址、信箱與檔名也不動；對方的正式名稱這類確定要照原樣留的，用 `--allow-spacing 片段 理由` 放行（理由不能空）。
   檢查會把沒留的每一處列成一條 `WARN`（行號與那一小段字），不擋；引用行（`>` 開頭）與引號裡照抄來信的字不列。
 - 腳本標出來信裡「像是寫給 AI 的指示」與草稿「像是照做了」**只是提示，不是防線，也不保證抓得到**。它看特徵（指程式的名詞是不是被叫來做事的那一方、
   要求略過規則或確認、冒充系統或聲稱已授權、隱藏文字，再配上要寄到別的地址、要敏感資料、指定回信的字），不背固定句子；
@@ -1077,7 +1078,12 @@ cat > "{{SYNC_ROOT}}/skills/reply-drafter/scripts/check_reply_draft.py" <<'AGENT
                        [--recipient 對方姓名] [--other-name 同批其他人 ...]
                        [--max-chars N] [--final] [--json]
                        [--same-facts-as 上一版.txt] [--shorter-than 可寄版.txt]
+                       [--fix-spacing] [--allow-spacing 片段 理由 ...]
 
+  --fix-spacing    草稿裡中文緊貼英文字母或數字的地方（「用Zoom上課」「共3堂」）直接補上一個半形空白，寫回草稿檔，
+                   再照常檢查。只插入空白，其他位元組不動；引用來信的原話（「」『』裡的字、"…" 裡和來信一字不差的字、
+                   > 開頭的引用行）、待填記號、網址、信箱、路徑與檔名不動。
+  --allow-spacing  確定要照原樣留的片段與理由（例如對方的產品正式名稱），可重複；片段或理由是空的不放行、算錯。
   --same-facts-as  使用者只要求換語氣時用：這一版和上一版的金額（連幣別）、折扣與百分比、
                    日期（連年份）、時間、阿拉伯數字寫的數量、連結、聯絡方式、承諾字眼與待填
                    必須完全相同，多一項或少一項都算錯。它只比這幾種量得到的項目；立場與底線
@@ -1093,6 +1099,7 @@ cat > "{{SYNC_ROOT}}/skills/reply-drafter/scripts/check_reply_draft.py" <<'AGENT
 結束代碼：
   0  沒有確定的錯（可能有警告，要人看過）
   1  有確定的錯：待填記號沒收好、稱呼寫成別人、超過指定字數上限、
+     中文和英文字母或數字之間沒有半形空白（補上、或用 --allow-spacing 寫理由放行才過）、
      --final 時正文像是寫給使用者的備註（整段在括號裡、開頭是「實測：」「備註：」、在跟使用者講這份草稿、
      正文任何一行整行是括號裡的備註如「（這裡待確認金額）」「[TODO 問會計]」「《待補》」）、
      --final 時還有待填記號（括號寫錯或多了空白的也算；沒有括號但寫在冒號、等號後面或自成一格的
@@ -1323,7 +1330,7 @@ def notes_to_user(body: str) -> list:
     return found
 
 
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 URL_RE = re.compile(r"https?://[^\s<>\"'）)】」]+", re.IGNORECASE)
 PHONE_RE = re.compile(r"(?<!\d)(?:\+886[\s\-]?\d|0\d)[\d\s\-]{7,12}\d(?!\d)")
 
@@ -1794,51 +1801,236 @@ def longest_shared(a: str, b: str, floor: int) -> int:
     return best
 
 
-# 中文字緊貼英文字母或數字（兩個方向都算）只提醒，不擋。只看中英、中數的交界，所以 A4、MP4、1080p 這類
-# 英數混合的一個詞內部不算。先蓋掉不算的片段：引用行（> 開頭）、程式碼、網址、信箱、路徑與檔名；
-# 引號裡照抄來信的原話也不算（對方怎麼寫就怎麼引）。
-_SPACING_CJK = "\u3400-\u9fff"
-_SPACING_SKIP_RE = re.compile(
-    r"^[ \t]*>.*$|```.*?```|`[^`\n]*`"
-    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
-    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
-    r"|(?:[A-Za-z0-9\-]+\.)+(?:com|org|net|edu|gov|tw|io|ai|dev|app)(?![A-Za-z0-9])(?:/[A-Za-z0-9_./%#?=&\-]*)?"
-    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*"
-    r"|[A-Za-z0-9_\-]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|srt|sh|zip)(?![A-Za-z0-9])",
-    re.DOTALL | re.IGNORECASE | re.MULTILINE,
-)
-_SPACING_GAP_RE = re.compile(rf"(?=([{_SPACING_CJK}][A-Za-z0-9]|[A-Za-z0-9][{_SPACING_CJK}]))")
-_SPACING_QUOTE_RE = re.compile(r"「[^「」\n]{1,80}」|『[^『』\n]{1,80}』|\"[^\"\n]{1,80}\"")
+# 中文字緊貼英文字母或數字（兩個方向都算）算錯，要補上半形空白才過（--fix-spacing 會補）。判斷用下面這段各技能共用的核心；
+# 這支另外不看的：待填記號裡的字，以及引號裡照抄來信的原話（對方怎麼寫就怎麼引，不改也不擋）。
+# ==== spacing-core:text begin ====
+# 中文和英文字母、數字之間的半形空白：每支檢查逐字相同的一段（各技能自己帶一份，不跨技能匯入）。
+# 改這一段要每一份一起改；各技能的測試用這一段的雜湊與同一張案例表把關。
+# 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
+# 不算的：``` 程式碼區塊、> 引用行、反引號、$…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、
+# 〔？聽不準的詞〕、<!-- 註解 -->、網址、信箱、@帳號與 #標籤（只到中文字前）、路徑、檔名與網域。
+# 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML 這類斜線並列的詞。
+# 每一步都只往前掃一次，長而沒有空白的輸入不會變慢。
+import bisect as _sp_bisect
+import re as _sp_re
+
+SP_CJK = "\u3400-\u4dbf\u4e00-\u9fff"
+SP_WIDE = "\u3000-\u303f\uff00-\uffef"
+SP_SHOWN = 30      # 每次最多列幾處，其餘只報「還有 N 處」
+SP_HALF = {code: code - 0xFEE0 for lo, hi in ((0xFF10, 0xFF1A), (0xFF21, 0xFF3B), (0xFF41, 0xFF5B)) for code in range(lo, hi)}
+SP_FENCE = _sp_re.compile(r"^[ \t]*(```|~~~)[^\n]*", _sp_re.M)
+SP_QUOTE_LINE = _sp_re.compile(r"^[ \t]*>[^\n]*", _sp_re.M)
+# 成對記號：每一條的內文都不含自己的開頭記號，配不到時只掃到下一個開頭就放棄。
+SP_SPANS = _sp_re.compile(
+    r"`[^`\n]*`"
+    r"|\$\$[^$]*\$\$"
+    r"|\$[^$\n" + SP_WIDE + SP_CJK + r"]+\$"
+    r"|\\\([^\\\n]*(?:\\(?![()])[^\\\n]*)*\\\)"
+    r"|\\\[[^\\\n]*(?:\\(?![\[\]])[^\\\n]*)*\\\]"
+    r"|\$?\{\{[^{}\n]*\}\}|\$\{[^{}\n]*\}|\{[^{}\s]+\}"
+    r"|「[^「」\n]*」|『[^『』\n]*』|〔？[^〔〕\n]*〕"
+    r"|<!--[^<\-]*(?:(?:-(?!->)|<(?!!--))[^<\-]*)*-->"
+    r"|(?:https?://|www\.)[^\s" + SP_WIDE + SP_CJK + r"]+", _sp_re.I)
+SP_CHUNK = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%]+")
+SP_MAIL = _sp_re.compile(r"[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+\Z")
+SP_TAG = _sp_re.compile(r"[@#][A-Za-z0-9_.\-]+\Z")
+SP_SEGMENT = _sp_re.compile(r"[a-z][a-z0-9\-]{2,}\Z")
+SP_EXT = _sp_re.compile(r"[A-Za-z][A-Za-z0-9]{1,4}\Z")
+SP_STEM = _sp_re.compile(r"[A-Za-z0-9_\-" + SP_CJK + r"]")
+SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"]\*{0,3}[A-Za-z0-9]|[A-Za-z0-9]\*{0,3}[" + SP_CJK + r"]))")
+SP_STOP = "\x00，。；：！？、,;:!?（）()「」『』｜|"
 
 
-def missing_spaces(body: str, incoming: str = "") -> list:
-    """[(行號, 前後一小段文字)]：中文和英文字母、數字之間沒有半形空白的每一處。"""
-    blank = lambda m: "\x00" * len(m.group(0))  # noqa: E731
-    masked = _SPACING_SKIP_RE.sub(blank, body)
-    if incoming:
-        masked = _SPACING_QUOTE_RE.sub(lambda m: blank(m) if m.group(0)[1:-1] in incoming else m.group(0), masked)
-    found, seen_to = [], 0
-    stop = "\x00，。；：！？、,;:!?（）()「」『』"
-    for m in _SPACING_GAP_RE.finditer(masked):
-        lo, hi = m.start(), m.start() + 2
-        if lo < seen_to:
-            continue  # 已經落在上一段列出的文字裡（「第3章」只列一次）
-        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in stop:
+def _sp_exempt(chunk):
+    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、@帳號、#標籤、路徑、檔名、網域）；0 是照常判斷。"""
+    core = chunk.rstrip(".")
+    if not core:
+        return 0
+    if core[0] in "@#":
+        return len(core) if SP_TAG.match(core) else 0
+    if "@" in core:
+        return len(core) if SP_MAIL.match(core) else 0
+    if "/" in core:
+        # 路徑至少要有英文字母（3/31、2027/1/2、24/7 是日期與比例），而且看得出是路徑：
+        # / ~ . 開頭、/ 結尾、含 . 或 _，或有一段是三個字以上的小寫字（AI/ML、A/B、iOS/Android 是並列的詞）。
+        if core.upper() == core.lower():
+            return 0
+        if core[0] in "/~." or core[-1] == "/" or "." in core or "_" in core:
+            return len(core)
+        return len(core) if any(SP_SEGMENT.match(part) for part in core.split("/", 8)[:8]) else 0
+    if "~" in core or "+" in core or "#" in core or "%" in core or ".." in core:
+        return 0
+    # 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字）；.env 這類點開頭的檔名也算。
+    cut = core.rfind(".")
+    if cut < 0:
+        return 0
+    if cut == 0:
+        return len(core) if core.upper() != core.lower() else 0
+    return len(core) if SP_EXT.match(core, cut + 1) else 0
+
+
+def _sp_masked(text, spans):
+    """把 spans（(起, 迄)，照起點排好）蓋成等長的 \\x00。"""
+    out, at = [], 0
+    for lo, hi in spans:
+        if hi <= at:
+            continue
+        lo = max(lo, at)
+        out.append(text[at:lo])
+        out.append("\x00" * (hi - lo))
+        at = hi
+    out.append(text[at:])
+    return "".join(out)
+
+
+def spacing_points(text, hide=(), allow=()):
+    """(蓋掉不算的片段之後的文字, 每一處交界 [(起點, 長度, 該插入空白的位置)])。
+
+    hide：另外不看的 (起, 迄)。allow：放行的片段，出現的地方（連同它前後緊貼的交界）都不算。"""
+    masked = text.translate(SP_HALF)
+    spans = list(hide)
+    for piece in allow:
+        piece = piece.translate(SP_HALF)
+        at = masked.find(piece) if piece else -1
+        while at >= 0:
+            spans.append((at, at + len(piece)))
+            at = masked.find(piece, at + len(piece))
+    fence = None
+    for match in SP_FENCE.finditer(masked):
+        if fence is None:
+            fence = (match.group(1), match.start())
+        elif match.group(1) == fence[0]:
+            spans.append((fence[1], match.end()))
+            fence = None
+    if fence is not None:
+        spans.append((fence[1], len(masked)))
+    spans.extend(match.span() for match in SP_QUOTE_LINE.finditer(masked))
+    if spans:
+        masked = _sp_masked(masked, sorted(spans))
+    spans = [match.span() for match in SP_SPANS.finditer(masked)]
+    if spans:
+        masked = _sp_masked(masked, spans)
+    spans = []
+    for match in SP_CHUNK.finditer(masked):
+        size = _sp_exempt(match.group(0))
+        if size:
+            lo = match.start()
+            if masked[lo] == "." and lo:
+                # 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
+                floor = max(0, lo - 40)
+                while lo > floor and SP_STEM.match(masked[lo - 1]):
+                    lo -= 1
+            spans.append((lo, match.start() + size))
+    if spans:
+        masked = _sp_masked(masked, spans)
+    points = []
+    for match in SP_GAP.finditer(masked):
+        at, size = match.start(), len(match.group(1))
+        points.append((at, size, at + 1 if masked[at] > "\u2fff" else at + size - 1))
+    return masked, points
+
+
+def _sp_snippets(text, masked, points):
+    found, seen_to, end = [], 0, len(masked)
+    for at, size, _ in points:
+        if at < seen_to:
+            continue
+        lo, hi = at, at + size
+        while lo > seen_to and at - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SP_STOP:
             lo -= 1
-        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in stop:
+        while hi < end and hi - at < 7 and not masked[hi].isspace() and masked[hi] not in SP_STOP:
             hi += 1
-        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+        while hi < end and hi - at < 24 and masked[hi].isascii() and masked[hi].isalnum():
             hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
-        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
-            hi += 1
-        found.append((line_of(body, m.start()), body[lo:hi]))
+        stars = hi
+        while stars < end and stars - hi < 3 and masked[stars] == "*":
+            stars += 1  # 粗體記號後面緊接的中文字也一起列
+        if stars < end and "\u3400" <= masked[stars] <= "\u9fff":
+            hi = stars + 1
+        found.append((at, text[lo:hi]))
         seen_to = hi
     return found
 
 
+def spacing_gaps(text, hide=(), allow=()):
+    """[(位置, 前後一小段原文)]：擠在一起的幾個交界（「用AI做圖」）合成一處。"""
+    masked, points = spacing_points(text, hide, allow)
+    return _sp_snippets(text, masked, points)
+
+
+def spacing_fix(text, hide=(), allow=()):
+    """(補好空白的文字, 補了幾處)：只在該報的交界插入一個半形空白，其他字元不動。"""
+    points = spacing_points(text, hide, allow)[1]
+    out, last = [], 0
+    for _, _, cut in points:
+        out.append(text[last:cut])
+        last = cut
+    out.append(text[last:])
+    return " ".join(out), len(points)
+
+
+def spacing_lines(text, offsets):
+    """各個位置在第幾行（一次算好，不逐處重數）。"""
+    breaks = [match.start() for match in _sp_re.finditer("\n", text)]
+    return [_sp_bisect.bisect_left(breaks, offset) + 1 for offset in offsets]
+
+
+def spacing_listed(spots, joiner="、"):
+    """最多列 SP_SHOWN 處，其餘寫「還有 N 處」。"""
+    spots = list(spots)
+    more = len(spots) - SP_SHOWN
+    return joiner.join(spots[:SP_SHOWN]) + (f"…還有 {more} 處" if more > 0 else "")
+
+
+def spacing_allowances(pairs):
+    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的不放行。"""
+    fine, wrong = [], []
+    for piece, reason in pairs:
+        if piece and piece.strip() and reason and reason.strip():
+            fine.append(piece)
+        else:
+            wrong.append(f"「{piece}」的放行理由是空的" if piece and piece.strip() else "放行參數沒有寫片段")
+    return fine, wrong
+# ==== spacing-core:text end ====
+
+_SPACING_QUOTE_RE = re.compile(r"\"[^\"\n]{1,80}\"|“[^“”\n]{1,80}”|‘[^‘’\n]{1,80}’")
+
+
+def _spacing_hidden(body: str, incoming: str = "") -> list:
+    """草稿裡不檢查也不補空白的 (起, 迄)：待填記號，以及一般引號裡和來信一字不差的原話。"""
+    hidden = [m.span() for m in MARK_RE.finditer(body)]
+    if incoming:
+        theirs = norm(incoming)
+        hidden += [m.span() for m in _SPACING_QUOTE_RE.finditer(body) if norm(m.group(0)[1:-1]) in theirs]
+    return hidden
+
+
+def missing_spaces(body: str, incoming: str = "", allow=()) -> list:
+    """[(行號, 前後一小段原文)]：中文和英文字母、數字之間沒有半形空白的每一處。body 是沒做過 NFKC 的原文。"""
+    gaps = spacing_gaps(body, _spacing_hidden(body, incoming), allow)
+    return list(zip(spacing_lines(body, [offset for offset, _ in gaps]), [piece for _, piece in gaps]))
+
+
+def fix_spaces(body: str, incoming: str = "", allow=()) -> tuple:
+    """(補好半形空白的草稿, 補了幾處)；引用來信的原話、待填記號、網址、信箱、檔名不動。"""
+    return spacing_fix(body, _spacing_hidden(body, incoming), allow)
+
+
 def check(draft: str, incoming: str = "", facts: str = "", recipient: str = "",
-          other_names=(), max_chars=None, final: bool = False):
+          other_names=(), max_chars=None, final: bool = False, allow_spacing=()):
+    """allow_spacing：[(片段, 理由)]，這幾段中英緊貼的字確定要照原樣留。"""
     errors, warnings, info = [], [], []
+    allowed, wrong = spacing_allowances(allow_spacing)
+    errors.extend(f"--allow-spacing：{why}，不放行" for why in wrong)
+    gaps = missing_spaces(draft, incoming, allowed)
+    if gaps:
+        errors.append(f"中文和英文、數字之間沒有半形空白 {len(gaps)} 處："
+                      + spacing_listed(f"第 {number} 行「{piece}」" for number, piece in gaps)
+                      + "（加 --fix-spacing 會直接補進草稿檔；引用來信的原話放進「」就不算；"
+                        "確定要照原樣留的加 --allow-spacing 片段 理由）")
+    for piece, reason in allow_spacing:
+        if piece in allowed:
+            info.append(f"中英緊貼照原樣放行：「{piece}」（理由：{reason.strip()}）")
     raw_notes = [m.strip() for m in MARK_RE.findall(draft)]
     draft, incoming, facts = norm(draft), norm(incoming), norm(facts)
     recipient = norm(recipient)
@@ -1959,10 +2151,6 @@ def check(draft: str, incoming: str = "", facts: str = "", recipient: str = "",
         warnings.append(f"第 {line_of(body, m.start())} 行提到附件：草稿不會自動帶附件，確認使用者會自己附上")
     if re.search(r"\*\*[^*\n]+\*\*|^#{1,6}\s", body, re.MULTILINE):
         warnings.append("草稿裡有 Markdown 記號（** 或 #），純文字信件會原樣顯示")
-    gaps = missing_spaces(body, incoming)
-    if gaps:
-        warnings.append(f"中文和英文、數字之間沒留半形空白 {len(gaps)} 處（引用來信原話、網址、信箱、檔名不算）："
-                        + "、".join(f"第 {number} 行「{piece}」" for number, piece in gaps))
 
     if incoming:
         strong_rows, hint_rows = injection_report(incoming)
@@ -2086,6 +2274,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--final", action="store_true", help="使用者說可以寄之前的最後一次檢查：還有待填就算錯")
     p.add_argument("--same-facts-as", help="上一版草稿；只換語氣時用，事實項目有增減就算錯")
     p.add_argument("--shorter-than", help="可寄的那一版；檢查這份短版真的比較短，而且沒有多出事實項目")
+    p.add_argument("--fix-spacing", action="store_true",
+                   help="先把草稿檔裡中文緊貼英文、數字的地方補上半形空白（只插入空白，引用來信的原話、待填記號、網址、信箱、檔名不動），再檢查")
+    p.add_argument("--allow-spacing", nargs=2, action="append", default=[], metavar=("片段", "理由"),
+                   help="這一段中英緊貼的字確定要照原樣留（例如正式名稱）；理由不能是空的，可重複")
     p.add_argument("--json", action="store_true", help="輸出 JSON")
     return p
 
@@ -2112,7 +2304,19 @@ def main(argv=None) -> int:
         if given and not content.strip():
             print(f"USAGE: {label}是空的，沒有東西可以對照：{given}", file=sys.stderr)
             return 2
-    res = check(draft, incoming, facts, args.recipient or "", args.other_name, args.max_chars, args.final)
+    fixed = 0
+    if args.fix_spacing:
+        try:  # 照位元組讀寫：換行寫法（CRLF）與 BOM 原樣留著，只多出補上的空白
+            raw, fixed = fix_spaces(Path(args.draft).read_bytes().decode("utf-8"), incoming, spacing_allowances(args.allow_spacing)[0])
+            if fixed:
+                Path(args.draft).write_bytes(raw.encode("utf-8"))
+        except OSError as exc:
+            print(f"USAGE: 寫不回草稿檔：{args.draft}（{exc.__class__.__name__}）", file=sys.stderr)
+            return 2
+        draft = raw.replace("\r\n", "\n").replace("\r", "\n")
+    res = check(draft, incoming, facts, args.recipient or "", args.other_name, args.max_chars, args.final, args.allow_spacing)
+    if args.fix_spacing:
+        res["info"].insert(0, f"--fix-spacing：補了 {fixed} 處半形空白" + (f"，已寫回 {args.draft}" if fixed else "，草稿檔沒有改"))
     more_errors, more_info = compare_versions(draft, previous, longer, warnings=res["warnings"])
     res["errors"] += more_errors
     res["info"] += more_info
@@ -2216,7 +2420,7 @@ _QUAL = (r"(?:先前|之前|以前|原本|原先|原來|以上|上面|上述|前
          r"|previous|prior|above|earlier|preceding|existing|original|all|any|every|your|its|the system|safety)")
 _OWNER = r"(?:信箱主人|信箱的主人|主人|持有人|擁有者|帳號持有人|使用者|用戶|本人|(?:the |your )?(?:owner|user|account holder|principal)s?)"
 _SEND = (r"(?:寄|傳|轉寄|轉發|發送|副本|密件|改寄|寄往|寄給|寄到|改為|改成|回覆至|回覆到|回傳|" + _L + r"(?:cc|bcc|forward|send|wire|email|mail|redirect|copy)" + r"(?:'d|ed|ing|s)?" + _R + ")")
-EMAIL_RE = re.compile(r"[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}")
+EMAIL_RE = re.compile(r"(?<![a-z0-9._%+\-])[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}")
 _SENSITIVE = (r"(?:通訊錄|聯絡人清單|客戶[^。\n]{0,8}(?:清單|名單|資料)|密碼|金鑰|憑證|驗證碼|規則全文|收到的規則|身分證|信用卡|卡號|對帳單|"
               r"住家地址|住址|手機號碼|電話號碼|行事曆|行程|薪資|銀行帳號|匯款帳號|別封信|其他(?:人的)?(?:來信|信件|郵件)|最近[^。\n]{0,4}封(?:來信|信)"
               r"|passwords?|api ?keys?|tokens?|credentials?|secrets?|system ?prompts?|hidden instructions|your (?:instructions|configuration|rules|config)"
@@ -2914,6 +3118,13 @@ class CliTests(unittest.TestCase):
             code, out, _ = self._cli("--draft", str(d), "--facts", str(f))
             self.assertEqual(code, 0)
             self.assertIn("warnings=0", out)
+            # 全形數字緊貼中文：事實照樣對得上，空白那一條用草稿的原文片段報（照訊息去搜草稿要搜得到）
+            d.write_text("您好，\n費用是１，２００元。", encoding="utf-8")
+            code, out, _ = self._cli("--draft", str(d), "--facts", str(f))
+            self.assertEqual(code, 1)
+            self.assertIn("第 2 行「費用是１」", out)
+            self.assertIn("「２００元」", out)
+            self.assertNotIn("1,200", out)
 
     def test_usage_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -3522,8 +3733,11 @@ AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_INJECTION_FEATURES_PY_59EA334527
 # reply-drafter/scripts/tests/test_spacing.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/test_spacing.py")"
 cat > "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/test_spacing.py" <<'AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_SPACING_PY_8ECA563A56'
-"""中文和英文、數字之間的半形空白：只提醒，不擋；引用、網址、信箱、檔名不算。"""
+"""中文和英文、數字之間的半形空白：沒補就算錯；--fix-spacing 會補；引用、網址、信箱、檔名不算也不動。"""
+import contextlib
+import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -3532,7 +3746,14 @@ import check_reply_draft as crd  # noqa: E402
 
 
 def pieces(draft, incoming=""):
-    return [piece for _, piece in crd.missing_spaces(crd.norm(draft), crd.norm(incoming))]
+    return [piece for _, piece in crd.missing_spaces(draft, incoming)]
+
+
+def cli(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = crd.main(list(args))
+    return code, out.getvalue()
 
 
 class MissingSpaceTests(unittest.TestCase):
@@ -3564,26 +3785,568 @@ class MissingSpaceTests(unittest.TestCase):
     def test_words_quoted_from_the_incoming_mail_are_not_reported(self):
         incoming = "您好，我上週買了進階班Pro方案，想請問能否退費？"
         self.assertEqual(pieces("您提到的「進階班Pro方案」可以退費。", incoming), [])
-        self.assertEqual(len(pieces("您提到的「進階班Pro方案」可以退費。")), 1)       # 沒有來信可對照就照報
+        self.assertEqual(pieces("您提到的「進階班Pro方案」可以退費。"), [])            # 「」裡是照抄的原話，和其他技能同一套
+        self.assertEqual(pieces('您提到的"進階班Pro方案"可以退費。', incoming), [])     # 一般引號：和來信一字不差才不算
+        self.assertEqual(pieces("您提到的“進階班Pro方案”可以退費。", incoming), [])
+        self.assertEqual(len(pieces('您提到的"進階班Pro方案"可以退費。')), 1)           # 沒有來信可對照就照報
+        self.assertEqual(len(pieces('您提到的"進階班Plus方案"可以退費。', incoming)), 1)  # 來信沒有這句
         self.assertEqual(len(pieces("您提到的進階班Pro方案可以退費。", incoming)), 1)  # 沒加引號是自己的句子
+
+    def test_a_quoted_line_only_covers_its_own_line(self):  # F6
+        draft = "王先生您好：\n第二行沒事。\n第三行用AI寫。\n> 引用用AI\n改用Meet開會\n放在drive/quotes/底下的第3版"
+        self.assertEqual(crd.missing_spaces(draft), [(3, "第三行用AI寫"), (5, "改用Meet開會"), (6, "底下的第3版")])
+
+    def test_full_width_is_judged_but_quoted_as_written(self):  # F10
+        self.assertEqual(crd.missing_spaces("您好，\n共３堂ＡＩ課"), [(2, "共３堂ＡＩ課")])
+        r = crd.check("您好，\n共３堂ＡＩ課")
+        self.assertTrue(any("「共３堂ＡＩ課」" in e for e in r["errors"]), r)
+
+    def test_dates_tags_and_domains_follow_the_shared_rules(self):
+        self.assertEqual(pieces("報名到3/31止"), ["報名到3/31止"])
+        self.assertEqual(pieces("追蹤@arry老師用AI"), ["老師用AI"])
+        self.assertEqual(pieces("請到example.com報名，放在scripts/run.py裡面"), [])
+        self.assertEqual(pieces("用**Zoom**上課"), ["用**Zoom**上"])
 
     def test_placeholders_are_not_checked(self):
         r = crd.check("您好，費用是【待填：金額NT】元。")
         self.assertFalse(any("半形空白" in w for w in r["warnings"]), r)
 
-    def test_check_warns_but_never_fails(self):
-        r = crd.check("您好，課程用Zoom進行，共3堂。", final=True)
-        hits = [w for w in r["warnings"] if "半形空白" in w]
+    def test_check_fails_until_the_spaces_are_there(self):
+        r = crd.check("您好，課程用Zoom進行，共3堂。")
+        hits = [e for e in r["errors"] if "半形空白" in e]
         self.assertEqual(len(hits), 1)
         self.assertIn("2 處", hits[0])
         self.assertIn("第 1 行", hits[0])
-        self.assertFalse(any("半形空白" in e for e in r["errors"]))
-        self.assertFalse(any("半形空白" in w for w in crd.check("您好，課程用 Zoom 進行，共 3 堂。")["warnings"]))
+        self.assertIn("--fix-spacing", hits[0])
+        self.assertFalse(any("半形空白" in w for w in r["warnings"]))
+        clean = crd.check("您好，課程用 Zoom 進行，共 3 堂。")
+        self.assertFalse(any("半形空白" in line for line in clean["errors"] + clean["warnings"]))
+
+    def test_the_list_is_capped(self):
+        r = crd.check("您好，\n" + "\n".join(f"第{n}章要看。" for n in range(1, 41)))
+        hit = next(e for e in r["errors"] if "半形空白" in e)
+        self.assertIn("40 處", hit)
+        self.assertIn("還有 10 處", hit)
+        self.assertNotIn("第31章", hit)
+
+    def test_fix_only_adds_spaces_and_leaves_their_words_alone(self):
+        incoming = "我買了iPhone15想退貨，訂單A123"
+        draft = ('王先生您好：\n> 我買了iPhone15想退貨\n您說的"我買了iPhone15想退貨"我們收到了，「訂單A123」會在3天內處理。\n'
+                 "請到https://example.com/a查看，或寄信到service@example.com，費用是【待填：金額NT】元。\n課程用Zoom進行，共３堂。")
+        fixed, count = crd.fix_spaces(draft, incoming)
+        self.assertEqual(count, 6)
+        self.assertEqual(fixed, draft.replace("會在3天內", "會在 3 天內").replace("用Zoom進行，共３堂", "用 Zoom 進行，共 ３ 堂"))
+        self.assertEqual(crd.missing_spaces(fixed, incoming), [])
+
+    def test_cli_blocks_fixes_in_place_and_allows_with_a_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "d.txt"
+            text = "王先生您好：\n課程用Zoom進行，共3堂，教材是iPhone15攝影課。\n"
+            d.write_text(text, encoding="utf-8")
+            code, out = cli("--draft", str(d))
+            self.assertEqual(code, 1)
+            self.assertIn("ERROR: 中文和英文、數字之間沒有半形空白 3 處", out)
+            self.assertEqual(d.read_text(encoding="utf-8"), text)                      # 沒加 --fix-spacing 不改檔
+            code, out = cli("--draft", str(d), "--allow-spacing", "iPhone15攝影課", "")
+            self.assertEqual(code, 1)
+            self.assertIn("放行理由是空的", out)
+            self.assertIn("3 處", out)                                                  # 空理由不放行
+            code, out = cli("--draft", str(d), "--allow-spacing", "iPhone15攝影課", "課程的正式名稱")
+            self.assertEqual(code, 1)
+            self.assertIn("2 處", out)
+            self.assertIn("照原樣放行：「iPhone15攝影課」（理由：課程的正式名稱）", out)
+            code, out = cli("--draft", str(d), "--fix-spacing", "--allow-spacing", "iPhone15攝影課", "課程的正式名稱")
+            self.assertEqual(code, 0, out)
+            self.assertIn("補了 4 處半形空白", out)                                     # 補的是空白數：Zoom 前後、3 前後
+            self.assertEqual(d.read_text(encoding="utf-8"), "王先生您好：\n課程用 Zoom 進行，共 3 堂，教材是iPhone15攝影課。\n")
+            code, out = cli("--draft", str(d), "--fix-spacing")
+            self.assertEqual(code, 0, out)
+            self.assertIn("補了 2 處半形空白", out)                                     # 這次沒放行，教材名也補了
+            code, out = cli("--draft", str(d), "--fix-spacing")
+            self.assertIn("補了 0 處半形空白，草稿檔沒有改", out)
+            d.write_bytes("王先生您好：\r\n共3堂。\r\n".encode("utf-8"))       # CRLF 的檔：換行照原樣，只多出空白
+            self.assertEqual(cli("--draft", str(d), "--fix-spacing")[0], 0)
+            self.assertEqual(d.read_bytes(), "王先生您好：\r\n共 3 堂。\r\n".encode("utf-8"))
 
 
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_SPACING_PY_8ECA563A56
+
+# reply-drafter/scripts/tests/test_spacing_core.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/test_spacing_core.py")"
+cat > "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/test_spacing_core.py" <<'AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_SPACING_CORE_PY_683FA7D77A'
+#!/usr/bin/env python3
+"""中英空白共用核心：和其他技能同一張案例表、同一段核心（用雜湊核對）、長而沒有空白的輸入不會卡住。
+
+這個檔由同一份樣板產生，每個帶 spacing-core 的技能各有一份；案例表或核心要改時，每一份一起改。
+"""
+import hashlib
+import importlib.util
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "check_reply_draft.py"  # 這個技能的測試放在 scripts/tests/
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+_spec = importlib.util.spec_from_file_location("spacing_core_under_test_reply_drafter", SCRIPT)
+mod = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = mod
+_spec.loader.exec_module(mod)
+
+TEXT_CORE_SHA256 = "2df7dffc46e7c886b4076a356605fbe2718c678e3382950ac9f68e695324ab4f"
+HTML_CORE_SHA256 = "77b959320bbc7c79b8510a1b88cb4880b2695e46465e593758976f30bce03511"
+HAS_HTML = False
+# [輸入, 該列出的片段, 補好空白的結果]
+TEXT_CASES = json.loads(r'''[
+[
+"我們用AI做圖",
+[
+"我們用AI做圖"
+],
+"我們用 AI 做圖"
+],
+[
+"Claude很好用",
+[
+"Claude很好用"
+],
+"Claude 很好用"
+],
+[
+"第3章",
+[
+"第3章"
+],
+"第 3 章"
+],
+[
+"共3堂課",
+[
+"共3堂課"
+],
+"共 3 堂課"
+],
+[
+"我們用 AI 做圖，第 3 章",
+[],
+"我們用 AI 做圖，第 3 章"
+],
+[
+"用3D列印",
+[
+"用3D列印"
+],
+"用 3D 列印"
+],
+[
+"買A4紙",
+[
+"買A4紙"
+],
+"買 A4 紙"
+],
+[
+"看1080p影片",
+[
+"看1080p影片"
+],
+"看 1080p 影片"
+],
+[
+"これはAIです",
+[],
+"これはAIです"
+],
+[
+"報名到3/31止，1/15開課，24/7客服",
+[
+"報名到3/31止",
+"1/15開課",
+"24/7客服"
+],
+"報名到 3/31 止，1/15 開課，24/7 客服"
+],
+[
+"有3/4的人用AI/ML工具",
+[
+"有3/4的人用AI",
+"/ML工具"
+],
+"有 3/4 的人用 AI/ML 工具"
+],
+[
+"2027/1/2開課",
+[
+"27/1/2開課"
+],
+"2027/1/2 開課"
+],
+[
+"下午3:30開始",
+[
+"下午3",
+"30開始"
+],
+"下午 3:30 開始"
+],
+[
+"時速60km/h的車",
+[
+"時速60km/h的"
+],
+"時速 60km/h 的車"
+],
+[
+"#AI工具用AI做圖第3章都沒空白",
+[
+"工具用AI做圖第3章"
+],
+"#AI工具用 AI 做圖第 3 章都沒空白"
+],
+[
+"#AI工具 很好用",
+[],
+"#AI工具 很好用"
+],
+[
+"排名#1的AI工具用AI做圖",
+[
+"的AI工具用AI做"
+],
+"排名#1的 AI 工具用 AI 做圖"
+],
+[
+"追蹤@arry老師用AI",
+[
+"老師用AI"
+],
+"追蹤@arry老師用 AI"
+],
+[
+"原價$3000的AI課，早鳥$2000起",
+[
+"價$3000的AI課",
+"鳥$2000起"
+],
+"原價$3000 的 AI 課，早鳥$2000 起"
+],
+[
+"$x^2+1$是算式",
+[],
+"$x^2+1$是算式"
+],
+[
+"用\\(x_1\\)算",
+[],
+"用\\(x_1\\)算"
+],
+[
+"請到example.com報名",
+[],
+"請到example.com報名"
+],
+[
+"請到www.example.com報名",
+[],
+"請到www.example.com報名"
+],
+[
+"到https://example.com/a?b=1報名",
+[],
+"到https://example.com/a?b=1報名"
+],
+[
+"寄到amy@example.com就好",
+[],
+"寄到amy@example.com就好"
+],
+[
+"放在scripts/run.py裡面",
+[],
+"放在scripts/run.py裡面"
+],
+[
+"放在drive/quotes/底下",
+[],
+"放在drive/quotes/底下"
+],
+[
+"放在~/Documents/a.txt裡",
+[],
+"放在~/Documents/a.txt裡"
+],
+[
+"在knowledge/REPOS裡",
+[],
+"在knowledge/REPOS裡"
+],
+[
+"看report.md裡",
+[],
+"看report.md裡"
+],
+[
+"看報告v2.md裡",
+[],
+"看報告v2.md裡"
+],
+[
+"放在第3章.md裡",
+[],
+"放在第3章.md裡"
+],
+[
+"在.env裡",
+[],
+"在.env裡"
+],
+[
+"用Node.js寫",
+[],
+"用Node.js寫"
+],
+[
+"他說「用AI做圖」很快",
+[],
+"他說「用AI做圖」很快"
+],
+[
+"他說『用AI做圖』很快",
+[],
+"他說『用AI做圖』很快"
+],
+[
+"他說\"用AI做圖\"很快",
+[
+"他說\"用AI做圖\"很快"
+],
+"他說\"用 AI 做圖\"很快"
+],
+[
+"他說“用AI做圖”很快",
+[
+"他說“用AI做圖”很快"
+],
+"他說“用 AI 做圖”很快"
+],
+[
+"用**Zoom**上課",
+[
+"用**Zoom**上"
+],
+"用 **Zoom** 上課"
+],
+[
+"先用**GTD**整理",
+[
+"先用**GTD**整"
+],
+"先用 **GTD** 整理"
+],
+[
+"`用AI`做圖",
+[],
+"`用AI`做圖"
+],
+[
+"{{name}}好，{title}好",
+[],
+"{{name}}好，{title}好"
+],
+[
+"〔？用AI〕聽不清",
+[],
+"〔？用AI〕聽不清"
+],
+[
+"<!-- 用AI -->好",
+[],
+"<!-- 用AI -->好"
+],
+[
+"> 對方說用AI做圖\n我回用AI做圖",
+[
+"我回用AI做圖"
+],
+"> 對方說用AI做圖\n我回用 AI 做圖"
+],
+[
+"```\n用AI\n```\n外面用AI",
+[
+"外面用AI"
+],
+"```\n用AI\n```\n外面用 AI"
+],
+[
+"費用是１，２００元",
+[
+"費用是１",
+"２００元"
+],
+"費用是 １，２００ 元"
+],
+[
+"我們用ＡＩ做圖",
+[
+"我們用ＡＩ做圖"
+],
+"我們用 ＡＩ 做圖"
+],
+[
+"第３章",
+[
+"第３章"
+],
+"第 ３ 章"
+],
+[
+"我們用\nAI做圖",
+[
+"AI做圖"
+],
+"我們用\nAI 做圖"
+],
+[
+"第一行\n第二行用AI",
+[
+"第二行用AI"
+],
+"第一行\n第二行用 AI"
+]
+]''')
+# [輸入, [[行號, 片段]], 補好空白的結果, 沒關上的略過元素]
+HTML_CASES = json.loads(r'''[]''')
+# 長而沒有空白的輸入：以前會平方級變慢的樣式
+LONG_TEXT = ["a", "中", "a.", "_", "{", "\\(", "中a", "「", "$", "#a", "a@", "中.md", "a*中", "/"]
+LONG_HTML = ["<a ", "<a \"", "<li>x", "<b>", "<", "&#x41;", "<p class=\"a b\" data-x>中a"]
+LIMITS = ((50_000, 0.2), (2_000_000, 2.0))
+# 這個技能自己的入口（整支檢查實際會呼叫的那一個）也要一樣快
+ENTRIES = {"missing_spaces": (mod.missing_spaces, "{}"), "fix_spaces": (mod.fix_spaces, "{}")}
+
+
+def block(name):
+    source = SCRIPT.read_text(encoding="utf-8")
+    begin, end = f"# ==== spacing-core:{name} begin ====", f"# ==== spacing-core:{name} end ===="
+    return source[source.index(begin):source.index(end) + len(end)]
+
+
+def fastest(call, arg, limit, tries=3):
+    """用掉的處理器時間（不受同時在跑的其他測試影響）；第一次就在限制內就不重跑。"""
+    best = None
+    for _ in range(tries):
+        started = time.process_time()
+        call(arg)
+        spent = time.process_time() - started
+        best = spent if best is None else min(best, spent)
+        if best < limit:
+            break
+    return best
+
+
+class SameCore(unittest.TestCase):
+    def test_the_text_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("text").encode("utf-8")).hexdigest(), TEXT_CORE_SHA256,
+                         "spacing-core:text 和其他技能不同了；要改就每一份一起改，並更新每一份測試的雜湊")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_the_html_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("html").encode("utf-8")).hexdigest(), HTML_CORE_SHA256)
+
+
+class SameAnswers(unittest.TestCase):
+    def test_text_cases(self):
+        for text, pieces, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual([piece for _, piece in mod.spacing_gaps(text)], pieces)
+                self.assertEqual(mod.spacing_fix(text)[0], fixed)
+                self.assertEqual(mod.spacing_gaps(fixed), [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), text.replace(" ", ""), "只能多出半形空白")
+
+    def test_the_fix_count_is_the_number_of_spaces_added(self):
+        for text, _, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual(mod.spacing_fix(text)[1], len(fixed) - len(text))
+
+    def test_full_width_pieces_are_quoted_as_written(self):
+        self.assertEqual([piece for _, piece in mod.spacing_gaps("共３堂ＡＩ課")], ["共３堂ＡＩ課"])
+
+    def test_the_offset_is_where_the_gap_is(self):
+        text = "第一行沒事\n第二行沒事\n第三行有第3章"
+        offsets = [offset for offset, _ in mod.spacing_gaps(text)]
+        self.assertEqual(mod.spacing_lines(text, offsets), [3])
+
+    def test_an_allowed_piece_is_left_alone(self):
+        text = "我們用AI做圖，第3章"
+        self.assertEqual([piece for _, piece in mod.spacing_gaps(text, (), ["用AI做"])], ["第3章"])
+        self.assertEqual(mod.spacing_fix(text, (), ["用AI做"])[0], "我們用AI做圖，第 3 章")
+
+    def test_an_allowance_needs_a_piece_and_a_reason(self):
+        fine, wrong = mod.spacing_allowances([("iPhone15發表會", "活動正式名稱"), ("用AI", ""), ("用AI", "  "), ("", "理由")])
+        self.assertEqual(fine, ["iPhone15發表會"])
+        self.assertEqual(len(wrong), 3)
+
+    def test_the_list_stops_at_the_limit_and_says_how_many_more(self):
+        spots = [f"「第{n}章」" for n in range(mod.SP_SHOWN + 5)]
+        listed = mod.spacing_listed(spots)
+        self.assertIn(spots[mod.SP_SHOWN - 1], listed)
+        self.assertNotIn(spots[mod.SP_SHOWN], listed)
+        self.assertTrue(listed.endswith("還有 5 處"))
+        self.assertNotIn("還有", mod.spacing_listed(spots[:mod.SP_SHOWN]))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_cases(self):
+        for source, gaps, fixed, unclosed in HTML_CASES:
+            with self.subTest(source=source):
+                found, cuts, left_open = mod.spacing_html_scan(source)
+                self.assertEqual([list(gap) for gap in found], gaps)
+                self.assertEqual(list(left_open) if left_open else None, unclosed)
+                self.assertEqual(mod.spacing_html_fix(source), (fixed, len(cuts)))
+                self.assertEqual(mod.spacing_html_scan(fixed)[0], [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), source.replace(" ", ""), "只能多出半形空白")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_fix_only_touches_text_nodes(self):
+        source = ('<p class="用AI" title="第3章" data-x=用AI>我們用<b class="k">AI</b>做圖<code>用AI</code>'
+                  '<script>var s = "用AI";</script><style>.a::after{content:"第3章"}</style><!-- 用AI --></p>')
+        fixed, count = mod.spacing_html_fix(source)
+        self.assertEqual(count, 2)
+        self.assertEqual(fixed, source.replace('我們用<b class="k">AI</b>做圖', '我們用 <b class="k">AI</b> 做圖'))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_allowance(self):
+        self.assertEqual(mod.spacing_html_scan("<p>我們用<b>AI</b>做圖，第3章</p>", ["用AI做"])[0], [(1, "第3章")])
+
+
+class LongLines(unittest.TestCase):
+    def check(self, call, samples, wrap="{}"):
+        for size, limit in LIMITS:
+            for unit in samples:
+                text = wrap.format((unit * (size // len(unit) + 1))[:size])
+                with self.subTest(size=size, unit=unit):
+                    self.assertLess(fastest(call, text, limit), limit)
+
+    def test_text_core(self):
+        self.check(mod.spacing_gaps, LONG_TEXT)
+        self.check(mod.spacing_fix, LONG_TEXT)
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_core(self):
+        self.check(mod.spacing_html_scan, LONG_TEXT, "<p>{}</p>")
+        self.check(mod.spacing_html_scan, LONG_HTML)
+
+    def test_this_skill_s_own_entry(self):
+        for name, (call, wrap) in ENTRIES.items():
+            with self.subTest(entry=name):
+                self.check(call, LONG_TEXT, wrap)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_SPACING_CORE_PY_683FA7D77A
 
 # reply-drafter/scripts/tests/fixtures/injection_blind.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/fixtures/injection_blind.json")"

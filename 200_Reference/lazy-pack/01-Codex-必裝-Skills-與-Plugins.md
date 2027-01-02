@@ -4553,7 +4553,7 @@ These commands exit 3 without running unless the call carries `--user-approved=<
 | `upload`, `drop --path` | `upload` |
 | `dialog-accept` | `dialog-accept` |
 | `fill`/`type` with `--submit`, `press`/`keydown` of Enter or Return, `type` text containing a newline | `submit` |
-| `click`/`dblclick`, `check`/`uncheck`, and a `drag` that starts and ends on the same control (even when written as two selectors), whose target (the element hit at its centre and its closest button, link or input, read in the page first) is a form submit control (a `<button>` whose type resolves to submit inside a form, `type=submit`/`image`) or carries a label (text, value, `aria-label`, `aria-labelledby`, child image alt, svg title, or text drawn in SVG: the `<text>` of the shape's nearest group, pieces such as one `<tspan>` per character read closed up; a group with more than 3 separate labels and more than 60 characters counts as a chart and only its `aria-label` is read) like submit, send, buy, purchase, checkout, pay, payment, place (your) order, order now, sign in, register, delete, remove, publish, post, confirm, subscribe, upload, accept, agree, book now, reserve, enroll, PayPal, save changes, refund, withdraw, cash out, unsubscribe, log out, sign out, approve, unlink, deactivate/close/cancel + account/subscription/membership/plan, or empty/clear + trash/bin/cart (Chinese labels such as 送出、購買、下訂、結帳、付款、匯款、捐贈、預約、報名、登入、刪除、發布、同意、退款、退費、提領、提現、登出、註銷、停用帳號、解除綁定、退訂、核准、送審、清空購物車 included, traditional and simplified; "刪 除", "Sign-in" and full-width letters are read as the same words); for snapshot refs Playwright's own snapshot line is checked too, any role, name or text; a target that cannot be read counts the same: a stale ref, a page that breaks the probe, missing `node`, a frame, or the outer element of a web component that has a control inside (click that control by its ref instead); text in slots and open shadow roots is read. Text fields and selects are not held; a checkbox, radio button or switch whose label (its `<label>` included) has one of the words is, except "stay signed in" boxes (保持登入、自動登入); the date line of an article (發表於 2026-12-30、3 天前發布) is not an action, 發布 2026.1 版 and "Post 3 photos" are | `submit` |
+| `click`/`dblclick`, `check`/`uncheck`, and a `drag` that starts and ends on the same control (even when written as two selectors), whose target (the element hit at its centre and its closest button, link or input, read in the page first) is a form submit control (a `<button>` whose type resolves to submit inside a form, `type=submit`/`image`) or carries a label (text, value, `aria-label`, `aria-labelledby`, child image alt, svg title, or text drawn in SVG: the `<text>` of the shape's nearest group, pieces such as one `<tspan>` per character or letter read closed up; a group with more than 3 separate labels and more than 60 characters counts as a chart and only its `aria-label` is read, a run of one-character `<text>` elements being one label) like submit, send, buy, purchase, checkout, pay, payment, place (your) order, order now, sign in, register, delete, remove, publish, post, confirm, subscribe, upload, accept, agree, book now, reserve, enroll, PayPal, save changes, refund(s), withdraw(al), cash out, unsubscribe, log out/off, sign out/off, approve, unlink, deactivate/close/cancel + account/subscription/membership/plan, or empty/clear + trash/bin/cart (Chinese labels such as 送出、購買、下訂、結帳、付款、匯款、捐贈、預約、報名、登入、刪除、發布、同意、退款、退費、提領、提現、登出、註銷、停用（您的）帳號、解除綁定、退訂、核准、送審、清空購物車 included, traditional and simplified; "刪 除", "Sign-in" and full-width letters are read as the same words); for snapshot refs Playwright's own snapshot line is checked too, any role, name or text; a target that cannot be read counts the same: a stale ref, a page that breaks the probe, missing `node`, a frame, or the outer element of a web component that has a control inside (click that control by its ref instead); text in slots and open shadow roots is read. Text fields and selects are not held; a checkbox, radio button or switch whose label (its `<label>` included) has one of the words is, except "stay signed in" boxes (保持登入、自動登入); the date line of an article (發表於 2026-12-30、3 天前發布) is not an action, 發布 2026.1 版 and "Post 3 photos" are | `submit` |
 | `eval` whose code submits (`.submit()`, `requestSubmit`, jQuery `trigger('submit')`), calls `.click()`, dispatches events, sends requests (`fetch`, XHR, beacon, WebSocket, `$.post`/`$.ajax`, axios, `.post(`), navigates (assigning to `location` or its parts, `location.assign/replace/reload`, `navigation.navigate`, `open(`, history back/forward; not `pushState` or `location.hash`) or runs a string as code; spacing, line breaks, `?.`, `['name']`, `+=` and `window.`/`this.` in front make no difference | `eval-action` |
 | `goto`, `open`, `tab-new` with a `javascript:` address | `eval-action` |
 | `state-save`, `state-load` | `login-state` |
@@ -5158,16 +5158,26 @@ cat > "{{SYNC_ROOT}}/skills/playwright/scripts/click_probe.js" <<'AGENT_LAZYPACK
   // Drawn text: an SVG element has no innerText, and a click on a shape belongs to the small group around
   // it ("<g onclick><rect/><text>刪除</text></g>"). A label may be drawn in pieces, one <tspan> or <text> per
   // character or word, so the pieces are also read closed up: Chinese, Japanese and Korean characters
-  // join directly, anything else with a space. A group is a chart, whose labels say nothing about the
+  // join directly, and so do single letters or digits that follow each other ("D","e","l","e","t","e");
+  // anything else joins with a space. A group is a chart, whose labels say nothing about the
   // click, only when it has more than CHART_LABELS separate labels and more than CHART_LENGTH characters;
-  // a button with a line of explanation under it is read in full. A plain icon has no text and stays
-  // without a label.
+  // a run of one-character <text> elements is one label drawn in pieces, not one label each. A button
+  // with a line of explanation under it is read in full. A plain icon has no text and stays without a label.
   const CHART_LABELS = 3;
   const CHART_LENGTH = 60;
   const drawn = (n) => n.namespaceURI === 'http://www.w3.org/2000/svg';
   const wide = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/;
-  const closedUp = (words) => words.split('\n').map((piece) => piece.trim()).filter(Boolean)
-    .reduce((all, piece) => all + (all && !(wide.test(all.slice(-1)) && wide.test(piece[0])) ? ' ' : '') + piece, '');
+  const closedUp = (words) => {
+    const lone = (piece) => /^[\p{L}\p{N}]$/u.test(piece);
+    let all = '';
+    let last = '';
+    for (const piece of words.split('\n').map((one) => one.trim()).filter(Boolean)) {
+      const tight = (wide.test(all.slice(-1)) && wide.test(piece[0])) || (lone(last) && lone(piece));
+      all += (all && !tight ? ' ' : '') + piece;
+      last = piece;
+    }
+    return all;
+  };
   const drawnText = (n) => {
     for (let at = n; at && drawn(at); at = at.parentElement) {
       const used = [at, ...at.querySelectorAll('*')].filter((u) => u.localName === 'use')
@@ -5175,7 +5185,9 @@ cat > "{{SYNC_ROOT}}/skills/playwright/scripts/click_probe.js" <<'AGENT_LAZYPACK
         .map((symbol) => (symbol ? symbol.textContent : ''));
       const words = [allText(at), ...used].filter((part) => part.trim()).join('\n');
       if (!words) continue;
-      const labels = [at, ...at.querySelectorAll('*')].filter((one) => one.localName === 'text' && allText(one).trim()).length + used.filter((part) => part.trim()).length;
+      const texts = [at, ...at.querySelectorAll('*')].filter((one) => one.localName === 'text').map((one) => allText(one).trim()).filter(Boolean);
+      const single = (piece) => [...piece].length === 1;
+      const labels = texts.filter((piece, i) => !(i && single(piece) && single(texts[i - 1]))).length + used.filter((part) => part.trim()).length;
       if (labels > CHART_LABELS && words.length > CHART_LENGTH && !at.matches(controls)) return at.getAttribute('aria-label') || '';
       const joined = closedUp(words);
       return joined === words ? words : `${words}\n${joined}`;
@@ -5242,10 +5254,12 @@ const WORDS = new RegExp(
     "sign ?in|log ?in|register|enroll?|sign ?up|delete|remove|publish|post|confirm|subscribe|donate|transfer|upload|" +
     "accept|agree|book now|reserve|save changes)\\b" +
     // Money back or out, leaving or closing an account, unlinking, approving, emptying.
-    "|退款|退費|退费|提領|提领|提現|提现|提款(?![機机卡])|登出|註銷|注銷|注销|退出(?:帳號|帳戶|账号|账户)" +
-    "|(?:停用|關閉|关闭|凍結|冻结)(?:我的|此|這個|这个)?(?:帳號|帳戶|账号|账户)|解除綁定|解除绑定|取消綁定|取消绑定|解綁|解绑|解除連結|解除连接" +
-    "|退訂|退订|核准|批准|核可|送審|送审|清空(?!篩選|筛选|搜尋|搜索|條件|条件|輸入|输入|選取|选取|格式|欄位|字段)" +
-    "|\\b(unsubscribe|refund|withdraw|cash ?out|log ?out|sign ?out|approve|unlink|" +
+    "|退款|退費|退费|提領|提领|提現|提现|提款(?![機机卡])|登出|註銷|注銷|注销" +
+    "|(?:退出|停用|關閉|关闭|凍結|冻结)(?:我的|您的|你的|妳的|此|這個|这个|該|该|本)?(?:帳號|帳戶|账号|账户)|解除綁定|解除绑定|取消綁定|取消绑定|解綁|解绑|解除連結|解除连接" +
+    "|退訂|退订|核准|批准|核可|送審|送审" +
+    // 清空篩選, 清空所有篩選 and 清空 搜尋 only tidy the view; 清空購物車 and 清空所有資料 do not.
+    "|清空(?! ?(?:所有|全部|目前|這些|这些|此)?(?:的)? ?(?:篩選|筛选|搜尋|搜索|條件|条件|輸入|输入|選取|选取|格式|欄位|字段))" +
+    "|\\b(unsubscribe|refunds?|withdraw(?:al|als|s)?(?! (?:history|records?))|cash ?out|log ?(?:out|off)|sign ?(?:out|off)|approve|unlink|" +
     "(deactivate|disable|close|cancel) (my |your |this |the )?(account|subscription|membership|plan)|" +
     "(empty|clear) (my |your |the )?(trash|bin|recycle bin|cart|basket|bag))\\b",
   "i",
@@ -6240,6 +6254,10 @@ const CASES = {
   piecesnext: [`<svg width=200 height=60><g id=piecesnext><rect width=200 height=60 fill="#eee"/><text x=60 y=35><tspan>下</tspan><tspan>一</tspan><tspan>頁</tspan></text></g></svg>`, "safe"],
   explainednext: [`<svg width=400 height=80><g id=explainednext><rect width=400 height=80 fill="#eee"/><text x=10 y=30>Show details</text><text x=10 y=60 font-size=10>Opens a panel with the full history of this item and its notes.</text></g></svg>`, "safe"],
   notdrawn: [`<svg width=200 height=60><g id=notdrawn><rect width=200 height=60 fill="#eee"/><text x=80 y=35 style="display:none">刪除</text><text x=80 y=35>下一頁</text></g></svg>`, "safe"],
+  // one letter per <tspan>, and one character per <text> with a line of explanation (not a chart)
+  letters: [`<svg width=200 height=60><g id=letters ${hit("letters")}><rect width=200 height=60 fill="#eee"/><text x=60 y=35>${[..."Delete"].map((ch) => `<tspan>${ch}</tspan>`).join("")}</text></g></svg>`, "risky"],
+  chartext: [`<svg width=700 height=80><g id=chartext ${hit("chartext")}><rect width=700 height=80 fill="#eee"/>${[..."刪除帳號"].map((ch, i) => `<text x=${10 + i * 18} y=30>${ch}</text>`).join("")}<text x=10 y=60 font-size=10>這個動作完成之後沒有辦法復原，帳號裡的所有檔案、留言與成員設定都會一起消失，請再次確認你真的要這樣做之後再按這裡繼續下一步</text></g></svg>`, "risky"],
+  lettersnext: [`<svg width=200 height=60><g id=lettersnext><rect width=200 height=60 fill="#eee"/><text x=60 y=35>${[..."Next"].map((ch) => `<tspan>${ch}</tspan>`).join("")}</text></g></svg>`, "safe"],
   refund: [`<button type=button id=refund ${hit("refund")}>退款</button>`, "risky"],
   signout: [`<a id=signout href="#out" ${hit("signout")}>登出</a>`, "risky"],
   emptytrash: [`<button type=button id=emptytrash ${hit("emptytrash")}><span>Empty</span> <span>Trash</span></button>`, "risky"],
@@ -6309,7 +6327,7 @@ test("the wrapper holds what it should and lets ordinary steps through", async (
   await refused("click", "#openhost");
   await refused("click", "#slotshell button");
   await refused("click", "#drawn");
-  for (const id of ["refund", "signout", "emptytrash", "unsub", "pieces", "stacked", "longdrawn", "explained"]) await refused("click", `#${id}`);
+  for (const id of ["refund", "signout", "emptytrash", "unsub", "pieces", "stacked", "longdrawn", "explained", "letters", "chartext"]) await refused("click", `#${id}`);
   assert.equal((await pw("click", "#clearfilter")).code, 0);
   await refused("drag", "-s", SESSION, "#ctl", "#ctl");
   await refused("drag", "#ctl", "button#ctl");
@@ -6500,7 +6518,7 @@ test("the new words do not hold ordinary steps", () => {
   // Labels next to the new words that are not those actions.
   const button = (text) => classify(probe({ tag: "BUTTON", type: "button", form: false, text }));
   for (const label of ["取消", "關閉", "Cancel", "Close", "Clear", "Clear filters", "Empty state", "清除", "清空篩選", "清空搜尋條件", "提款機查詢", "停用通知", "關閉視窗", "帳號設定", "解除靜音", "退出全螢幕",
-    "Withdrawal history", "Refunds", "Approved", "Account", "Subscription", "Plan", "Trash", "Cart", "View cart", "Logo", "Blackout", "Unlinked items", "Disable notifications"]) assert.equal(button(label), "safe", label);
+    "Withdrawal history", "Withdrawal records", "Approved", "Account", "Subscription", "Plan", "Trash", "Cart", "View cart", "Logo", "Blackout", "Unlinked items", "Disable notifications"]) assert.equal(button(label), "safe", label);
 });
 
 test("a drawn label read in pieces and closed up, and a long drawn button, are judged by their words", () => {
@@ -6509,6 +6527,52 @@ test("a drawn label read in pieces and closed up, and a long drawn button, are j
     "刪除這個專案以及其中所有的檔案、留言、成員設定與歷史紀錄，這個動作完成之後沒有辦法復原，請再次確認你真的要這樣做，確定的話就按這裡"]) assert.equal(drawn(text), "risky", text);
   assert.equal(drawn("", "刪\n除\n刪除"), "risky");
   for (const text of ["下\n一\n頁\n下一頁", "Show details\nOpens a panel with the full history of this item and its notes.", ""]) assert.equal(drawn(text), "safe", text);
+});
+
+// Independent review of 2027-01-02.
+const button = (text) => classify(probe({ tag: "BUTTON", type: "button", form: false, text }));
+const link = (text) => classify(probe({ tag: "A", type: "", form: false, text }));
+
+test("closing an account is risky whoever the label says it belongs to", () => {
+  for (const text of ["停用您的帳號", "關閉您的帳戶", "停用你的帳號", "凍結該帳戶", "關閉本帳號", "退出您的帳號", "停用帳號", "关闭您的账户"]) {
+    assert.equal(button(text), "risky", text);
+    assert.equal(link(text), "risky", text);
+  }
+  for (const text of ["關閉", "關閉視窗", "停用通知", "您的帳號", "帳號設定"]) assert.equal(button(text), "safe", text);
+});
+
+test("common English forms of money out and signing off are risky", () => {
+  // "Refunds" was on the harmless list of the self-check; as a bare label it may be the button itself, so it asks.
+  for (const text of ["Withdrawal", "Request withdrawal", "Withdrawals", "Refunds", "Log off", "Sign off", "Logoff", "Signoff"]) {
+    assert.equal(button(text), "risky", text);
+  }
+  assert.equal(classify('__pw_snapshot__ - button "Withdrawal" [ref=e8]\n' + probe({ tag: "DIV", type: "", form: false, text: "" })), "risky");
+  for (const text of ["Offline mode", "Signature", "Logo", "Turn off"]) assert.equal(button(text), "safe", text);
+});
+
+test("emptying filters or a search box is not emptying data, however it is spelt", () => {
+  for (const text of ["清空所有篩選", "清空 搜尋", "清空全部條件", "清空目前的篩選", "清空所有 搜尋", "清空篩選"]) assert.equal(button(text), "safe", text);
+  for (const text of ["清空購物車", "清空所有資料", "清空", "清空全部", "清空 所有訊息", "清空資料庫"]) assert.equal(button(text), "risky", text);
+});
+
+test("a drawn label in single letters closes up into its word", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../scripts/click_probe.js", import.meta.url), "utf8");
+  const found = /const wide = [^\n]+\n\s*const closedUp = [\s\S]*?\n  };\n/.exec(source);
+  assert.ok(found, "closedUp is where the test looks for it");
+  const closedUp = new Function(`${found[0]}; return closedUp;`)();
+  const drawn = (pieces) => { const words = pieces.join("\n"); return `${words}\n${closedUp(words)}`; };
+  assert.equal(closedUp("D\ne\nl\ne\nt\ne"), "Delete");
+  assert.equal(closedUp("P\na\ny"), "Pay");
+  assert.equal(closedUp("刪\n除"), "刪除");
+  assert.equal(closedUp("Buy\nnow"), "Buy now");
+  assert.equal(closedUp("Delete\naccount"), "Delete account");
+  assert.equal(closedUp("A\nlist\nB"), "A list B");
+  assert.equal(closedUp("刪\n除\nOK"), "刪除 OK");
+  for (const pieces of [["D", "e", "l", "e", "t", "e"], ["P", "a", "y"], ["刪", "除"], ["Buy", "now"]]) {
+    assert.equal(classify(probe({ tag: "g", type: "", form: false, text: drawn(pieces) })), "risky", pieces.join(""));
+  }
+  assert.equal(classify(probe({ tag: "g", type: "", form: false, text: drawn(["N", "e", "x", "t"]) })), "safe");
 });
 AGENT_LAZYPACK_PLAYWRIGHT_TESTS_CLICK_RISK_TEST_MJS_D3C573D4C6
 

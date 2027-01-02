@@ -175,7 +175,8 @@ scripts/validate_spec.py
 scripts/verify_images.py
 scripts/whole_picture.py
 tests/test_image_deck_checks.py
-tests/test_scripts.py'
+tests/test_scripts.py
+tests/test_spacing_core.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -337,7 +338,7 @@ description: "觸發：YAML 圖像簡報、NotebookLM／Gemini Notebook 風格�
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
-- 要畫進圖裡或疊在圖上的字（`visible_text`、`overlay_blocks` 的 `text`），中文和英文、數字之間留一個半形空白（「用 AI 出題」「第 3 章」）；使用者指定逐字的標題不改，`visual` 與提示詞是寫給生圖引擎看的，不適用。`validate_spec.py` 會把漏掉的列成 WARN，生圖前補上或寫明理由。
+- 要畫進圖裡或疊在圖上的字（`visible_text`、`overlay_blocks` 的 `text`），中文和英文、數字之間留一個半形空白（「用 AI 出題」「第 3 章」）；使用者指定逐字的標題不改，`visual` 與提示詞是寫給生圖引擎看的，不適用。漏掉的 `validate_spec.py` 會判 INVALID：加 `--fix-spacing` 就地補（只動這兩種欄位的值、只插入空白，其他位元組不變；改不了的會列出來由人改）；使用者指定逐字的字用 `--allow-spacing <片段> <理由>` 放行（理由不能空），並在回報寫明。
 
 ## 什麼時候用、什麼時候不用
 
@@ -868,8 +869,9 @@ skill folder's LICENSE. What it stops on (INVALID) and what it only points out (
   never asks for rounded lettering; pages that look alike; pages from different engines; a name that differs in case only;
   what picture_words.py reads in the pictures (macOS): another page's words, a line missing or too many, words in a plate.
 
-spacing_remarks() is for validate_spec.py (WARN, still VALID): the words a page shows (visible_text, overlay_blocks text) with a
-Chinese character right against a Latin letter or a digit. Maths, `code`, addresses, paths and file names in them do not count.
+spacing_remarks() is for validate_spec.py (INVALID since 2027-01-02): the words a page shows (visible_text, overlay_blocks text)
+with a Chinese character right against a Latin letter or a digit. Maths, `code`, addresses, paths, file names and words in
+「」 do not count. fix_spec_spacing() adds the spaces in the spec file; --allow-spacing PIECE REASON lets one piece stand.
 """
 import argparse
 import difflib
@@ -879,6 +881,7 @@ import json
 import os
 from pathlib import Path
 import re
+import tempfile
 import unicodedata
 
 import picture_words
@@ -1019,44 +1022,344 @@ def plate_remarks(slide):
     return [f"no overlay block carries these words of visible_text: {' / '.join(absent)}; only overlay_blocks reach the slide"] if absent else []
 
 
-# ---- a half-width space between Chinese and Latin letters or digits (a warning; the rule is about words people read)
+# ---- a half-width space between Chinese and Latin letters or digits (the rule is about words people read)
+# The core below is the same text in every skill that checks this; spacing_remarks(), fix_spec_spacing() and the two
+# command-line helpers after it are what validate_spec.py uses.
 
-CJK = r"\u3400-\u4dbf\u4e00-\u9fff"
-SPACING_GAP = re.compile(rf"(?<=[{CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{CJK}])")
-# not looked at: maths, `code`, template variables, addresses, e-mail, @names and #tags, paths, file names
-SPACING_EXEMPT = re.compile(
-    r"\$\$.+?\$\$|\$[^$\n]+\$|\\\(.+?\\\)|\\\[.+?\\\]|`[^`\n]+`|\{\{.*?\}\}|\$\{.*?\}"
-    r"|(?:https?://|www\.)[^\s\u3000-\u303f\uff00-\uffef" + CJK + r"]+"
-    r"|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
-    r"|[@#][^\s@#\u3000-\u303f\uff00-\uffef]+"
-    r"|(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*"
-    r"|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])", re.S)
-SPACING_MASK = "\ufffc"
+# ==== spacing-core:text begin ====
+# 中文和英文字母、數字之間的半形空白：每支檢查逐字相同的一段（各技能自己帶一份，不跨技能匯入）。
+# 改這一段要每一份一起改；各技能的測試用這一段的雜湊與同一張案例表把關。
+# 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
+# 不算的：``` 程式碼區塊、> 引用行、反引號、$…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、
+# 〔？聽不準的詞〕、<!-- 註解 -->、網址、信箱、@帳號與 #標籤（只到中文字前）、路徑、檔名與網域。
+# 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML 這類斜線並列的詞。
+# 每一步都只往前掃一次，長而沒有空白的輸入不會變慢。
+import bisect as _sp_bisect
+import re as _sp_re
+
+SP_CJK = "\u3400-\u4dbf\u4e00-\u9fff"
+SP_WIDE = "\u3000-\u303f\uff00-\uffef"
+SP_SHOWN = 30      # 每次最多列幾處，其餘只報「還有 N 處」
+SP_HALF = {code: code - 0xFEE0 for lo, hi in ((0xFF10, 0xFF1A), (0xFF21, 0xFF3B), (0xFF41, 0xFF5B)) for code in range(lo, hi)}
+SP_FENCE = _sp_re.compile(r"^[ \t]*(```|~~~)[^\n]*", _sp_re.M)
+SP_QUOTE_LINE = _sp_re.compile(r"^[ \t]*>[^\n]*", _sp_re.M)
+# 成對記號：每一條的內文都不含自己的開頭記號，配不到時只掃到下一個開頭就放棄。
+SP_SPANS = _sp_re.compile(
+    r"`[^`\n]*`"
+    r"|\$\$[^$]*\$\$"
+    r"|\$[^$\n" + SP_WIDE + SP_CJK + r"]+\$"
+    r"|\\\([^\\\n]*(?:\\(?![()])[^\\\n]*)*\\\)"
+    r"|\\\[[^\\\n]*(?:\\(?![\[\]])[^\\\n]*)*\\\]"
+    r"|\$?\{\{[^{}\n]*\}\}|\$\{[^{}\n]*\}|\{[^{}\s]+\}"
+    r"|「[^「」\n]*」|『[^『』\n]*』|〔？[^〔〕\n]*〕"
+    r"|<!--[^<\-]*(?:(?:-(?!->)|<(?!!--))[^<\-]*)*-->"
+    r"|(?:https?://|www\.)[^\s" + SP_WIDE + SP_CJK + r"]+", _sp_re.I)
+SP_CHUNK = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%]+")
+SP_MAIL = _sp_re.compile(r"[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+\Z")
+SP_TAG = _sp_re.compile(r"[@#][A-Za-z0-9_.\-]+\Z")
+SP_SEGMENT = _sp_re.compile(r"[a-z][a-z0-9\-]{2,}\Z")
+SP_EXT = _sp_re.compile(r"[A-Za-z][A-Za-z0-9]{1,4}\Z")
+SP_STEM = _sp_re.compile(r"[A-Za-z0-9_\-" + SP_CJK + r"]")
+SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"]\*{0,3}[A-Za-z0-9]|[A-Za-z0-9]\*{0,3}[" + SP_CJK + r"]))")
+SP_STOP = "\x00，。；：！？、,;:!?（）()「」『』｜|"
 
 
-def spacing_gaps(text):
-    """The places in one text where a Chinese character stands right against a Latin letter or a digit, either way round,
-    each with a few characters around it; places within 8 characters of each other are one place."""
-    masked = SPACING_EXEMPT.sub(SPACING_MASK, text)
+def _sp_exempt(chunk):
+    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、@帳號、#標籤、路徑、檔名、網域）；0 是照常判斷。"""
+    core = chunk.rstrip(".")
+    if not core:
+        return 0
+    if core[0] in "@#":
+        return len(core) if SP_TAG.match(core) else 0
+    if "@" in core:
+        return len(core) if SP_MAIL.match(core) else 0
+    if "/" in core:
+        # 路徑至少要有英文字母（3/31、2027/1/2、24/7 是日期與比例），而且看得出是路徑：
+        # / ~ . 開頭、/ 結尾、含 . 或 _，或有一段是三個字以上的小寫字（AI/ML、A/B、iOS/Android 是並列的詞）。
+        if core.upper() == core.lower():
+            return 0
+        if core[0] in "/~." or core[-1] == "/" or "." in core or "_" in core:
+            return len(core)
+        return len(core) if any(SP_SEGMENT.match(part) for part in core.split("/", 8)[:8]) else 0
+    if "~" in core or "+" in core or "#" in core or "%" in core or ".." in core:
+        return 0
+    # 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字）；.env 這類點開頭的檔名也算。
+    cut = core.rfind(".")
+    if cut < 0:
+        return 0
+    if cut == 0:
+        return len(core) if core.upper() != core.lower() else 0
+    return len(core) if SP_EXT.match(core, cut + 1) else 0
+
+
+def _sp_masked(text, spans):
+    """把 spans（(起, 迄)，照起點排好）蓋成等長的 \\x00。"""
+    out, at = [], 0
+    for lo, hi in spans:
+        if hi <= at:
+            continue
+        lo = max(lo, at)
+        out.append(text[at:lo])
+        out.append("\x00" * (hi - lo))
+        at = hi
+    out.append(text[at:])
+    return "".join(out)
+
+
+def spacing_points(text, hide=(), allow=()):
+    """(蓋掉不算的片段之後的文字, 每一處交界 [(起點, 長度, 該插入空白的位置)])。
+
+    hide：另外不看的 (起, 迄)。allow：放行的片段，出現的地方（連同它前後緊貼的交界）都不算。"""
+    masked = text.translate(SP_HALF)
+    spans = list(hide)
+    for piece in allow:
+        piece = piece.translate(SP_HALF)
+        at = masked.find(piece) if piece else -1
+        while at >= 0:
+            spans.append((at, at + len(piece)))
+            at = masked.find(piece, at + len(piece))
+    fence = None
+    for match in SP_FENCE.finditer(masked):
+        if fence is None:
+            fence = (match.group(1), match.start())
+        elif match.group(1) == fence[0]:
+            spans.append((fence[1], match.end()))
+            fence = None
+    if fence is not None:
+        spans.append((fence[1], len(masked)))
+    spans.extend(match.span() for match in SP_QUOTE_LINE.finditer(masked))
+    if spans:
+        masked = _sp_masked(masked, sorted(spans))
+    spans = [match.span() for match in SP_SPANS.finditer(masked)]
+    if spans:
+        masked = _sp_masked(masked, spans)
     spans = []
-    for match in SPACING_GAP.finditer(masked):
-        if spans and match.start() - spans[-1][1] <= 8:
-            spans[-1][1] = match.start()
+    for match in SP_CHUNK.finditer(masked):
+        size = _sp_exempt(match.group(0))
+        if size:
+            lo = match.start()
+            if masked[lo] == "." and lo:
+                # 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
+                floor = max(0, lo - 40)
+                while lo > floor and SP_STEM.match(masked[lo - 1]):
+                    lo -= 1
+            spans.append((lo, match.start() + size))
+    if spans:
+        masked = _sp_masked(masked, spans)
+    points = []
+    for match in SP_GAP.finditer(masked):
+        at, size = match.start(), len(match.group(1))
+        points.append((at, size, at + 1 if masked[at] > "\u2fff" else at + size - 1))
+    return masked, points
+
+
+def _sp_snippets(text, masked, points):
+    found, seen_to, end = [], 0, len(masked)
+    for at, size, _ in points:
+        if at < seen_to:
+            continue
+        lo, hi = at, at + size
+        while lo > seen_to and at - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SP_STOP:
+            lo -= 1
+        while hi < end and hi - at < 7 and not masked[hi].isspace() and masked[hi] not in SP_STOP:
+            hi += 1
+        while hi < end and hi - at < 24 and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        stars = hi
+        while stars < end and stars - hi < 3 and masked[stars] == "*":
+            stars += 1  # 粗體記號後面緊接的中文字也一起列
+        if stars < end and "\u3400" <= masked[stars] <= "\u9fff":
+            hi = stars + 1
+        found.append((at, text[lo:hi]))
+        seen_to = hi
+    return found
+
+
+def spacing_gaps(text, hide=(), allow=()):
+    """[(位置, 前後一小段原文)]：擠在一起的幾個交界（「用AI做圖」）合成一處。"""
+    masked, points = spacing_points(text, hide, allow)
+    return _sp_snippets(text, masked, points)
+
+
+def spacing_fix(text, hide=(), allow=()):
+    """(補好空白的文字, 補了幾處)：只在該報的交界插入一個半形空白，其他字元不動。"""
+    points = spacing_points(text, hide, allow)[1]
+    out, last = [], 0
+    for _, _, cut in points:
+        out.append(text[last:cut])
+        last = cut
+    out.append(text[last:])
+    return " ".join(out), len(points)
+
+
+def spacing_lines(text, offsets):
+    """各個位置在第幾行（一次算好，不逐處重數）。"""
+    breaks = [match.start() for match in _sp_re.finditer("\n", text)]
+    return [_sp_bisect.bisect_left(breaks, offset) + 1 for offset in offsets]
+
+
+def spacing_listed(spots, joiner="、"):
+    """最多列 SP_SHOWN 處，其餘寫「還有 N 處」。"""
+    spots = list(spots)
+    more = len(spots) - SP_SHOWN
+    return joiner.join(spots[:SP_SHOWN]) + (f"…還有 {more} 處" if more > 0 else "")
+
+
+def spacing_allowances(pairs):
+    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的不放行。"""
+    fine, wrong = [], []
+    for piece, reason in pairs:
+        if piece and piece.strip() and reason and reason.strip():
+            fine.append(piece)
         else:
-            spans.append([match.start(), match.start()])
-    return [masked[max(0, start - 5):end + 5].replace("\n", " ").replace(SPACING_MASK, "…").strip() for start, end in spans]
+            wrong.append(f"「{piece}」的放行理由是空的" if piece and piece.strip() else "放行參數沒有寫片段")
+    return fine, wrong
+# ==== spacing-core:text end ====
 
 
-def spacing_remarks(slide):
-    """Words a page shows (visible_text, and the text of overlay_blocks) with no space between Chinese and Latin letters or digits.
-    The picture brief and the prompt are not looked at: those are written for the image engine."""
+def _shown_texts(slide):
+    """(the field it is in, the text) for the words a page shows: visible_text, and the text of overlay_blocks."""
     blocks = slide.get("overlay_blocks")
-    texts = words(slide.get("visible_text")) + [str(block.get("text") or "") for block in (blocks if isinstance(blocks, list) else []) if isinstance(block, dict)]
-    found = list(dict.fromkeys(place for text in texts for place in spacing_gaps(text)))
+    return [("visible_text", text) for text in words(slide.get("visible_text"))] + [
+        (f"overlay_blocks[{index}].text", str(block.get("text") or ""))
+        for index, block in enumerate(blocks if isinstance(blocks, list) else []) if isinstance(block, dict)]
+
+
+def spacing_remarks(slide, allow=()):
+    """Words a page shows (visible_text, and the text of overlay_blocks) with no space between Chinese and Latin letters or digits.
+    The picture brief and the prompt are not looked at: those are written for the image engine. An error since 2027-01-02:
+    validate_spec.py --fix-spacing adds the spaces, --allow-spacing PIECE REASON lets one piece stand."""
+    found = list(dict.fromkeys(piece.replace("\n", " ") for _, text in _shown_texts(slide) for _, piece in spacing_gaps(text, (), allow)))
     if not found:
         return []
-    return [f"{len(found)} place(s) where a Chinese character stands right against a Latin letter or a digit: {' / '.join(found)}; leave one "
-            "half-width space between them (用 AI 做、第 3 章) unless the user gave these words to keep as written"]
+    return [f"{len(found)} place(s) where a Chinese character stands right against a Latin letter or a digit: {spacing_listed(found, ' / ')}; "
+            "leave one half-width space between them (用 AI 做、第 3 章): run validate_spec.py with --fix-spacing to add them, "
+            "or, for words the user gave to keep as written, pass --allow-spacing PIECE REASON"]
+
+
+def spacing_suggestions(data, allow=()):
+    """[(page, field, as written, with the spaces)] for every shown text that needs a space: what to change by hand."""
+    slides = data.get("slides") if isinstance(data, dict) else None
+    out = []
+    for slide in slides if isinstance(slides, list) else []:
+        if isinstance(slide, dict):
+            for field, text in _shown_texts(slide):
+                fixed, count = spacing_fix(text, (), allow)
+                if count:
+                    out.append((slide.get("page"), field, text, fixed))
+    return out
+
+
+_SPEC_KEY = re.compile(r"(?P<lead>[ \t]*(?:-[ \t]+)*)(?P<key>[A-Za-z_][A-Za-z0-9_]*)[ \t]*:(?=[ \t]|$)")
+_SPEC_FLOW_TEXT = re.compile(r"[{,][ \t]*[\"']?text[\"']?[ \t]*:")
+_SPEC_COMMENT = re.compile(r"[ \t]#")
+
+
+def _value_end(body, start):
+    """Where the value on this line stops: at a trailing comment ( # after closed quotes), else the end of the line."""
+    for match in _SPEC_COMMENT.finditer(body, start):
+        before = body[start:match.start()]
+        if before.count('"') % 2 == 0 and before.count("'") % 2 == 0:
+            return match.start()
+    return len(body)
+
+
+def spec_text_fixed(raw, allow=()):
+    """(the spec text with the spaces added, how many): only inside the values of visible_text and of text under overlay_blocks,
+    found by indentation in the text as written, so every other byte stays. The caller checks the result by reading it as YAML."""
+    keep, offset = [], 0          # (from, to) spans that may change
+    region = None                 # indentation of the key whose value we are in
+    overlay = None                # indentation of overlay_blocks while inside it
+    for line in raw.splitlines(True):
+        body = line.rstrip("\r\n")
+        indent = len(body) - len(body.lstrip(" "))
+        blank, comment = not body.strip(), body.lstrip().startswith("#")
+        if region is not None and not blank:
+            inside = indent > region or (indent == region and body.lstrip().startswith("- "))
+            if inside and not comment:
+                keep.append((offset, offset + _value_end(body, 0)))
+            elif not inside:
+                region = None
+        if region is None and not blank and not comment:
+            if overlay is not None and indent <= overlay and not (indent == overlay and body.lstrip().startswith("- ")):
+                overlay = None
+            match = _SPEC_KEY.match(body)
+            if match and match.group("key") == "overlay_blocks":
+                overlay = len(match.group("lead"))
+            elif match and (match.group("key") == "visible_text" or (match.group("key") == "text" and overlay is not None)):
+                region = len(match.group("lead"))
+                keep.append((offset + match.end(), offset + _value_end(body, match.end())))
+            elif overlay is not None:          # - {type: body, text: "..."} written on one line
+                flow = _SPEC_FLOW_TEXT.search(body)
+                if flow:
+                    keep.append((offset + flow.end(), offset + _value_end(body, flow.end())))
+        offset += len(line)
+    hide, at = [], 0
+    for start, end in keep:
+        hide.append((at, start))
+        at = end
+    hide.append((at, len(raw)))
+    return spacing_fix(raw, hide, allow)
+
+
+def _with_spaces(data, allow):
+    """The spec as it should read after the fix: the same data with spacing_fix() on each shown text."""
+    def mend(value):
+        if isinstance(value, dict):
+            return {key: mend(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [mend(item) for item in value]
+        return spacing_fix(value, (), allow)[0] if isinstance(value, str) else value
+    out = dict(data)
+    out["slides"] = []
+    for slide in data.get("slides") or []:
+        if isinstance(slide, dict):
+            slide = dict(slide)
+            if "visible_text" in slide:
+                slide["visible_text"] = mend(slide["visible_text"])
+            if isinstance(slide.get("overlay_blocks"), list):
+                slide["overlay_blocks"] = [dict(block, text=mend(block["text"])) if isinstance(block, dict) and "text" in block else block
+                                           for block in slide["overlay_blocks"]]
+        out["slides"].append(slide)
+    return out
+
+
+def fix_spec_spacing(path, allow=()):
+    """Add the missing spaces to the spec file in place. (how many were added, lines to print). The file is written only
+    when reading the new text gives exactly the old data with the spaces added; otherwise it is left alone and the lines
+    say what to change by hand."""
+    path = Path(path)
+    data, problem = read_spec(path)
+    if problem or not isinstance(data, dict) or not isinstance(data.get("slides"), list):
+        return 0, ["--fix-spacing: the spec cannot be read as a deck yet; nothing was changed"]
+    wanted = spacing_suggestions(data, allow)
+    if not wanted:
+        return 0, ["--fix-spacing: 補了 0 處半形空白 (nothing to add)"]
+    raw = path.read_bytes().decode("utf-8")
+    fixed, count = spec_text_fixed(raw, allow)
+    with tempfile.TemporaryDirectory() as folder:      # read the new text back before the spec itself is touched
+        trial = Path(folder) / path.name
+        trial.write_bytes(fixed.encode("utf-8"))
+        again, problem = read_spec(trial)
+    if not problem and again == _with_spaces(data, allow):
+        path.write_bytes(fixed.encode("utf-8"))
+        return count, [f"--fix-spacing: 補了 {count} 處半形空白 in {path.name} (only spaces were added; every other byte is as it was)"]
+    return 0, ["--fix-spacing: these words could not be changed safely in the file as written (quoting or layout); nothing was changed. "
+               "Change them by hand:"] + [f"  page {page} {field}: {before!r} -> {after!r}" for page, field, before, after in wanted]
+
+
+def add_spacing_arguments(parser):
+    parser.add_argument("--fix-spacing", action="store_true",
+                        help="add the missing half-width spaces to visible_text and overlay_blocks text in the spec file, then validate")
+    parser.add_argument("--allow-spacing", nargs=2, action="append", default=[], metavar=("PIECE", "REASON"),
+                        help="let this piece stand without spaces; the reason may not be empty (repeatable)")
+
+
+def spacing_allowed(args):
+    """(pieces to let stand, errors for allowances without a piece or a reason, lines to print)."""
+    fine, wrong = spacing_allowances([tuple(pair) for pair in args.allow_spacing])
+    reasons = {piece: reason for piece, reason in args.allow_spacing}
+    return fine, [f"--allow-spacing: {message}" for message in wrong], [f"spacing allowed: {piece!r} ({reasons[piece]})" for piece in fine]
 
 
 # ---- files
@@ -2421,8 +2724,10 @@ Local changes (2026-12-28):
   usable safe area, no words or too many words to draw on a baked page, words of a plate page that no overlay block
   carries, a layout that references/layout-library.md does not give for the relationship, more items than the layout holds.
 Local changes (2027-01-02):
-- warning: words a page shows (visible_text, overlay_blocks text) with a Chinese character right against a Latin letter or
-  a digit; leave one half-width space (image_deck_checks.spacing_remarks). visual and prompts are not looked at.
+- refused (a warning until 2027-01-02 13:28): words a page shows (visible_text, overlay_blocks text) with a Chinese character
+  right against a Latin letter or a digit; leave one half-width space (image_deck_checks.spacing_remarks). visual and prompts
+  are not looked at. --fix-spacing adds the spaces in the spec file (only inside those values, nothing else changes);
+  --allow-spacing PIECE REASON lets one piece stand, and an empty reason is an error.
 The checks soil-image-deck makes too are in image_deck_checks.py; both skills carry the same file.
 """
 import argparse
@@ -2434,7 +2739,8 @@ import unicodedata
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from image_deck_checks import (BAKED_TEXT_LIMIT, IMAGE_SUFFIXES, LAYOUTS as ALLOWED_LAYOUTS, canvas_remarks, drawn_length, notes_remarks,
-                                   palette_errors, pictures_folder, plate_remarks, spacing_remarks, words)
+                                   palette_errors, pictures_folder, plate_remarks, spacing_remarks, words,
+                                   add_spacing_arguments, fix_spec_spacing, spacing_allowed)
     from spec_yaml import read_spec, doubtful_values
 except ImportError as error:
     raise SystemExit(f"PyYAML is required: run this with python-tools-python, or pip install PyYAML ({error})")
@@ -2514,13 +2820,19 @@ def slide_remarks(slide, mode, router):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", required=True)
+    add_spacing_arguments(parser)
     args = parser.parse_args(argv)
     path = Path(args.spec)
+    allow, allowance_errors, lines = spacing_allowed(args)
+    if args.fix_spacing and not allowance_errors:
+        lines += fix_spec_spacing(path, allow)[1]
+    for line in lines:
+        print(line)
     data, problem = read_spec(path)
     if problem:
         print(f"INVALID\n- {problem}")
         return 1
-    errors = []
+    errors = list(allowance_errors)
 
     for key in ("schema_version", "deck", "canvas", "design_system", "layout_router", "slides", "validation"):
         require(data, key, "root", errors)
@@ -2554,7 +2866,8 @@ def main(argv=None):
             require(slide, key, where, errors)
         notes_errors, notes_warnings = notes_remarks(slide)
         errors += [f"{where}: {remark}" for remark in notes_errors]
-        warnings += [f"{where}: {remark}" for remark in notes_warnings + slide_remarks(slide, deck.get("output_mode"), router) + spacing_remarks(slide)]
+        errors += [f"{where}: {remark}" for remark in spacing_remarks(slide, allow)]
+        warnings += [f"{where}: {remark}" for remark in notes_warnings + slide_remarks(slide, deck.get("output_mode"), router)]
         pages.append(slide.get("page"))
         layout = slide.get("layout")
         layout_id = layout.get("id") if isinstance(layout, dict) else None
@@ -3183,33 +3496,129 @@ class SpecTests(DeckCase):
 
 
 class MixedSpacingTests(DeckCase):
-    """Words a page shows with a Chinese character right against a Latin letter or a digit: a warning, still VALID."""
+    """Words a page shows with a Chinese character right against a Latin letter or a digit: INVALID until the spaces are
+    added (--fix-spacing) or the piece is allowed with a reason (--allow-spacing PIECE REASON)."""
+
+    @staticmethod
+    def pieces(text):
+        return [piece for _, piece in CHECKS.spacing_gaps(text)]
 
     def test_all_four_directions_are_found(self):
         for text in ("打開Claude", "Claude很好", "第3", "3章"):
-            self.assertEqual(len(CHECKS.spacing_gaps(text)), 1, text)
-        self.assertEqual(CHECKS.spacing_gaps("用AI做圖卡"), ["用AI做圖卡"])   # two places close together are one
-        self.assertEqual(len(CHECKS.spacing_gaps("打開Claude Code的設定")), 2)
+            self.assertEqual(len(self.pieces(text)), 1, text)
+        self.assertEqual(self.pieces("用AI做圖卡"), ["用AI做圖卡"])   # two places close together are one
+        self.assertEqual(len(self.pieces("打開Claude Code的設定")), 2)
 
     def test_spaced_words_and_exceptions_are_left_alone(self):
         for text in ("打開 Claude Code 的設定", "第 3 章", "3D 列印、A4 紙、4K 螢幕、H3 模型、MP4 檔、1080p 畫質", "「AI」很強（GPT）好，Claude。",
                      "到https://example.com/a看", "寄到me@example.com即可", "改report.html再跑", "放在assets/fonts/裡", "用`npm install`安裝",
                      "算$x^2+1$的值", "標籤#AI工具 帳號@someone", "色碼#E27F2E很亮", "填{{name}}這格", "純中文，沒有英數。", "plain English 123"):
-            self.assertEqual(CHECKS.spacing_gaps(text), [], text)
+            self.assertEqual(self.pieces(text), [], text)
 
-    def test_a_page_with_such_words_is_warned_and_still_valid(self):
+    def test_dates_tags_and_prices_no_longer_hide_what_follows(self):   # F8
+        self.assertEqual(self.pieces("報名到3/31止，1/15開課，24/7客服"), ["報名到3/31止", "1/15開課", "24/7客服"])
+        self.assertEqual(self.pieces("追蹤@arry老師用AI"), ["老師用AI"])
+        self.assertEqual(self.pieces("原價$3000的AI課，早鳥$2000起"), ["價$3000的AI課", "鳥$2000起"])
+        self.assertEqual(self.pieces("排名#1的AI工具用AI做圖"), ["的AI工具用AI做"])
+
+    def test_a_page_with_such_words_is_refused(self):
         code, out = self.validate(lambda spec: spec["slides"][0].update(visible_text={"title": "用AI做簡報", "items": ["共3步"]}))
         lines = [line for line in out.splitlines() if "right against a Latin letter or a digit" in line]
-        self.assertEqual((code, len(lines)), (0, 1), out)
-        self.assertTrue(lines[0].startswith("WARN slides[1]: 2 place(s)"), lines)
+        self.assertEqual((code, len(lines)), (1, 1), out)
+        self.assertTrue(lines[0].startswith("- slides[1]: 2 place(s)"), lines)
         self.assertIn("用AI做簡報 / 共3步", lines[0])
+        self.assertIn("--fix-spacing", lines[0])
+        self.assertIn("--allow-spacing PIECE REASON", lines[0])
+        self.assertIn("INVALID", out)
         code, out = self.validate(lambda spec: spec["slides"][0].update(visible_text={"title": "用 AI 做簡報", "items": ["共 3 步"]}))
         self.assertEqual((code, "right against" in out), (0, False), out)
+
+    def test_the_list_stops_at_thirty_and_says_how_many_more(self):
+        remark = CHECKS.spacing_remarks({"visible_text": [f"第{n}章" for n in range(34)]})[0]
+        self.assertTrue(remark.startswith("34 place(s)"), remark)
+        self.assertIn("第29章…還有 4 處", remark)
+        self.assertNotIn("第30章", remark)
 
     def test_overlay_text_is_read_and_the_picture_brief_is_not(self):
         self.assertEqual(len(CHECKS.spacing_remarks({"visible_text": "標題", "overlay_blocks": [{"text": "第3章"}, "x", {"text": None}]})), 1)
         self.assertEqual(CHECKS.spacing_remarks({"visible_text": "標題", "visual": "畫一台3D印表機", "visual_intent": "AI機器人", "speaker_only": "講AI的事"}), [])
         self.assertEqual(CHECKS.spacing_remarks({}), [])
+
+    def crowded(self):
+        """The template as it is written, with crowded words put into page 1 and an overlay block, and crowded words where
+        nothing may change (the picture brief, the notes, a comment)."""
+        text = TEMPLATE.read_text(encoding="utf-8")
+        first = re.search(r"^( *)visible_text:.*$", text, re.M)
+        pad = first.group(1)
+        new = (f'{pad}visible_text:\n{pad}  title: "用AI做簡報"   # 標題用AI\n{pad}  items:\n{pad}    - 共3步\n{pad}    - 他說「用AI很快」\n'
+               f'{pad}  note: |\n{pad}    第1行\n{pad}    見https://example.com/a說明\n'
+               f'{pad}overlay_blocks:\n{pad}  - type: title\n{pad}    text: 第3章用GPT\n{pad}    x: 1\n{pad}  - {{type: body, text: "共5頁"}}')
+        text = text[:first.start()] + new + text[first.end():]
+        brief = re.search(r"^( *)visual:.*$", text, re.M)     # the picture brief is written for the image engine: never changed
+        text = "# 說明用AI，第3版\n" + text[:brief.start()] + brief.group(1) + 'visual: "畫一台3D印表機，講AI的事"' + text[brief.end():]
+        path = self.root / "crowded.yaml"
+        path.write_bytes(text.replace("\n", "\r\n", 3).encode("utf-8"))
+        return path
+
+    def test_fix_spacing_adds_only_the_spaces_and_leaves_every_other_byte(self):
+        path = self.crowded()
+        before = path.read_bytes().decode("utf-8")
+        code, out = quiet(VALIDATE.main, ["--spec", str(path)])
+        self.assertEqual(code, 1, out)
+        self.assertEqual(path.read_bytes().decode("utf-8"), before, "without --fix-spacing the file is not touched")
+        code, out = quiet(VALIDATE.main, ["--spec", str(path), "--fix-spacing"])
+        self.assertIn("補了 11 處半形空白", out)
+        self.assertNotIn("right against", out)
+        after = path.read_bytes().decode("utf-8")
+        expected = before
+        for old, new in (('title: "用AI做簡報"', 'title: "用 AI 做簡報"'), ("- 共3步", "- 共 3 步"), ("        第1行", "        第 1 行"),
+                         ("text: 第3章用GPT", "text: 第 3 章用 GPT"), ('text: "共5頁"', 'text: "共 5 頁"')):
+            self.assertEqual(expected.count(old), 1, old)
+            expected = expected.replace(old, new)
+        self.assertEqual(after, expected)
+        for kept in ("# 說明用AI，第3版", "# 標題用AI", "他說「用AI很快」", "見https://example.com/a說明", '"畫一台3D印表機，講AI的事"'):
+            self.assertIn(kept, after)
+        code, again = quiet(VALIDATE.main, ["--spec", str(path), "--fix-spacing"])
+        self.assertIn("補了 0 處半形空白", again)
+        self.assertEqual(path.read_bytes().decode("utf-8"), after)
+
+    def test_fix_spacing_does_not_write_what_it_cannot_place(self):
+        # a key with crowded words cannot be changed without changing the data: the file stays, the lines say what to change
+        text = re.sub(r"^( *)visible_text:.*$", r'\1visible_text: {"第3點": "用AI做簡報"}', TEMPLATE.read_text(encoding="utf-8"), count=1, flags=re.M)
+        path = self.root / "key.yaml"
+        path.write_text(text, encoding="utf-8")
+        code, out = quiet(VALIDATE.main, ["--spec", str(path), "--fix-spacing"])
+        self.assertEqual(code, 1, out)
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
+        self.assertIn("nothing was changed", out)
+        self.assertIn("visible_text: '用AI做簡報' -> '用 AI 做簡報'", out)
+
+    def test_an_allowance_needs_a_reason(self):
+        change = lambda spec: spec["slides"][0].update(visible_text={"title": "iPhone15發表會", "items": ["共3步"]})   # noqa: E731
+        spec = copy.deepcopy(self.spec)
+        change(spec)
+        path = str(self.save(spec=spec))
+        code, out = quiet(VALIDATE.main, ["--spec", path, "--allow-spacing", "iPhone15發表會", "活動正式名稱"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("spacing allowed: 'iPhone15發表會' (活動正式名稱)", out)
+        self.assertIn("1 place(s)", out)
+        self.assertNotIn("iPhone15發表會 /", out)
+        code, out = quiet(VALIDATE.main, ["--spec", path, "--allow-spacing", "iPhone15發表會", "活動正式名稱", "--allow-spacing", "共3步", "主辦單位指定寫法"])
+        self.assertEqual(code, 0, out)
+        for reason in ("", "  "):
+            code, out = quiet(VALIDATE.main, ["--spec", path, "--allow-spacing", "iPhone15發表會", reason, "--allow-spacing", "共3步", reason, "--fix-spacing"])
+            self.assertEqual(code, 1, out)
+            self.assertIn("--allow-spacing: 「iPhone15發表會」的放行理由是空的", out)
+            self.assertIn("iPhone15發表會", Path(path).read_text(encoding="utf-8"), "an allowance that is wrong stops the fix too")
+        # an allowed piece is not touched by the fix
+        code, out = quiet(VALIDATE.main, ["--spec", path, "--allow-spacing", "iPhone15發表會", "活動正式名稱", "--fix-spacing"])
+        self.assertEqual(code, 0, out)
+        fixed = yaml.safe_load(Path(path).read_text(encoding="utf-8"))["slides"][0]["visible_text"]
+        self.assertEqual(fixed, {"title": "iPhone15發表會", "items": ["共 3 步"]})
+
+    def test_the_spec_template_passes(self):
+        code, out = quiet(VALIDATE.main, ["--spec", str(TEMPLATE)])
+        self.assertNotIn("right against", out)
 
 
 class PictureTests(DeckCase):
@@ -4819,6 +5228,481 @@ class YamlDeckTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_SCRIPTS_PY_77D9A7B274
+
+# yaml-image-deck/tests/test_spacing_core.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_spacing_core.py")"
+cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/tests/test_spacing_core.py" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_SPACING_CORE_PY_CD0A062751'
+#!/usr/bin/env python3
+"""中英空白共用核心：和其他技能同一張案例表、同一段核心（用雜湊核對）、長而沒有空白的輸入不會卡住。
+
+這個檔由同一份樣板產生，每個帶 spacing-core 的技能各有一份；案例表或核心要改時，每一份一起改。
+"""
+import hashlib
+import importlib.util
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "image_deck_checks.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+_spec = importlib.util.spec_from_file_location("spacing_core_under_test_image_deck", SCRIPT)
+mod = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = mod
+_spec.loader.exec_module(mod)
+
+TEXT_CORE_SHA256 = "2df7dffc46e7c886b4076a356605fbe2718c678e3382950ac9f68e695324ab4f"
+HTML_CORE_SHA256 = "77b959320bbc7c79b8510a1b88cb4880b2695e46465e593758976f30bce03511"
+HAS_HTML = False
+# [輸入, 該列出的片段, 補好空白的結果]
+TEXT_CASES = json.loads(r'''[
+[
+"我們用AI做圖",
+[
+"我們用AI做圖"
+],
+"我們用 AI 做圖"
+],
+[
+"Claude很好用",
+[
+"Claude很好用"
+],
+"Claude 很好用"
+],
+[
+"第3章",
+[
+"第3章"
+],
+"第 3 章"
+],
+[
+"共3堂課",
+[
+"共3堂課"
+],
+"共 3 堂課"
+],
+[
+"我們用 AI 做圖，第 3 章",
+[],
+"我們用 AI 做圖，第 3 章"
+],
+[
+"用3D列印",
+[
+"用3D列印"
+],
+"用 3D 列印"
+],
+[
+"買A4紙",
+[
+"買A4紙"
+],
+"買 A4 紙"
+],
+[
+"看1080p影片",
+[
+"看1080p影片"
+],
+"看 1080p 影片"
+],
+[
+"これはAIです",
+[],
+"これはAIです"
+],
+[
+"報名到3/31止，1/15開課，24/7客服",
+[
+"報名到3/31止",
+"1/15開課",
+"24/7客服"
+],
+"報名到 3/31 止，1/15 開課，24/7 客服"
+],
+[
+"有3/4的人用AI/ML工具",
+[
+"有3/4的人用AI",
+"/ML工具"
+],
+"有 3/4 的人用 AI/ML 工具"
+],
+[
+"2027/1/2開課",
+[
+"27/1/2開課"
+],
+"2027/1/2 開課"
+],
+[
+"下午3:30開始",
+[
+"下午3",
+"30開始"
+],
+"下午 3:30 開始"
+],
+[
+"時速60km/h的車",
+[
+"時速60km/h的"
+],
+"時速 60km/h 的車"
+],
+[
+"#AI工具用AI做圖第3章都沒空白",
+[
+"工具用AI做圖第3章"
+],
+"#AI工具用 AI 做圖第 3 章都沒空白"
+],
+[
+"#AI工具 很好用",
+[],
+"#AI工具 很好用"
+],
+[
+"排名#1的AI工具用AI做圖",
+[
+"的AI工具用AI做"
+],
+"排名#1的 AI 工具用 AI 做圖"
+],
+[
+"追蹤@arry老師用AI",
+[
+"老師用AI"
+],
+"追蹤@arry老師用 AI"
+],
+[
+"原價$3000的AI課，早鳥$2000起",
+[
+"價$3000的AI課",
+"鳥$2000起"
+],
+"原價$3000 的 AI 課，早鳥$2000 起"
+],
+[
+"$x^2+1$是算式",
+[],
+"$x^2+1$是算式"
+],
+[
+"用\\(x_1\\)算",
+[],
+"用\\(x_1\\)算"
+],
+[
+"請到example.com報名",
+[],
+"請到example.com報名"
+],
+[
+"請到www.example.com報名",
+[],
+"請到www.example.com報名"
+],
+[
+"到https://example.com/a?b=1報名",
+[],
+"到https://example.com/a?b=1報名"
+],
+[
+"寄到amy@example.com就好",
+[],
+"寄到amy@example.com就好"
+],
+[
+"放在scripts/run.py裡面",
+[],
+"放在scripts/run.py裡面"
+],
+[
+"放在drive/quotes/底下",
+[],
+"放在drive/quotes/底下"
+],
+[
+"放在~/Documents/a.txt裡",
+[],
+"放在~/Documents/a.txt裡"
+],
+[
+"在knowledge/REPOS裡",
+[],
+"在knowledge/REPOS裡"
+],
+[
+"看report.md裡",
+[],
+"看report.md裡"
+],
+[
+"看報告v2.md裡",
+[],
+"看報告v2.md裡"
+],
+[
+"放在第3章.md裡",
+[],
+"放在第3章.md裡"
+],
+[
+"在.env裡",
+[],
+"在.env裡"
+],
+[
+"用Node.js寫",
+[],
+"用Node.js寫"
+],
+[
+"他說「用AI做圖」很快",
+[],
+"他說「用AI做圖」很快"
+],
+[
+"他說『用AI做圖』很快",
+[],
+"他說『用AI做圖』很快"
+],
+[
+"他說\"用AI做圖\"很快",
+[
+"他說\"用AI做圖\"很快"
+],
+"他說\"用 AI 做圖\"很快"
+],
+[
+"他說“用AI做圖”很快",
+[
+"他說“用AI做圖”很快"
+],
+"他說“用 AI 做圖”很快"
+],
+[
+"用**Zoom**上課",
+[
+"用**Zoom**上"
+],
+"用 **Zoom** 上課"
+],
+[
+"先用**GTD**整理",
+[
+"先用**GTD**整"
+],
+"先用 **GTD** 整理"
+],
+[
+"`用AI`做圖",
+[],
+"`用AI`做圖"
+],
+[
+"{{name}}好，{title}好",
+[],
+"{{name}}好，{title}好"
+],
+[
+"〔？用AI〕聽不清",
+[],
+"〔？用AI〕聽不清"
+],
+[
+"<!-- 用AI -->好",
+[],
+"<!-- 用AI -->好"
+],
+[
+"> 對方說用AI做圖\n我回用AI做圖",
+[
+"我回用AI做圖"
+],
+"> 對方說用AI做圖\n我回用 AI 做圖"
+],
+[
+"```\n用AI\n```\n外面用AI",
+[
+"外面用AI"
+],
+"```\n用AI\n```\n外面用 AI"
+],
+[
+"費用是１，２００元",
+[
+"費用是１",
+"２００元"
+],
+"費用是 １，２００ 元"
+],
+[
+"我們用ＡＩ做圖",
+[
+"我們用ＡＩ做圖"
+],
+"我們用 ＡＩ 做圖"
+],
+[
+"第３章",
+[
+"第３章"
+],
+"第 ３ 章"
+],
+[
+"我們用\nAI做圖",
+[
+"AI做圖"
+],
+"我們用\nAI 做圖"
+],
+[
+"第一行\n第二行用AI",
+[
+"第二行用AI"
+],
+"第一行\n第二行用 AI"
+]
+]''')
+# [輸入, [[行號, 片段]], 補好空白的結果, 沒關上的略過元素]
+HTML_CASES = json.loads(r'''[]''')
+# 長而沒有空白的輸入：以前會平方級變慢的樣式
+LONG_TEXT = ["a", "中", "a.", "_", "{", "\\(", "中a", "「", "$", "#a", "a@", "中.md", "a*中", "/"]
+LONG_HTML = ["<a ", "<a \"", "<li>x", "<b>", "<", "&#x41;", "<p class=\"a b\" data-x>中a"]
+LIMITS = ((50_000, 0.2), (2_000_000, 2.0))
+# 這個技能自己的入口（整支檢查實際會呼叫的那一個）也要一樣快
+ENTRIES = {"spacing_remarks": (lambda text: mod.spacing_remarks({"visible_text": text}), "{}"), "spec_text_fixed": (lambda text: mod.spec_text_fixed("slides:\n  - visible_text: " + text + "\n"), "{}")}
+
+
+def block(name):
+    source = SCRIPT.read_text(encoding="utf-8")
+    begin, end = f"# ==== spacing-core:{name} begin ====", f"# ==== spacing-core:{name} end ===="
+    return source[source.index(begin):source.index(end) + len(end)]
+
+
+def fastest(call, arg, limit, tries=3):
+    """用掉的處理器時間（不受同時在跑的其他測試影響）；第一次就在限制內就不重跑。"""
+    best = None
+    for _ in range(tries):
+        started = time.process_time()
+        call(arg)
+        spent = time.process_time() - started
+        best = spent if best is None else min(best, spent)
+        if best < limit:
+            break
+    return best
+
+
+class SameCore(unittest.TestCase):
+    def test_the_text_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("text").encode("utf-8")).hexdigest(), TEXT_CORE_SHA256,
+                         "spacing-core:text 和其他技能不同了；要改就每一份一起改，並更新每一份測試的雜湊")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_the_html_core_is_the_shared_one(self):
+        self.assertEqual(hashlib.sha256(block("html").encode("utf-8")).hexdigest(), HTML_CORE_SHA256)
+
+
+class SameAnswers(unittest.TestCase):
+    def test_text_cases(self):
+        for text, pieces, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual([piece for _, piece in mod.spacing_gaps(text)], pieces)
+                self.assertEqual(mod.spacing_fix(text)[0], fixed)
+                self.assertEqual(mod.spacing_gaps(fixed), [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), text.replace(" ", ""), "只能多出半形空白")
+
+    def test_the_fix_count_is_the_number_of_spaces_added(self):
+        for text, _, fixed in TEXT_CASES:
+            with self.subTest(text=text):
+                self.assertEqual(mod.spacing_fix(text)[1], len(fixed) - len(text))
+
+    def test_full_width_pieces_are_quoted_as_written(self):
+        self.assertEqual([piece for _, piece in mod.spacing_gaps("共３堂ＡＩ課")], ["共３堂ＡＩ課"])
+
+    def test_the_offset_is_where_the_gap_is(self):
+        text = "第一行沒事\n第二行沒事\n第三行有第3章"
+        offsets = [offset for offset, _ in mod.spacing_gaps(text)]
+        self.assertEqual(mod.spacing_lines(text, offsets), [3])
+
+    def test_an_allowed_piece_is_left_alone(self):
+        text = "我們用AI做圖，第3章"
+        self.assertEqual([piece for _, piece in mod.spacing_gaps(text, (), ["用AI做"])], ["第3章"])
+        self.assertEqual(mod.spacing_fix(text, (), ["用AI做"])[0], "我們用AI做圖，第 3 章")
+
+    def test_an_allowance_needs_a_piece_and_a_reason(self):
+        fine, wrong = mod.spacing_allowances([("iPhone15發表會", "活動正式名稱"), ("用AI", ""), ("用AI", "  "), ("", "理由")])
+        self.assertEqual(fine, ["iPhone15發表會"])
+        self.assertEqual(len(wrong), 3)
+
+    def test_the_list_stops_at_the_limit_and_says_how_many_more(self):
+        spots = [f"「第{n}章」" for n in range(mod.SP_SHOWN + 5)]
+        listed = mod.spacing_listed(spots)
+        self.assertIn(spots[mod.SP_SHOWN - 1], listed)
+        self.assertNotIn(spots[mod.SP_SHOWN], listed)
+        self.assertTrue(listed.endswith("還有 5 處"))
+        self.assertNotIn("還有", mod.spacing_listed(spots[:mod.SP_SHOWN]))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_cases(self):
+        for source, gaps, fixed, unclosed in HTML_CASES:
+            with self.subTest(source=source):
+                found, cuts, left_open = mod.spacing_html_scan(source)
+                self.assertEqual([list(gap) for gap in found], gaps)
+                self.assertEqual(list(left_open) if left_open else None, unclosed)
+                self.assertEqual(mod.spacing_html_fix(source), (fixed, len(cuts)))
+                self.assertEqual(mod.spacing_html_scan(fixed)[0], [], "補完再查要是 0 處")
+                self.assertEqual(fixed.replace(" ", ""), source.replace(" ", ""), "只能多出半形空白")
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_fix_only_touches_text_nodes(self):
+        source = ('<p class="用AI" title="第3章" data-x=用AI>我們用<b class="k">AI</b>做圖<code>用AI</code>'
+                  '<script>var s = "用AI";</script><style>.a::after{content:"第3章"}</style><!-- 用AI --></p>')
+        fixed, count = mod.spacing_html_fix(source)
+        self.assertEqual(count, 2)
+        self.assertEqual(fixed, source.replace('我們用<b class="k">AI</b>做圖', '我們用 <b class="k">AI</b> 做圖'))
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_allowance(self):
+        self.assertEqual(mod.spacing_html_scan("<p>我們用<b>AI</b>做圖，第3章</p>", ["用AI做"])[0], [(1, "第3章")])
+
+
+class LongLines(unittest.TestCase):
+    def check(self, call, samples, wrap="{}"):
+        for size, limit in LIMITS:
+            for unit in samples:
+                text = wrap.format((unit * (size // len(unit) + 1))[:size])
+                with self.subTest(size=size, unit=unit):
+                    self.assertLess(fastest(call, text, limit), limit)
+
+    def test_text_core(self):
+        self.check(mod.spacing_gaps, LONG_TEXT)
+        self.check(mod.spacing_fix, LONG_TEXT)
+
+    @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
+    def test_html_core(self):
+        self.check(mod.spacing_html_scan, LONG_TEXT, "<p>{}</p>")
+        self.check(mod.spacing_html_scan, LONG_HTML)
+
+    def test_this_skill_s_own_entry(self):
+        for name, (call, wrap) in ENTRIES.items():
+            with self.subTest(entry=name):
+                self.check(call, LONG_TEXT, wrap)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_YAML_IMAGE_DECK_TESTS_TEST_SPACING_CORE_PY_CD0A062751
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

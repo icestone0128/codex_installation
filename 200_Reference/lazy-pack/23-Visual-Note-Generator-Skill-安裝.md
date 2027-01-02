@@ -1642,7 +1642,18 @@ def cmd_split(args) -> int:
             n, stem = 2, f"{src.stem}-page"
             digits = len(str(frames))  # 頁碼補零到總頁數的位數，照檔名排序才等於頁序；9 頁以下不變
             names = [f"{i:0{digits}d}.png" for i in range(1, frames + 1)]
-            while any((folder / f"{stem}{name}").exists() for name in names):
+            try:
+                there = [entry.name.lower() for entry in folder.iterdir()]
+            except OSError:  # 資料夾還不存在：沒有舊檔
+                there = []
+
+            def taken(prefix: str) -> bool:
+                """這組名字有沒有人用過：不管頁碼補了幾個零。先拆過 9 頁版（page1…9）再拆 12 頁版（page01…12），
+                兩組混在同一個資料夾會分不出哪幾頁是同一份。"""
+                low = prefix.lower()
+                return (any(name.startswith(low) and name.endswith(".png") and name[len(low):-4].isdigit() for name in there)
+                        or any((folder / f"{prefix}{name}").exists() for name in names))
+            while taken(stem):
                 stem, n = f"{src.stem}-{n}-page", n + 1
             for i, name in enumerate(names, 1):
                 opened.seek(i - 1)
@@ -2884,6 +2895,26 @@ class ExistingFilesAndColourTests(_Tmp):
         self.assertEqual(run("split", str(again))[0], 0)
         self.assertEqual((self.tmp / "再拆-page07.png").read_bytes(), b"mine")
         self.assertEqual(len(list(self.tmp.glob("再拆-2-page??.png"))), 12)
+
+    def test_split_does_not_mix_with_an_earlier_split_numbered_another_way(self):
+        """先拆過 9 頁版（page1…9，不補零），同名的檔換成 12 頁再拆：舊檔也算撞名，整組換名字。"""
+        def pages(count):
+            return [Image.new("L", (64, 36), i * 10) for i in range(1, count + 1)]
+        nine, twelve = pages(9), pages(12)
+        self.assertEqual(run("split", str(self.saved("doc.tif", nine[0], save_all=True, append_images=nine[1:])))[0], 0)
+        old = sorted(p.name for p in self.tmp.glob("doc-page*.png"))
+        self.assertEqual(old, [f"doc-page{i}.png" for i in range(1, 10)])
+        code, log = run("split", str(self.saved("doc.tif", twelve[0], save_all=True, append_images=twelve[1:])))
+        self.assertEqual(code, 0, log)
+        self.assertEqual(sorted(p.name for p in self.tmp.glob("doc-page*.png")), old)           # 舊的一組原封不動，沒有混進新頁
+        self.assertEqual(sorted(p.name for p in self.tmp.glob("doc-2-page*.png")), [f"doc-2-page{i:02d}.png" for i in range(1, 13)])
+        # 反過來也一樣：有補零的舊檔在，拆 9 頁版不會寫出 page1…9 混進去
+        self.assertEqual(run("split", str(self.saved("doc.tif", nine[0], save_all=True, append_images=nine[1:])))[0], 0)
+        self.assertEqual(sorted(p.name for p in self.tmp.glob("doc-3-page*.png")), [f"doc-3-page{i}.png" for i in range(1, 10)])
+        # 別的檔名開頭相同但不是頁碼的檔不算：doc-pageA.png、doc-page-notes.png
+        (self.tmp / "other-pageA.png").write_bytes(b"x")
+        self.assertEqual(run("split", str(self.saved("other.tif", nine[0], save_all=True, append_images=nine[1:])))[0], 0)
+        self.assertEqual(len(list(self.tmp.glob("other-page?.png"))), 10)
 
     def test_split_applies_each_page_orientation(self):
         pages = [self.note((400, 200)), self.note((400, 200))]

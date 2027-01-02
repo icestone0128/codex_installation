@@ -255,6 +255,7 @@ scripts/tests/test_check_residual_shapes.py
 scripts/tests/test_check_residual_strict.py
 scripts/tests/test_check_residual_tables.py
 scripts/tests/test_deid_guard_hook.py
+scripts/tests/test_deid_guard_unreadable.py
 scripts/tests/test_format_matrix.py
 scripts/tests/test_install_deid.py'
 if [ -d "$lazypack_skill_dir" ]; then
@@ -340,7 +341,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.9.5"
+  version: "0.9.6"
   last-updated: 2027-01-02
 ---
 
@@ -28608,6 +28609,8 @@ n=0; ok=0; for fp in tests/test_*.py; do n=$((n+1)); out="$(~/.deid/venv/bin/pyt
 
 `scripts/deid_guard_hook.py` 擋 Agent 讀對照表、還原版與原檔（作用與限制見 SKILL.md〈讀檔防護 hook〉）。一支腳本三個 Agent 共用，自動辨認輸入格式（也可加 `--agent claude|codex|antigravity` 指定）；放行時什麼都不印，不會替 Agent 自動核准任何操作。
 
+讀不懂輸入時（不是 JSON、空的、形狀讓檢查本身出錯）：直接註冊的情況安靜放行，只在 stderr 留一行；經 `cross-device-sync` 的本機啟動器執行時（AntiGravity，環境裡有 `GUARDRAILS_ACK`）改成印擋下回覆，訊息以「deid 防護：讀不懂這次工具呼叫的內容」開頭（0.9.6，2027-01-02；測試 `scripts/tests/test_deid_guard_unreadable.py`）。本機留存版要更新成這一版才會在「雲端版讀不到」的那一次也擋。
+
 共用步驟：先把要改的設定檔備份到 `{{SYNC_ROOT}}/backups/<原檔名>.bak.<YYYYmmdd-HHMMSS>`（`cp` 不加 `-p`），再加下面的註冊；改完用 `python3 -m json.tool <檔案> >/dev/null` 確認還能解析。指令都經過各 Agent 自己的 skills 入口，設定裡不存本機實體路徑。
 
 - Claude adapter：`~/.claude/settings.json` 的 `hooks.PreToolUse` 加一組：
@@ -30048,9 +30051,14 @@ Not blocked on purpose:
     also as a brace list 名單.{csv,txt}) is judged like that file.
 Known gaps (string matching cannot follow them): ls | while read …, tar -C,
 git -C, grep -r over a whole folder, file names built by a program.
-Malformed or unexpected input: allow (fail-open) and note it on stderr. This
-hook is a second line behind the skill's written rules; a broken hook that
-denied everything would stop the Agent from working at all.
+Malformed or unexpected input (no JSON, empty, a shape that makes the check
+itself fail): registered directly, allow (fail-open) and note it on stderr.
+This hook is a second line behind the skill's written rules; a broken hook that
+denied everything would stop the Agent from working at all. Run through
+cross-device-sync's guardrails-launcher.py (GUARDRAILS_ACK is set; AntiGravity)
+the same input is DENIED with a reason: there the whole point is that a hook
+that failed is not taken for "go on" (2027-01-02 review: the hook was silent,
+the launcher asked its kept copy, that was silent too, and the read went through).
 Exit code is always 0.
 """
 from __future__ import annotations
@@ -30152,6 +30160,10 @@ READ_REASON = (
 UNJUDGED_REASON = (
     "deid 防護：{why}，沒辦法確認它不會讀到對照表、還原版或原檔，為了安全先擋下（hook 被逾時砍掉等於放行）。"
     "請把指令拆短、長內容改用寫檔工具，或縮小資料夾範圍；真的要讀的檔案請把路徑交給使用者本人處理。"
+)
+UNREAD_REASON = (
+    "deid 防護：讀不懂這次工具呼叫的內容（{why}），沒辦法確認它不會讀到對照表、還原版或原檔；"
+    "經本機啟動器執行時，判不出來就先擋下。請重新送出一次；真的要讀的檔案請把路徑交給使用者本人處理。"
 )
 KIND_MAP = "對照表"
 KIND_RESTORED = "還原後的檔案"
@@ -31358,15 +31370,27 @@ def main(argv: list[str] | None = None) -> int:
         description="PreToolUse hook：擋 Agent 讀 deid 的對照表、還原版與原檔（讀 stdin 的 hook JSON）。")
     p.add_argument("--agent", choices=("auto", "claude", "codex", "antigravity"), default="auto")
     args = p.parse_args(argv)
+    raw = ""
     try:
         raw = sys.stdin.read()
-        payload = json.loads(raw) if raw.strip() else {}
+        if not raw.strip():
+            raise ValueError("empty hook input")  # nothing was judged: no confirmation for the launcher
+        payload = json.loads(raw)
         if not isinstance(payload, dict):
             raise ValueError("payload is not a JSON object")
         _agent, out = decide(payload, args.agent)
-    except Exception as exc:  # noqa: BLE001 - fail-open, see module docstring
+    except Exception as exc:  # noqa: BLE001 - fail-open when registered directly, see module docstring
         print(f"deid_guard_hook: ignored unreadable hook input ({type(exc).__name__})",
               file=sys.stderr)
+        if re.fullmatch(r"[0-9a-f]{8,64}", os.environ.get("GUARDRAILS_ACK", "")):
+            # through the launcher: "could not judge" is an answer of its own, and it is "no"
+            reason = UNREAD_REASON.format(why=type(exc).__name__)
+            if args.agent == "antigravity" or (args.agent == "auto" and '"toolCall"' in raw):
+                refused = {"decision": "deny", "reason": reason}
+            else:
+                refused = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                  "permissionDecisionReason": reason}}
+            sys.stdout.write(json.dumps(refused, ensure_ascii=False) + "\n")
         return 0
     if out is not None:
         sys.stdout.write(json.dumps(out, ensure_ascii=False))
@@ -33706,6 +33730,103 @@ class AntigravityMcpReviewTest(Fixture):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_HOOK_PY_CD6AF763ED
+
+# deid/scripts/tests/test_deid_guard_unreadable.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_deid_guard_unreadable.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_deid_guard_unreadable.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_UNREADABLE_PY_BAE32329F9'
+"""deid_guard_hook.py 判不出來的輸入：直接註冊時照舊安靜放行；經 cross-device-sync 的本機啟動器
+（環境裡有 GUARDRAILS_ACK）時要擋，而且不印確認回覆。
+
+2027-01-02 獨立審核：`Cwd` 是數字、工具名是數字、`toolCall` 是清單這類輸入讓檢查本身出例外，hook 安靜結束；
+啟動器把雲端版的安靜當成「沒有答案」改問留存版，留存版一樣安靜，結果讀還原版的指令被放行。
+空的標準輸入原本會印確認回覆，和文件「讀不懂輸入時不印」不一致。
+
+全部是把假的 hook JSON 餵給腳本，路徑都不存在，沒有任何真實個資。
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+SCRIPTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+SCRIPT = os.path.join(SCRIPTS_DIR, "deid_guard_hook.py")
+PY = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+TOKEN = "0123456789abcdef01234567"   # secret-scan: allow（測試用的假值，不是真的憑證）
+RESTORED = "/nonexistent/projects/app/名單_還原.txt"
+
+# inputs the check cannot work through (each one made the hook raise before this change)
+BROKEN = {
+    "Cwd 是數字": {"toolCall": {"name": "run_command", "args": {"CommandLine": "cat " + RESTORED, "Cwd": 7}}},
+    "工具名是數字": {"toolCall": {"name": 7, "args": {"CommandLine": "cat " + RESTORED}}},
+    "toolCall 是清單": {"toolCall": ["run_command", {"CommandLine": "cat " + RESTORED}]},
+}
+
+
+def run(raw: str, agent: str = "antigravity", token: str = ""):
+    env = dict(os.environ)
+    env.pop("GUARDRAILS_ACK", None)
+    if token:
+        env["GUARDRAILS_ACK"] = token
+    done = subprocess.run([PY, SCRIPT, "--agent", agent], input=raw, capture_output=True, text=True, timeout=30, env=env)
+    lines = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+    return done.returncode, lines, done.stderr
+
+
+class ThroughTheLauncher(unittest.TestCase):
+    def test_an_input_the_check_fails_on_is_denied(self):
+        for label, payload in BROKEN.items():
+            code, lines, err = run(json.dumps(payload, ensure_ascii=False), token=TOKEN)
+            self.assertEqual(code, 0, label)
+            self.assertEqual(len(lines), 1, (label, lines))
+            self.assertEqual(lines[0].get("decision"), "deny", label)
+            self.assertTrue(lines[0]["reason"].startswith("deid 防護：讀不懂"), lines[0]["reason"])
+            self.assertNotIn("guardrails_ack", lines[0], label)
+            self.assertIn("ignored unreadable hook input", err, label)
+
+    def test_text_that_is_no_json_and_empty_input_are_denied_without_the_confirmation(self):
+        for raw in ("", "   \n", "{not json", "[1, 2]", '"just a string"'):
+            code, lines, _err = run(raw, token=TOKEN)
+            self.assertEqual(code, 0, raw)
+            self.assertEqual([line.get("decision") for line in lines], ["deny"], raw)
+            self.assertFalse(any("guardrails_ack" in line for line in lines), raw)
+
+    def test_the_reply_has_the_shape_of_the_agent_it_is_for(self):
+        _code, lines, _err = run("{not json", agent="claude", token=TOKEN)
+        self.assertEqual(lines[0]["hookSpecificOutput"]["permissionDecision"], "deny")
+        _code, lines, _err = run('{"toolCall": [1]}', agent="auto", token=TOKEN)
+        self.assertEqual(lines[0].get("decision"), "deny")
+
+    def test_a_call_that_was_judged_still_gets_its_answer(self):
+        blocked = {"toolCall": {"name": "run_command", "args": {"CommandLine": "cat " + RESTORED}}}
+        _code, lines, _err = run(json.dumps(blocked, ensure_ascii=False), token=TOKEN)
+        self.assertEqual(lines[0].get("decision"), "deny")
+        self.assertTrue(lines[0]["reason"].startswith("deid 防護：還原後的檔案"), lines[0]["reason"])
+        fine = {"toolCall": {"name": "run_command", "args": {"CommandLine": "ls -la"}}}
+        _code, lines, _err = run(json.dumps(fine), token=TOKEN)
+        self.assertEqual(lines, [{"guardrails_ack": TOKEN}])
+
+
+class RegisteredDirectly(unittest.TestCase):
+    """No GUARDRAILS_ACK (Claude, Codex, a direct registration): nothing printed, as before."""
+
+    def test_unreadable_input_prints_nothing(self):
+        for raw in [json.dumps(p, ensure_ascii=False) for p in BROKEN.values()] + ["", "{not json", "[1, 2]"]:
+            for agent in ("antigravity", "claude", "auto"):
+                code, lines, err = run(raw, agent=agent)
+                self.assertEqual((code, lines), (0, []), (raw, agent))
+                if agent == "antigravity":
+                    self.assertIn("ignored unreadable hook input", err)
+
+    def test_a_token_that_is_no_token_counts_as_none(self):
+        code, lines, _err = run("{not json", token="not-a-token")
+        self.assertEqual((code, lines), (0, []))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_UNREADABLE_PY_BAE32329F9
 
 # deid/scripts/tests/test_format_matrix.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_format_matrix.py")"
