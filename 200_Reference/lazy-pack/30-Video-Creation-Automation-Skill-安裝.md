@@ -1381,7 +1381,7 @@ name: video-creation-automation
 description: "從零開始做影片，或把口播做成直式短片、橫式講者長片時使用：選型、訪談、寫 SCRIPT.md 與 DESIGN.md、算圖、打包。"
 metadata:
   short-description: Create videos from scratch when no video exists
-  version: "1.13.8"
+  version: "1.13.9"
   last-updated: "2027-01-02"
 ---
 
@@ -4086,7 +4086,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 已經錄好的真人素材：挑句時把「一定要講到的」對到的句子列為必留；錄音裡沒講到就告訴使用者，請他選補錄或用圖卡補，字幕不替他加沒說過的話。講到「不能出現的」那幾句剪掉；同一句裡還有必留內容、剪不開時問使用者。
 - 修改回合：使用者中途增減清單時，先改 `SCRIPT.md` 這一節，再回頭重查已經做好的幕。
 
-交付前自查（`index.html` 預覽也照做）。第 1、2 條先交給程式搜一輪：`python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py <專案資料夾> --also <交付資料夾或上架文字檔>`。它兩邊都先把全形半形、空白、大小寫拉齊再比，印 `OK`／`MISSING`（M 項）與 `CLEAR`／`FOUND <檔>:<行>`（N 項，附前後各十個字）；預設只提醒，`--strict` 才回 1；清單是「無」就印 `SKIP`。程式只找原字：換了說法的「意思到就好」、中文數字寫的日期、寫在頁面程式字串裡的字幕，以及畫面與聲音，仍照下面逐項做。
+交付前自查（`index.html` 預覽也照做）。第 1、2 條先交給程式搜一輪：`python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py <專案資料夾> --also <交付資料夾或上架文字檔>`。它兩邊都先把全形半形、空白、大小寫拉齊再比，印 `OK`／`MISSING`（M 項）與 `CLEAR`／`FOUND <檔>:<行>`（N 項，附前後各十個字；`.srt`、`.vtt` 裡被切在相鄰兩段字幕的禁出字也報 `FOUND`，行尾註明跨兩段字幕）；預設只提醒，`--strict` 才回 1；清單是「無」就印 `SKIP`。程式只找原字：換了說法的「意思到就好」、中文數字寫的日期、寫在頁面程式字串裡的字幕，以及畫面與聲音，仍照下面逐項做。
 
 1. 「一定要講到的」逐項核對：在最終的 `SCRIPT.md` 和成品字幕檔（SRT；沒有字幕檔時看 `index.html` 裡的字幕文字）各找一次。標「照原句」的用整句搜尋，要一字不差；「意思到就好」的讀過那一幕，抄下實際講的那一句。任何一項找不到就不交付，補上或回報使用者。
 2. 「不能出現的」逐項搜尋：每個項目連同它的別的寫法，在 `SCRIPT.md`、字幕檔、`index.html`（畫面文字）以及標題、貼文文案、說明欄裡找，要零筆。例如 `grep -niF -e '<字眼>' SCRIPT.md <字幕檔> index.html`。命中的若只是別的詞剛好含同樣的字，逐筆寫明是哪個詞、為什麼不算。
@@ -7902,6 +7902,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py"
 
 怎麼比：兩邊都先做 NFKC（全形數字、英文變半形）、去掉所有空白、英文轉小寫，再找子字串；字幕斷成兩行的也接得起來
   （空行和時間碼隔開的是兩段話，不接）。
+  例外：.srt、.vtt 裡不能出現的字另外把相鄰兩段字幕接起來再找一次（念出來是連著的，「免」在上一段、「費」在下一段
+  聽起來就是「免費」），找到就報 FOUND 並註明跨兩段字幕；要講的話不這樣接。
   中文數字和阿拉伯數字不互換（「六月」對不到「6 月」）。
 
 印什麼：
@@ -8084,8 +8086,9 @@ def gather(folder: Path, kinds: tuple[str, ...]) -> list[Path]:
 class Haystack:
     """一個檔壓平之後的字，和每個字原本在第幾行。rows 是 [(行號, 字)]；字給 None 代表這裡斷開（前後是兩段話）。"""
 
-    def __init__(self, label: str, rows: list[tuple[int, str]]):
+    def __init__(self, label: str, rows: list[tuple[int, str]], cues: bool = False):
         self.label, chars, where, last = label, [], [], None
+        self.cues = cues                     # 字幕檔：不能出現的字另外跨相鄰兩段再找一次
         for number, line in rows:
             flat = squeeze(line or "")
             if chars and (not flat or line is None or (last is not None and number not in (last, last + 1))) and chars[-1] != BREAK:
@@ -8108,6 +8111,27 @@ class Haystack:
             around = before + self.text[at:at + len(flat)] + after
             found.append((self.where[at], around))
             start = at + len(flat)
+        return found
+
+    def split_hits(self, needle: str) -> list[tuple[int, str]]:
+        """字幕檔裡，剛好被一個斷點切成兩半的字（上一段的結尾接下一段的開頭）。只接相鄰的兩段。"""
+        flat, found = squeeze(needle), []
+        if not self.cues or len(flat) < 2:
+            return found
+        parts = self.text.split(BREAK)
+        at = 0
+        for first, second in zip(parts, parts[1:]):
+            edge = at + len(first)           # 斷點在 self.text 的位置
+            joined = first[-(len(flat) - 1):] + second[:len(flat) - 1]
+            head = len(first[-(len(flat) - 1):])
+            start = joined.find(flat)
+            while start >= 0:
+                if start < head < start + len(flat):                     # 真的跨過斷點
+                    begin = edge - (head - start)
+                    around = first[-(head - start) - CONTEXT:] + second[:start + len(flat) - head + CONTEXT]
+                    found.append((self.where[begin], around))
+                start = joined.find(flat, start + 1)
+            at = edge + 1
         return found
 
 
@@ -8133,7 +8157,7 @@ def haystacks(script: Path, lines: list[str], span: tuple[int, int], root: Path,
             text = visible_text(text)
         rows = [(number, line) for number, line in enumerate(text.split("\n"), 1)
                 if not (path.suffix.lower() in (".srt", ".vtt") and TIMING.match(line))]
-        stacks.append(Haystack(label, rows))
+        stacks.append(Haystack(label, rows, cues=path.suffix.lower() in (".srt", ".vtt")))
     return stacks, unread
 
 
@@ -8149,6 +8173,8 @@ def check(script: Path, root: Path, also: list[Path]) -> dict:
     for item in never:
         seen = [{"id": item["id"], "term": term, "file": stack.label, "line": line, "around": around}
                 for term in item["terms"] for stack in stacks for line, around in stack.hits(term)]
+        seen += [{"id": item["id"], "term": term, "file": stack.label, "line": line, "around": around, "split": True}
+                 for term in item["terms"] for stack in stacks for line, around in stack.split_hits(term)]
         out["found"] += seen
         if not seen:
             out["clear"].append({"id": item["id"], "terms": item["terms"]})
@@ -8187,7 +8213,8 @@ def main(argv: list[str] | None = None) -> int:
         print("SKIP 使用者沒指定（SCRIPT.md 沒有〈必講與禁出〉的項目）")
         return 0
     for hit in told["found"]:
-        print(f"FOUND {hit['id']} 「{hit['term']}」 {hit['file']}:{hit['line']} …{hit['around']}…")
+        note = "（跨兩段字幕：連著念聽得到；是兩句話剛好接上就在交付說明寫明）" if hit.get("split") else ""
+        print(f"FOUND {hit['id']} 「{hit['term']}」 {hit['file']}:{hit['line']} …{hit['around']}…{note}")
     for item in told["clear"]:
         print(f"CLEAR {item['id']} 「{'」「'.join(item['terms'])}」")
     for item in told["ok"]:
@@ -12568,12 +12595,31 @@ class MustSay(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("FOUND N2 「保證」 final.srt:8 …邊可以停車報名要先付保證金五百元…", out)
 
-    def test_one_cue_on_two_lines_is_read_as_one_sentence_and_two_cues_are_not(self):
+    def test_one_cue_on_two_lines_is_read_as_one_sentence_and_a_word_across_two_cues_is_reported_as_split(self):
         script = LISTS.replace("| N2 | 字眼 | 保證 | Guarantee、掛保證 |", "| N2 | 字眼 | 停車報名 | 無 |")
         code, out = run(self.project(script))                                   # 「停車」和「報名」在相鄰的兩段字幕
-        self.assertIn("CLEAR N2 「停車報名」", out)
+        self.assertNotIn("CLEAR N2", out)
+        self.assertIn("FOUND N2 「停車報名」 final.srt:7 …會場旁邊可以停車報名到6月30日截止…（跨兩段字幕", out)
+        self.assertEqual(run(self.dir, "--strict")[0], 1)
+        told = json.loads(run(self.dir, "--json")[1])
+        self.assertEqual([(hit["id"], hit.get("split")) for hit in told["found"]], [("N2", True)])
         code, out = run(self.project(script, SRT.replace("會場旁邊可以停車", "會場旁邊可以停車\n報名要先付訂金")))
         self.assertIn("FOUND N2 「停車報名」 final.srt:7 …會場旁邊可以停車報名要先付訂金…", out)
+
+    def test_split_search_is_only_for_forbidden_words_in_subtitles_and_only_adjacent_cues(self):
+        srt = SRT.replace("今年的講座開放報名了", "今年的講座完全免").replace("會場旁邊可以停車", "費入場喔")
+        code, out = run(self.project(srt=srt))                                  # 「免」「費」各在一段
+        self.assertIn("FOUND N1 「免費」 final.srt:3 …今年的講座完全免費入場喔…（跨兩段字幕", out)
+        self.assertEqual(out.count("FOUND N1"), 1, out)
+        apart = SRT.replace("今年的講座開放報名了", "今年的講座完全免").replace("報名到 ６ 月 ３０ 日截止", "費用另計")
+        code, out = run(self.project(srt=apart))                                # 中間隔一段：不接
+        self.assertIn("CLEAR N1 「免費」", out)
+        script = LISTS.replace("| 3 | 報名到 6 月 30 日截止 | 報名卡 |\n", "")
+        cut = SRT.replace("會場旁邊可以停車", "會場旁邊可以停車，報名到").replace("報名到 ６ 月 ３０ 日截止", "６ 月 ３０ 日截止")
+        code, out = run(self.project(script, cut))                              # 要講的話不跨段接
+        self.assertIn("MISSING M1", out)
+        code, out = run(self.project(srt=None, files={"notes.txt": "完全免\n\n費入場"}))
+        self.assertIn("CLEAR N1 「免費」", out)                                  # .txt 的空行照舊是兩段
 
     def test_words_in_a_comment_a_script_string_or_a_style_are_not_on_screen(self):
         page = ("<html><head><style>.免費 { color: red }</style></head><body>\n<!-- 免費 只是備註 -->\n"
