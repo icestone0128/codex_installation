@@ -2,7 +2,7 @@
 
 ## Current state
 
-快照（2027-01-02 21:55 Engineering Methods 補跑後更新）。這裡只寫下一次開工要知道的現況，每項一行；專案固定邊界在 `AGENTS.md`，待辦、不做的與只有本人能做的在 `100_Todo/backlog.md`，各次經過在 Obsidian 駕駛艙 `專案庫/codex_installation/專案工作流程.md`。
+快照（2027-01-02 22:30 收工時更新）。這裡只寫下一次開工要知道的現況，每項一行；專案固定邊界在 `AGENTS.md`，待辦、不做的與只有本人能做的在 `100_Todo/backlog.md`，各次經過在 Obsidian 駕駛艙 `專案庫/codex_installation/專案工作流程.md`。
 
 - **Repo 與 LazyPack**：main，GitHub Public。2027-01-02 21:55 內嵌與主版本逐檔相同、版本寫死 0、Obsidian 懶人包鏡像一致（發布規則見 `AGENTS.md`）。
 - **上游核對**：各群組最近一輪都做完並推送（紀錄在 `codex_symlink/knowledge/upstream-sources.md`）；程式判斷不了、要人看的在 `100_Todo/backlog.md`〈已知限制〉。`math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本可能是僅存的，不要刪（`knowledge/REPOS.md`）。
@@ -24,7 +24,6 @@
 - **接著要做**：① 01-02 的審核、修正與套用都收完了，沒有等 Arry 執行的東西：`100_Todo/archive/技能自我檢查/20270102/` 裡的套用包全部套用過（清單在該資料夾 `已套用.md`），防護雲端版與本機留存版都是 1.5.10（Arry 20:11 更新留存版，20:12 查兩者一致），不要再跑、也不要再請 Arry 跑。② 防護再加嚴兩條（見 `100_Todo/backlog.md`）。③ 20:10 這一筆（第三輪修正）沒有再派複驗。④ 看五個排程的執行紀錄（到 01-08）；每日日記 01-03 05:40 第一次用改過的提示詞與上鎖的存檔程式，看有沒有 `finish`、有沒有卡在鎖上（未驗）。細項：`100_Todo/backlog.md`〈獨立審核的結果〉。
 - **01-02 各筆做了什麼與當時的驗證**：逐字搬到駕駛艙 `專案工作流程.md`〈2027-01-02 交接檔分層搬入〉，這裡不留。還沒驗、下一個對話要知道的只有這幾項（都不是待辦，用到時留意）：第三輪修正沒有再經複驗；三個 Agent 實機都沒跑防護新規則（第一步：在 AntiGravity 開一個對話，請它改一個測試檔、讀一個去識別化對照檔名的假檔，看 hook 紀錄；Arry 先前決定 Codex 與 AntiGravity 不再實測）；新的空白檢查沒拿真實成片專案與稿件跑，第一次出片、燒字幕或交付可能被擋一次（照提示自動補或寫理由）；`rightproblem-coach` 盲測沒重跑；從家目錄起跳的 `find … -exec` 現在會被擋，起點要寫小一點。完成＝不適用；不用停。
 - **Kie 兩支付費腳本**：正式技能現在是 `media-asset-kit` 0.43.6（01-02 由 Arry 套用五次），沒有待套用的包。影片路線文件仍標「不能用」（Kie.ai 上查不到模型頁與價格），沒有片會走到。仍擋不到的寫在 `references/paid-cloud-video.md`、`song-vocals.md`：確認旗標（`--not-paid-as`、`--paid-as`）指錯、`tasks.json` 被清空或刪掉、付過的鏡改名而且提示詞也改了、兩台電腦同時送，都會再付一次。
-- **週六自我檢查要 Arry 決定的六題已全部決定**（01-02 09:18，全部照建議；內容在 `決策紀錄.md`）。刻意不修、知道就好：提交閘門只認得執行它的那台電腦的帳號，讀不到圖片與 PDF 內嵌字型裡的字；沒有文字的圖示被同一張圖的短標籤連累會多問一次；更新前的 Kie `tasks.json` 沒存內容，鏡的資料夾改名會再送一次。
 - **只有 Arry 本人能做的**：Claude CLI 登入 2027-01-16 03:45 到期前重新登入、兩步驟驗證方式（每月資安體檢時再提）、外接硬碟系統備份（已擱置）：`100_Todo/backlog.md`〈只有 Arry 本人能做〉。
 - **外部教材全查留下的**（低項、B 級分類、動畫另審、防護已知缺口等）由修正組與另外兩位代理處理：`100_Todo/backlog.md`〈外部教材全查留下的〉。12-30 之後的上游新變更也在那一輪處理，沒做完的由週三排程接。
 - **MacBook Air**：下次在那台開對話時，由那台的 Agent 做三件：跑 `snapshot-data-layer.sh --verify`（12-27 那份快照跑超過 300 秒被停，是否完整沒確認；再逾時就在 `weekly-update-check.conf` 調高 `CHECK_TIMEOUT`）、套用 01-01 的讀金鑰防護到那台的 Claude 設定、重裝 `research` 的 Codex 研究員角色（`research/scripts/install_agent_types.py --agent codex`，再跑 `--check`；舊角色檔寫的限制沒有作用）。Fish 旁白音質記視為通過；Fish 克隆與 Kie 金鑰等那台真的要用時再做。
@@ -32,12 +31,10 @@
 - **換模型改用腳本**（Arry 12-23 19:00 指示，已完成）：說「把 X 換成 Y」時照 `cross-device-sync/references/switch-agent-model.md` 做。真實檔案的副本完整彩排過（25 個檔改、核對、還原），**還沒在正式檔案上實際換過一次**。第一次用時，先看 `plan` 列出的 `DIRTY`／`REPO`：12-23 19:50 時只剩 `tech_job_n_talk_subtitles` 有未提交的修改；`gpt_to_notion`、`readmoo_exporter` 的 git 紀錄已修好（備份在本機 `~/.local/share/agent-tools/git-repair-backup/20261223-194925`）。`readmoo_exporter` 當時另一台電腦還在執行，要等它做完再換。
 - 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13、12-20 週日開工提醒，Arry 都決定當天不跑，12-27 沒問到（提醒被 Air 的排程用掉），下次週日在 Mac mini 開工時再提醒（Air 不會提醒，要 Arry 自己提），建議一次跑完、涵蓋 11-01 起。
 
-- **外部分享頁（某位開發者公開貼文的 12 個用法）已對照完**：只整合第 8 則（專案安全考量文件）；放寬權限模式那則由 Arry 自己決定，Agent 不代做。出處在私有的上游來源表。
-
 ## Blockers
 
 沒有阻塞。Firebase 操作前仍先核對目標專案；開工檢查只要出現 `ENDPOINT_OVERRIDE` 的 `warn=` 就要查（經過在駕駛艙 `交接檔背景說明.md`）。
 
 ## Last verified
 
-- 2027-01-02 21:55，Claude Code（claude-opus-5-6），device=Mac-mini；Engineering Methods 週五排程補跑：上游推進到 `03e803c0`，全掃 A 級 10、B 級 81 全修；套件測試（69＋12＋30＋73＋6＋54＋55＋19 項；`research`、`wizard` 22:12 修完兩個低的後重跑，其餘 21:55）與專案測試 136 項 0 失敗，`verify_suite.py` `PASS installed=27`，安裝包 69 份與 knowledge 內嵌 12 份一致、版本寫死 0，Obsidian 懶人包 `diff -qr` 無差異。沒驗的：真的 GitHub／GitLab 寫入、`implement-spec` 的不 commit 路徑與走 PR 收尾。其他技能沒有重跑（20:10 那一輪的全部結果在駕駛艙 `專案工作流程.md` 同日 20:26 那一段）。
+- 2027-01-02 22:30，Claude Code（claude-opus-5-6），device=Mac-mini；Engineering Methods 週五排程補跑：上游推進到 `03e803c0`，全掃 A 級 10、B 級 81 全修；套件測試（69＋12＋30＋73＋6＋54＋55＋19 項；`research`、`wizard` 22:12 修完兩個低的後重跑，其餘 21:55）與專案測試 136 項 0 失敗，`verify_suite.py` `PASS installed=27`，安裝包 69 份與 knowledge 內嵌 12 份一致、版本寫死 0，Obsidian 懶人包 `diff -qr` 無差異。沒驗的：真的 GitHub／GitLab 寫入、`implement-spec` 的不 commit 路徑與走 PR 收尾。其他技能沒有重跑（20:10 那一輪的全部結果在駕駛艙 `專案工作流程.md` 同日 20:26 那一段）。
