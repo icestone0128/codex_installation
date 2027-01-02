@@ -11659,8 +11659,12 @@ def drive_conflicts(sync_root: Path, skip_top: tuple[str, ...] = ("backups",),
                 if m and "(" in name and (m.group("stem") + (m.group("ext") or "")) in names:
                     found.append(str((here / name).relative_to(sync_root)))
                 continue
+            # This documented skill reference is a primary file, not a cloud conflict copy.
+            relative = str((here / name).relative_to(sync_root))
+            if relative == "skills/motion-craft/references/conflicts-and-choices.md":
+                continue
             if "conflict" in low:
-                found.append(str((here / name).relative_to(sync_root)))
+                found.append(relative)
                 continue
             m = CONFLICT_RE.match(name)
             if m and (m.group("stem") + (m.group("ext") or "")) in names:
@@ -11767,7 +11771,7 @@ def guardrail_registration(sync_root: Path, which=shutil.which) -> str:
         try:
             have = apply.ag_load(gemini_dir / "config" / "hooks.json").get(apply.AG_HOOK_NAME)
             out.append("antigravity=" + ("missing" if have is None else
-                                         "ok" if have == apply.ag_entry() else "differs"))
+                                         "ok" if have in (apply.ag_entry(), apply.ag_entry(True)) else "differs"))
         except (apply.MalformedHooks, OSError):
             out.append("antigravity=malformed")
     return " ".join(out)
@@ -30708,6 +30712,13 @@ class DriveConflictTests(Base):
         self.assertEqual(sorted(found), sorted(["knowledge/notes 2.md", "knowledge/plan (1).md",
                                                 "knowledge/report (conflicted copy).md", "skills/demo 2"]))
 
+    def test_motion_craft_reference_is_not_a_conflict_copy(self):
+        ref = self.sync / "skills" / "motion-craft" / "references"
+        ref.mkdir(parents=True)
+        (ref / "conflicts-and-choices.md").write_text("reference", encoding="utf-8")
+        (ref / "conflicts-and-choices (1).md").write_text("copy", encoding="utf-8")
+        self.assertEqual(mod.drive_conflicts(self.sync), ["skills/motion-craft/references/conflicts-and-choices (1).md"])
+
     def test_scan_is_read_only(self):
         (self.sync / "a.md").write_text("x", encoding="utf-8")
         (self.sync / "a 2.md").write_text("y", encoding="utf-8")
@@ -30859,6 +30870,13 @@ class GuardRegistrationTests(Base):
         res = mod.guardrail_registration(self.sync, which=lambda name: "/usr/bin/" + name)
         self.assertEqual(res.split()[1:], ["codex=missing,missing-hook", "antigravity=missing"])
         self.assertTrue(res.split()[0].startswith("claude=missing-rules:"), res)
+
+    def test_antigravity_launcher_registration_is_accepted(self):
+        self._install_all()
+        data = json.loads(self.ag.read_text(encoding="utf-8"))
+        data[self.apply.AG_HOOK_NAME] = self.apply.ag_entry(True)
+        self.ag.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self._check().split()[2], "antigravity=ok")
 
     def test_claude_rule_removed(self):
         self._install_all()
