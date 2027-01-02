@@ -38,7 +38,7 @@
 
 還沒收掉：
 
-- [ ] **Arry 本人**更新防護的本機留存版：執行 `cross-device-sync/scripts/guardrails-launcher.py refresh`（留存版 1.5.7，雲端版 1.5.10）。
+- [x] 防護的本機留存版：Arry 01-02 20:11 更新，留存版 1.5.10 與雲端版一致。
 - [x] `guard-放回-2`：Arry 01-02 20:00 執行，`cross-device-sync` 1.5.10，923 項 0 失敗，第 16 項已重嵌。
 - [ ] 防護再加嚴兩條（Agent 可直接做）：zsh 擴充樣式的刪除（`rm (skills)/*/scripts/*.py`、`rm skills/^pdf/…`）現在放行；`find … | xargs cat` 與專案裡 `find . -type f -exec cat {} +` 仍擋不到，評估能不能補。
 - [x] Kie 第四、第五包：Arry 01-02 18:55、19:16 執行，`media-asset-kit` 0.43.6，908 項 0 失敗。
