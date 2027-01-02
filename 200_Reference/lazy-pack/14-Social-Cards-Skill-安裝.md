@@ -51,6 +51,8 @@ cd "$S" && node --test tests/
 
 安裝後用下列任一方式觸發：`$social-cards`、「Social Cards」、「做圖卡」、「幫我做 IG 圖」、「把這篇做成圖卡」，或 `/cards` 加一段文字、網址或 Markdown 檔路徑。流程是：收集內容、確認尺寸、確認帳號（`--handle` 或 `.handle` 檔）、拆卡、產生預覽、等待修改、確認後匯出 PNG。
 
+更新提醒（2027-01-02）：輸出位置有同名的 PNG、而且不是這個技能產生的，匯出會停下、不蓋掉它；更新前匯出的舊成品沒有標記，第一次重匯也會停，先把舊圖移走或換資料夾。一個 HTML 只放一張 `.card`。截斷的圖片、字型裡沒有的字（方框）也會被擋下。
+
 ## 踩坑紀錄
 
 1. **不要把技能放在專案的 `000_Agent/skills`**：三 Agent 共用的主版本是 `{{SYNC_ROOT}}/skills/social-cards`；只有單一專案自用的卡片流程才放專案本地。
@@ -147,11 +149,16 @@ preview-all.html
 references/source-adaptation.md
 references/upstream-readme.md
 scripts/card_checks.mjs
+scripts/card_fonts.mjs
 scripts/fonts.mjs
+scripts/image_files.mjs
+scripts/png_mark.mjs
 scripts/runtime.mjs
 scripts/screenshot.mjs
 scripts/setup-runtime.mjs
 tests/card_checks.test.mjs
+tests/image_files.test.mjs
+tests/png_mark.test.mjs
 tests/screenshot.integration.test.mjs'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
@@ -236,13 +243,13 @@ name: social-cards
 description: "觸發：Social Cards、$social-cards、做圖卡、幫我做 IG 圖、IG 圖卡、輪播貼文、/cards。把文章、筆記、網址或文字轉成品牌風格的社群 PNG 圖卡。"
 metadata:
   short-description: Social Cards
-  version: "0.1.0"
-  last-updated: "2027-01-01"
+  version: "0.3.1"
+  last-updated: "2027-01-02"
 ---
 
 # Social Cards
 
-把文章、筆記、網址或貼上的文字轉成品牌一致的社群圖卡。預設使用上游 `orange-light` / `blue-dark` 兩套模板；本機仍保留 Pantone 285C 版 `brand-light` / `brand-dark` 作為相容模板。
+把文章、筆記、網址或貼上的文字轉成品牌一致的社群圖卡。顏色與字型先照下一節的順序；沒有個人風格檔、使用者也沒指定時，預設用上游 `orange-light` / `blue-dark` 兩套模板；本機仍保留 Pantone 285C 版 `brand-light` / `brand-dark` 作為相容模板。
 
 ## 個人風格優先序
 
@@ -285,7 +292,7 @@ metadata:
 - `assets/brand-light/content-image.html`
 - `assets/brand-light/cta.html`
 
-截圖與檢查：`scripts/screenshot.mjs`（判斷邏輯在 `scripts/card_checks.mjs`，字型清單在 `scripts/fonts.mjs`，執行環境與瀏覽器選擇在 `scripts/runtime.mjs`）
+截圖與檢查：`scripts/screenshot.mjs`（判斷邏輯在 `scripts/card_checks.mjs`，逐段查字型在 `scripts/card_fonts.mjs`，圖片檔有沒有截斷在 `scripts/image_files.mjs`，成品標記在 `scripts/png_mark.mjs`，字型清單在 `scripts/fonts.mjs`，執行環境與瀏覽器選擇在 `scripts/runtime.mjs`）
 
 執行環境安裝：`scripts/setup-runtime.mjs`
 
@@ -319,8 +326,11 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 2. 若來源是網址，優先使用可用的網頁讀取工具擷取主要內容；若來源是本機檔案，先讀檔再整理。
    - 內容是使用者自己的觀點（心得、主張、經驗談），而來源只有一個題目或幾句話時：先讀 `{{OBSIDIAN_VAULT}}/AGENTS.md`，在筆記庫搜同主題的筆記與已發表內容，觀點取自那裡，並在拆卡規劃列出用到的筆記路徑；讀不到筆記庫或搜不到就照實說，請使用者補觀點，不替他編。
 3. 輸出比例：現有 16 個模板都是 `4:5`（1080 x 1350）。使用者要 `1:1`（1080 x 1080）時，先說明要另做模板（把 `.card` 高度改成 1080、重排版位），做好後匯出時加 `--size 1:1`；不要直接把 4:5 模板截成正方形。
-4. 詢問風格：預設 `orange-light`，也可選 `blue-dark`；若使用者指定 Pantone 285C 品牌版，使用 `brand-light` 或 `brand-dark`；若使用者明確說 `手寫混搭數位風格`，才套用該 optional style preset。
-5. 確認社群 handle：若 `100_Todo/projects/social-cards/.handle` 已有，讀出來向使用者確認；沒有就問一次。使用者確認後寫入（一行，例如 `@my_handle`）：`printf '%s\n' '@my_handle' > 100_Todo/projects/social-cards/.handle`，之後自動帶入，匯出時也拿它比對每張卡。
+4. 決定風格，照〈個人風格優先序〉由上往下，前面有答案就不再問後面的：
+   - 使用者已指定（某套模板、某種顏色、風格庫裡的某個風格）：照做。要從風格庫挑時，`{{SYNC_ROOT}}/knowledge/card-style-library/` 存在才用，做法見 `visual-prompt-kit`；選了就整張照該風格。
+   - 沒指定而個人風格檔存在：讀它，版型用 `orange-light`（要深底用 `blue-dark`），把複製出來的卡片 CSS 裡的底色、標題、內文、裝飾線與字型換成檔案裡對應角色的值，範本原檔與版位不動；在拆卡規劃寫明「套用個人風格」，使用者想換再換。換色後打開預覽看字和底色分不分得清，帳號那行範本是半透明的，也要一起換。
+   - 兩者都沒有：詢問風格，預設 `orange-light`，也可選 `blue-dark`；若使用者指定 Pantone 285C 品牌版，使用 `brand-light` 或 `brand-dark`；若使用者明確說 `手寫混搭數位風格`，才套用該 optional style preset。
+5. 確認社群 handle：若 `100_Todo/projects/social-cards/.handle` 已有，讀出來向使用者確認；沒有就問一次。使用者確認後寫入（一行，例如 `@my_handle`；第一次用時資料夾還不存在，所以先建）：`mkdir -p 100_Todo/projects/social-cards && printf '%s\n' '@my_handle' > 100_Todo/projects/social-cards/.handle`，之後自動帶入，匯出時也拿它比對每張卡。
 6. 拆卡並先展示規劃，等使用者確認後才產生預覽：
    - 第 1 張：`cover`
    - 中間：`content-text` 或 `content-image`
@@ -328,7 +338,7 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
    - 卡上的字是你濃縮或改寫過的（標題、每張的主張、CTA），展示規劃前照固定順序過兩遍：先套使用者的寫作風格檔（全域規則〈個人風格優先序〉指到的那一份，沒有就跳過），再用 `speak-human-tw` 去掉 AI 腔；風格檔明定要用的詞第二遍不改。順序與衝突怎麼處理見 `personal-style-loop`〈交稿順序〉。使用者逐字給的標題與引文不動。
    - 封面標題、整組的口氣或版型這類他說不出要求、看到才知道的決定：不用問答逼近，先出三四個差很多的小樣（只做封面那一張或只列標題）讓他挑，做法見 `brainstorm/references/quick-interview.md`〈先出小樣再選〉。
 7. 產生輸出資料夾：標準四盒專案使用 `100_Todo/projects/social-cards/YYYY-MM-DD-{topic-slug}/`；沒有 `100_Todo/` 時才使用最接近的專案本地輸出資料夾。
-8. 讀取對應模板，替換標題、副標題、內文、條列、handle 與圖片（範本沒有頁碼；要加頁碼照〈截圖前檢查〉的 `data-decorative` 規則）。範本的佔位字（`標題標題`、`副標題副標題`、`內文內文`、`@yourhandle`、圖片區的註解）都要換掉；圖片一律用本機絕對路徑，放進 `.image-area` 的 `<img>`，維持模板的 `object-fit: contain`（不裁圖）。網路圖片先下載到輸出資料夾再引用。
+8. 讀取對應模板，替換標題、副標題、內文、條列、handle 與圖片（範本沒有頁碼；要加頁碼照〈截圖前檢查〉的 `data-decorative` 規則）。範本的佔位字（`標題標題`、`副標題副標題`、`內文內文`、`@yourhandle`、圖片區的註解）都要換掉；圖片一律用本機絕對路徑，放進 `.image-area` 的 `<img>`，維持模板的 `object-fit: contain`（不裁圖）。一張卡存成一個 HTML 檔，不要把兩張 `.card` 放在同一個檔。網路圖片先下載到輸出資料夾再引用，檔名不要和卡片檔同名（`card-2.html` 會匯出成 `card-2.png`）。
 9. 建立 `preview.html` 總覽頁並打開預覽。預覽階段只產生 HTML，不產生 PNG；可先跑 `--check-only` 把溢出、佔位字等問題在預覽階段就抓出來。預覽時瀏覽器用本機已安裝的同名字型，匯出時才換成內附字型，字重可能有細微差異。
 10. 依使用者回饋修改單張或整組圖卡。
 11. 使用者明確確認「匯出」後，執行：
@@ -344,11 +354,13 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 - 帳號和 `--handle` 或 `.handle`（輸出資料夾或上兩層）不同。沒有設定時只檢查佔位字，並提醒寫入 `.handle`。
 - 卡片尺寸不是 `--size` 指定的大小；內容比卡片高或寬；文字超出卡片、被有裁切的外框切掉、在自己的框裡被截斷。
 - 文字互相重疊、文字壓到圖片或圖片區。刻意疊放的裝飾元素加 `data-allow-overlap` 屬性才略過。
-- 圖片沒載入、圖片區是空的、`object-fit: cover` 裁掉超過 1%、`fill` 拉伸變形、圖片超出外框被切掉。
-- 內附字型沒載入，或有字退回指定字型以外的系統字型（emoji 字型除外）。
+- 圖片沒載入、圖片檔被截斷（PNG、JPEG、GIF、WebP、AVIF 看檔案本身；瀏覽器對這種檔照樣回報成功，畫面只有上面一截；JPEG 只少結尾標記而畫面資料齊全時只提醒）、卡片用到的其他本機圖（CSS 背景、SVG 的 `<image>`、`content:url()`、邊框圖、清單圖、影片封面）不存在或被截斷、用本機檔當 `mask-image`（瀏覽器會擋，整個元素消失，改用漸層或 `data:` 網址）、圖片區是空的、`object-fit: cover` 裁掉超過 1%、`fill` 拉伸變形、圖片超出外框被切掉。
+- 內附字型沒載入，或有字退回指定字型以外的系統字型（emoji 字型除外）。逐段文字查，`::before`／`::after`／`::marker` 的字也算；標題裡夾一小段別的字型，只看那一段自己指定的字型。
+- 字型裡沒有的字（會變成方框或直接消失），以及任何私用區字元（從 Word、PowerPoint、PDF 複製的項目符號常見）。
+- 一個 HTML 檔有兩張以上看得見的 `.card`（只會截第一張；包在卡片裡、class 也叫 `card` 的小元件不算）。
 - 卡片引用了網路資源（截圖時網路一律擋下）。
 - 文字的有效字級小於 24px。有效字級看畫面上實際渲染的大小，任何縮放方式都算：`transform`、`scale`、`zoom`（含外層）、SVG `viewBox`、`font-size: 0`，以及 `::before`／`::after` 的字、清單 `::marker` 的符號或編號，和 `::first-line`／`::first-letter` 另設的字級。
-- 刻意的小裝飾字（頁碼、符號）在該元素加 `data-decorative`：下限放寬到 16px，但每個元素的字（含它的 `::before`／`::after`／`::marker`，不含空白）不能超過 8 個，整張卡所有 `data-decorative` 合計不能超過 16 個，超過照樣擋。8 字夠放「01 / 05」這類頁碼，16 字是頁碼加幾個符號；再多就是在用小字放內容，拆成好幾段也算進合計。只有 `aria-hidden` 不算豁免。符號必須是內附字型裡有的字，否則字型檢查仍會擋：Noto Sans TC 有 `★ ● ◆ ▲ → ✓ ※ •`，沒有 `✦ ✔ ✕ ✗`。
+- 刻意的小裝飾字（頁碼、符號）在該元素加 `data-decorative`：下限放寬到 16px，但每個元素的字（含它的 `::before`／`::after`／`::marker`，不含空白）不能超過 8 個，整張卡所有 `data-decorative` 合計不能超過 16 個，超過照樣擋。8 字夠放「01 / 05」這類頁碼，16 字是頁碼加幾個符號；再多就是在用小字放內容，拆成好幾段也算進合計。只有 `aria-hidden` 不算豁免。符號必須是內附字型裡有的字，否則字型檢查仍會擋（寫在 `::before` 也一樣）：Noto Sans TC 有 `★ ● ◆ ▲ → ✓ ※ •`，沒有 `✦ ✔ ✕ ✗`。
 - 設定了帳號卻找不到看得見的帳號元素（class 含 `handle`）。
 - 看不見的元素（自己或祖先 `display: none`、`visibility: hidden`、`opacity: 0`）不檢查字級、溢出與帳號。
 - 主標題任一行超過 20 個字，或用 `<br>` 拆行後總共超過 40 個字，只提醒（不擋），請拆行或拆卡。哪些元素算主標題，照下面的命名規則判斷（class 一律用完整單字比對，依 `-`、`_` 分詞，BEM 的 `__` 也一樣；大小寫不分）：
@@ -356,20 +368,21 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
   - 不算主標題、也不算進主標題字數：副標題與說明（class 帶 `sub`、`subtitle`、`desc`、`description`、`note`、`label`、`caption`、`meta` 這些字，如 `sub-title`、`title-desc`、`title-note`），以及眉標（class 帶 `kicker` 或 `eyebrow`）。眉標若用 h1／h2，一定要加 `kicker` 或 `eyebrow` class，否則它會被當成卡片第一個 h1／h2。`subtle`、`submit` 這種只是字首相同的 class 不受影響。
   - 以最外層的主標題元素計數：包在裡面的強調（如 `span.title-accent`、`em`、`small`）不論 display 都算進同一個標題。
   - 版位外框只看 class 名稱：`title`／`headline` 後面接 `-area`、`-wrap`、`-wrapper`、`-block`、`-box`、`-group`、`-container`、`-section`（如 `title-area`、`title__wrap`、`headline-block`、`card-title-box`）。外框本身不算主標題，改算它裡面的主標題：外框裡所有的 h1／h2（不論是不是卡片第一個），以及 class 有 `title`／`headline` 的元素。外框裡找不到看得見的主標題時，退回把外框本身（扣掉眉標、副標題、說明）當主標題計，所以把長字直接放在 `title-box` 裡一樣會被提醒。h1／h2 一律算標題，不當外框。寫範本時，要包住標題和其他文字的容器就用這些字尾命名。
+- 匯出的檔名（`<卡片檔名>.png`）已經有別的檔：正被某張卡當圖用，或不是這支工具匯出的（成品裡有標記，匯出後改過也算別的檔）。不會蓋掉，改名或移走再重跑；0.2.0 以前匯出的舊成品沒有標記，移到垃圾桶就好。
 - 加 `--check-only` 只做檢查不產出 PNG。
 
 ## 字型
 
 - 依全域字型規則，先用文件指定的字型：模板指定 `Inter` 與 `Noto Sans TC`，兩者都內附在 `assets/fonts/`，截圖時由腳本以本機檔案載入，不連 Google Fonts。
 - 模板用到的字重（Inter 400–900、Noto Sans TC 400／500／700／900）都有實檔；卡片改用沒內附的字重時，照 CSS 字重比對落到同字族最接近的字重，腳本在 `substitutes=` 印出來。要加字重時，把 OFL 授權的檔案放進 `assets/fonts/` 並加進 `scripts/fonts.mjs` 的清單。
-- 卡片若改用其他字型（例如手寫混搭風格的英文手寫字）：本機有安裝就照用；沒有安裝時會退回系統字，檢查會擋下並列出是哪個元素，換成本機有的字型或放進 `assets/fonts/`（只放授權允許再散布的字型，附授權檔）。
+- 卡片若改用其他字型（個人風格檔指定的手寫字型、手寫混搭風格的英文手寫字）：本機有安裝就照用，CSS 寫英文名、系統登記中文名（或反過來）也認得，腳本會問瀏覽器那個名稱實際畫成哪個字型；認不得的名稱會多印一行提醒；沒有安裝時會退回系統字，檢查會擋下並列出是哪個元素，換成本機有的字型或放進 `assets/fonts/`（只放授權允許再散布的字型，附授權檔）。
 - 內附字型檔不在時腳本直接停下並說明補檔來源，不改用系統字或網路字型。
 
 ## 執行環境（Playwright 與瀏覽器）
 
 - Playwright 套件**不放技能資料夾**（Google Drive），裝在本機共用資料區 `$AGENT_DATA_HOME/social-cards/`（預設 `~/.local/share/agent-tools/social-cards/`；要換位置設 `SOCIAL_CARDS_RUNTIME`）。三個 Agent 共用這一份。
 - 第一次使用或要更新到最新版：`node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs"`。**無參數執行就是真的安裝／更新**，它在那個資料夾執行 `npm install playwright@latest`（只下載 npm 套件約 15 MB，不下載瀏覽器）；`--dry-run` 只建資料夾與說明檔；`--help` 只印說明、不做任何事，且要單獨使用，和其他參數並用或有不認得的參數（含空字串）一律報錯、結束碼 2、不安裝。這是下載，第一次跑前先告訴使用者。
-- 瀏覽器不另外下載，依序用：`--browser <路徑>` 或 `SOCIAL_CARDS_BROWSER` → Playwright 共用快取（`~/Library/Caches/ms-playwright`）裡版本相符的 Chromium → 這台已安裝的 Google Chrome／Microsoft Edge／Chromium。腳本會印出用了哪一個。
+- 瀏覽器不另外下載，依序用：`--browser <路徑>` 或 `SOCIAL_CARDS_BROWSER` → Playwright 共用快取（`~/Library/Caches/ms-playwright`）裡版本相符的 Chromium → 這台已安裝的 Google Chrome／Microsoft Edge／Chromium。腳本會印出用了哪一個。匯出固定關掉 GPU 算圖：GPU 偶爾會在字上多出小方塊，成品看不出其他差別。
 - 都沒有時腳本停下說明，不自動下載；要下載 Playwright 的 Chromium（約一百多 MB，放本機快取、不進 Google Drive）必須先經使用者同意，再在執行環境資料夾跑 `npx playwright install chromium`。**不要**加 `PLAYWRIGHT_BROWSERS_PATH=0`（會把瀏覽器裝進 node_modules）。
 - 技能資料夾裡若還有舊的 `node_modules/`，它已不再被使用（腳本只從執行環境資料夾載入 Playwright），可移到垃圾桶。
 
@@ -585,6 +598,50 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/preview-all.html" <<'AGENT_LAZYPACK_SOC
     <div class="cell">
       <div class="cell-label">dark-cta</div>
       <div class="frame-wrap"><iframe src="assets/blue-dark/cta.html"></iframe></div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="row-label">BRAND LIGHT</div>
+  <div class="grid">
+    <div class="cell">
+      <div class="cell-label">brand-light-cover</div>
+      <div class="frame-wrap"><iframe src="assets/brand-light/cover.html"></iframe></div>
+    </div>
+    <div class="cell">
+      <div class="cell-label">brand-light-img</div>
+      <div class="frame-wrap"><iframe src="assets/brand-light/content-image.html"></iframe></div>
+    </div>
+    <div class="cell">
+      <div class="cell-label">brand-light-text</div>
+      <div class="frame-wrap"><iframe src="assets/brand-light/content-text.html"></iframe></div>
+    </div>
+    <div class="cell">
+      <div class="cell-label">brand-light-cta</div>
+      <div class="frame-wrap"><iframe src="assets/brand-light/cta.html"></iframe></div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="row-label">BRAND DARK</div>
+  <div class="grid">
+    <div class="cell">
+      <div class="cell-label">brand-dark-cover</div>
+      <div class="frame-wrap"><iframe src="assets/brand-dark/cover.html"></iframe></div>
+    </div>
+    <div class="cell">
+      <div class="cell-label">brand-dark-img</div>
+      <div class="frame-wrap"><iframe src="assets/brand-dark/content-image.html"></iframe></div>
+    </div>
+    <div class="cell">
+      <div class="cell-label">brand-dark-text</div>
+      <div class="frame-wrap"><iframe src="assets/brand-dark/content-text.html"></iframe></div>
+    </div>
+    <div class="cell">
+      <div class="cell-label">brand-dark-cta</div>
+      <div class="frame-wrap"><iframe src="assets/brand-dark/cta.html"></iframe></div>
     </div>
   </div>
 </div>
@@ -4876,7 +4933,7 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/references/source-adaptation.md" <<'AGE
 ---
 title: Social Cards Source Adaptation
 date: 2026-05-25
-updated: 2026-11-28
+updated: 2027-01-02
 type: reference
 tags:
   - codex
@@ -4922,6 +4979,10 @@ tags:
 - 圖片區由 `object-fit: cover` 改成 `contain`，不裁掉使用者的截圖。
 - `blue-dark`、`brand-dark` 的 `content-image` 底部留白加大，圖片區不再壓到帳號。
 - `screenshot.mjs` 改寫：截圖前檢查文字溢出、重疊、圖片載入與裁切、佔位字、帳號、字型與網路資源；任一張有問題整批不出 PNG；HTML 預設保留，`--clean-html` 才移到垃圾桶。
+
+## 本機修改（2027-01-02）
+
+- 截圖前檢查加上：截斷的圖片檔、不存在的背景圖、字型裡沒有的字與私用區字元、`::before`／`::after` 的字型、一檔多卡；字型改成逐段文字查，並認得字型的中英文名稱；匯出不用 GPU；卡片用到的每個本機檔都查存在與截斷；匯出不蓋掉不是自己產生的檔。
 
 ## 品牌色
 
@@ -4983,6 +5044,7 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/card_checks.mjs" <<'AGENT_LAZYP
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { aliasKey } from './card_fonts.mjs';
 import { availableWeights, bundledFamilies, familyKey, nearestWeight } from './fonts.mjs';
 
 export const CARD_SIZES = { '4:5': { width: 1080, height: 1350 }, '1:1': { width: 1080, height: 1080 } };
@@ -5126,6 +5188,7 @@ function related(a, b) {
 export function evaluateMeasurements(m, { size = '4:5', expectedHandle = null } = {}) {
   const problems = [];
   if (!m || !m.hasCard) return ['找不到 class="card" 的卡片元素'];
+  if (m.cardCount > 1) problems.push(`這個檔有 ${m.cardCount} 張 .card，匯出只會截第一張；一張卡存成一個 HTML 檔`);
   const want = CARD_SIZES[size];
   if (want && (Math.abs(m.card.width - want.width) > 0.5 || Math.abs(m.card.height - want.height) > 0.5)) {
     problems.push(`卡片尺寸是 ${Math.round(m.card.width)}×${Math.round(m.card.height)}，${size} 應為 ${want.width}×${want.height}`);
@@ -5166,6 +5229,7 @@ export function evaluateMeasurements(m, { size = '4:5', expectedHandle = null } 
       problems.push(`圖片沒載入：${img.src || '(沒有 src)'}（用本機絕對路徑，確認檔案存在）`);
       continue;
     }
+    if (img.file?.issue) problems.push(cutImage('圖片檔', img.src, img.file.issue));
     const fitIssue = objectFitIssue(img);
     if (fitIssue) problems.push(`圖片被裁或變形：${img.src}　${fitIssue}`);
     const beyond = outside(img.rect, m.card);
@@ -5174,6 +5238,18 @@ export function evaluateMeasurements(m, { size = '4:5', expectedHandle = null } 
       const cut = outside(img.rect, clip.rect);
       if (cut) problems.push(`圖片被 ${clip.label} 裁掉 ${cut}px：${img.src}`);
     }
+  }
+  for (const bg of m.backgrounds || []) {
+    if (/^https?:/i.test(bg.url)) continue;  // 網路資源另外報
+    const name = bg.url.slice(0, 120);
+    if (bg.loaded === false) problems.push(`背景圖沒載入：${bg.label} 的 ${name}（用本機絕對路徑，確認檔案存在）`);
+    else if (bg.file?.issue) problems.push(cutImage('背景圖檔', `${bg.label} 的 ${name}`, bg.file.issue));
+  }
+  for (const g of m.glyphIssues || []) {
+    const codes = g.chars.slice(0, 5).map((c) => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`).join('、');
+    problems.push(g.privateUse
+      ? `${g.label} 有私用區字元 ${codes}（從 Word、PowerPoint、PDF 複製的項目符號常見），畫出來是方框或別的圖：改成一般符號（例如「•」）或刪掉`
+      : `${g.label} 有 ${g.chars.length} 個字在字型裡找不到，會變成方框或直接消失：${g.chars.slice(0, 5).join('')}（${codes}）；換字，或換成有這個字的字型`);
   }
   for (const area of m.imageAreas) {
     if (!area.hasImage) problems.push(`${area.label} 還沒放圖（範本的圖片區是空的）`);
@@ -5209,10 +5285,39 @@ export function evaluateMeasurements(m, { size = '4:5', expectedHandle = null } 
   return problems;
 }
 
-// 不擋匯出、但要提醒的項目（目前只有主標題字數）。
+const cutImage = (kind, name, issue) => `${kind}不完整，只會顯示前半段：${name.slice(0, 160)}（${issue}）；重新下載或重新匯出這張圖`;
+
+// <img> 與 CSS 背景以外用到的本機檔（SVG 的 <image>、遮罩、邊框圖、content:url()、清單圖、影片封面、<object>…）：
+// 沒載入或截斷就擋；樣式表、程式、字型檔與分頁小圖示沒載入只提醒（字型有沒有真的用上另外查）。
+// files：[{url, type, failed}]；inspect：讀檔判斷截斷的函式。
+export function otherFileProblems(files, m, inspect) {
+  const problems = [];
+  const warnings = [];
+  const plain = (url) => { try { return decodeURIComponent(url.replace(/^file:\/\//, '')); } catch { return url; } };
+  const reported = new Set([...m.images, ...(m.backgrounds || [])].map((one) => one.url));
+  const masks = new Set(m.maskUrls || []);
+  for (const { url, type, failed } of files) {
+    if (reported.has(url)) continue;
+    const helper = type === 'stylesheet' || type === 'script' || type === 'font' || (m.iconUrls || []).includes(url);
+    if (failed && masks.has(url)) problems.push(`遮罩圖沒作用，套用它的元素會整個消失：${plain(url)}；檔案不存在，或瀏覽器不讓本機檔當遮罩，改用漸層或 data: 網址`);
+    else if (failed && helper) warnings.push(`卡片引用的檔案沒載入：${plain(url)}（不影響畫面就刪掉那一行）`);
+    else if (failed) problems.push(`卡片引用的檔案沒載入：${plain(url)}（用本機絕對路徑，確認檔案存在）`);
+    else if (!helper) {
+      const { issue, note } = inspect(url);
+      if (issue) problems.push(cutImage('圖片檔', plain(url), issue));
+      else if (note) warnings.push(`${plain(url)}：${note}`);
+    }
+  }
+  return { problems, warnings };
+}
+
+// 不擋匯出、但要提醒的項目：主標題字數、檔尾不合規格但畫面完整的圖。
 export function evaluateWarnings(m) {
   const warnings = [];
   if (!m || !m.hasCard) return warnings;
+  for (const one of [...(m.images || []), ...(m.backgrounds || [])]) {
+    if (one.file?.note) warnings.push(`${(one.src || one.url).slice(0, 120)}：${one.file.note}`);
+  }
   for (const t of m.titles || []) {
     if (t.longestLine > MAX_TITLE_CHARS) {
       const what = t.lines > 1 ? `主標題最長一行有 ${t.longestLine} 個字` : `主標題有 ${t.longestLine} 個字`;
@@ -5228,26 +5333,47 @@ export function parseFontStack(stack) {
   return String(stack || '').split(',').map((name) => name.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
 }
 
-// entries：每個有文字的元素 {label, fontFamily, fontWeight, platformFonts: [{familyName, isCustomFont, glyphCount}]}
-export function evaluateFontUsage(entries) {
-  const problems = [];
+const isEmojiFont = (font) => EMOJI_FONTS.some((emoji) => familyKey(font.familyName).startsWith(emoji));
+const namedFamilies = (entry) => [entry.fontFamily, ...(entry.lineFamilies || [])].flatMap(parseFontStack)
+  .filter((name) => !GENERIC_FAMILIES.has(name.toLowerCase()));
+// 字型是不是清單裡的哪一個：名稱開頭相同，或系統對那個名稱回報的就是這個字型（aliases，中英文名不同時用）。
+const matchFamily = (font, entry, aliases) => {
+  const named = namedFamilies(entry);
+  return named.find((name) => familyKey(font.familyName).startsWith(familyKey(name)))
+    || named.find((name) => aliases.get(aliasKey(name, entry)) === font.familyName);
+};
+
+// 名稱對不上的本機字型：要再問系統「這個名稱是哪個字型」的清單。
+export function unmatchedFamilies(entries) {
+  return entries.filter((entry) => (entry.platformFonts || []).some((font) => !font.isCustomFont && !isEmojiFont(font) && !matchFamily(font, entry, new Map())))
+    .flatMap((entry) => namedFamilies(entry).map((name) => ({ name, fontWeight: entry.fontWeight, fontStyle: entry.fontStyle || 'normal' })));
+}
+
+// entries：每段文字 {label, fontFamily, fontWeight, platformFonts: [{familyName, isCustomFont, glyphCount}]}
+export function evaluateFontUsage(entries, aliases = new Map()) {
+  const fallbacks = new Map();  // 同一個元素、同一個字型的字數合併成一行
+  const unknownNames = new Set();
   const used = new Map();
   const substitutions = new Set();
   const declared = new Set();
+  const usedNames = new Set();
   const bundled = bundledFamilies();
+  const bundledKeys = new Set(bundled.map(familyKey));
   for (const entry of entries) {
     const stack = parseFontStack(entry.fontFamily);
-    const named = stack.filter((name) => !GENERIC_FAMILIES.has(name.toLowerCase()));
-    named.forEach((name) => declared.add(name));
+    namedFamilies(entry).forEach((name) => declared.add(name));
     for (const font of entry.platformFonts || []) {
-      const key = familyKey(font.familyName);
-      const matched = named.find((name) => key.startsWith(familyKey(name)));
-      const isEmoji = EMOJI_FONTS.some((emoji) => key.startsWith(emoji));
+      const matched = matchFamily(font, entry, aliases);
+      if (matched) usedNames.add(matched);
+      const isEmoji = isEmojiFont(font);
       const source = font.isCustomFont ? '內附或 @font-face' : '本機系統字型';
       const usedKey = `${font.familyName}（${source}）`;
       used.set(usedKey, (used.get(usedKey) || 0) + (font.glyphCount || 0));
       if (!font.isCustomFont && !matched && !isEmoji) {
-        problems.push(`${entry.label} 有 ${font.glyphCount} 個字退回系統字型 ${font.familyName}（不在指定的 ${stack.join(', ')} 裡）`);
+        const where = [entry.label, font.familyName, stack.join(', ')];
+        const key = JSON.stringify(where);
+        fallbacks.set(key, { where, count: (fallbacks.get(key)?.count || 0) + font.glyphCount });
+        namedFamilies(entry).filter((name) => !bundledKeys.has(familyKey(name)) && !aliases.has(aliasKey(name, entry))).forEach((name) => unknownNames.add(name));
       }
       if (font.isCustomFont && matched) {
         const family = bundled.find((name) => familyKey(name) === familyKey(matched));
@@ -5261,9 +5387,10 @@ export function evaluateFontUsage(entries) {
     }
   }
   const usedFamilies = [...used.keys()].map((name) => familyKey(name));
-  const missing = [...declared].filter((name) => !usedFamilies.some((key) => key.startsWith(familyKey(name))));
+  const missing = [...declared].filter((name) => !usedNames.has(name) && !usedFamilies.some((key) => key.startsWith(familyKey(name))));
   return {
-    problems,
+    problems: [...fallbacks.values()].map(({ where: [label, drawn, asked], count }) => `${label} 有 ${count} 個字退回系統字型 ${drawn}（不在指定的 ${asked} 裡）`),
+    warnings: [...unknownNames].map((name) => `這台電腦認不得字型名稱「${name}」：沒有安裝，或系統登記的是別的名稱；有裝就改寫成系統顯示的名稱，沒裝就把字型檔放進 assets/fonts/`),
     used: [...used.entries()].map(([name, glyphs]) => `${name}×${glyphs}`),
     substitutions: [...substitutions].sort(),
     missing: missing.sort(),
@@ -5381,7 +5508,9 @@ export function collectCardMeasurements() {
   const elements = all.map((el) => {
     const cs = getComputedStyle(el);
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-    return { label: labelOf.get(el), hasText, fontFamily: cs.fontFamily, fontWeight: cs.fontWeight };
+    // ::first-line／::first-letter 另設的字型也算這段文字指定的字型。
+    const lineFamilies = hasText ? ['::first-line', '::first-letter'].map((which) => getComputedStyle(el, which).fontFamily).filter((f) => f && f !== cs.fontFamily) : [];
+    return { label: labelOf.get(el), hasText, fontFamily: cs.fontFamily, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, lineFamilies, pseudoFonts: [] };
   });
   const visibleEls = new Set(all.filter(visible));
   const texts = [];
@@ -5406,6 +5535,12 @@ export function collectCardMeasurements() {
   const NO_PSEUDO = new Set(['IMG', 'INPUT', 'TEXTAREA', 'SELECT', 'VIDEO', 'CANVAS', 'IFRAME', 'BR', 'HR']);
   const BLOCK_CONTAINERS = new Set(['block', 'inline-block', 'list-item', 'flow-root', 'table-cell', 'table-caption']);
   const pseudoTexts = [];
+  const runs = [];  // 看得見的每段字與它的字型，用來找缺字
+  all.forEach((el, i) => {
+    if (!visibleEls.has(el)) return;
+    const cs = getComputedStyle(el);
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim() && elements[i].hasText) runs.push({ label: labelOf.get(el), text: n.textContent, cs });
+  });
   const pseudoChars = new Map();  // 宿主元素 → ::before／::after 的字數（算 data-decorative 字數用）
   all.forEach((el) => {
     if (el instanceof SVGElement || NO_PSEUDO.has(el.tagName) || !visibleEls.has(el)) return;
@@ -5436,6 +5571,10 @@ export function collectCardMeasurements() {
       }
     }
     for (const { which, pcs, content } of found) {
+      if (which === '::before' || which === '::after' || which === '::marker') {
+        elements[indexOf.get(el)].pseudoFonts.push({ which, fontFamily: pcs.fontFamily, fontWeight: pcs.fontWeight, fontStyle: pcs.fontStyle, lineFamilies: [] });
+        runs.push({ label: `${labelOf.get(el)}${which}`, text: content, cs: pcs });
+      }
       const scale = renderedScale(el) * pseudoOwnScale(pcs);
       pseudoTexts.push({
         label: `${labelOf.get(el)}${which}`, text: content.slice(0, 24), fontSize: parseFloat(pcs.fontSize) * scale, scale,
@@ -5481,8 +5620,61 @@ export function collectCardMeasurements() {
       textLength: lines.reduce((sum, n) => sum + n, 0),
     };
   });
+  // 缺字：字型裡沒有的字會畫成那個字型的「缺字框」，DevTools 仍回報指定的字型，所以把字畫出來和缺字框比對。
+  // 缺字框用一個沒有字型會有的碼位畫；有的字型（例如蘋方）的缺字框是空白，字會直接消失，一樣比得出來。
+  // 本來就看不見的字（空白、控制字元、單獨的附加符號、盲文空格、韓文填充字）不比。私用區字元一律列出。
+  const PRIVATE_USE = /[\uE000-\uF8FF]|[\u{F0000}-\u{FFFFD}]|[\u{100000}-\u{10FFFD}]/u;
+  const INVISIBLE = /^[\s\p{Cf}\p{Cc}\p{M}\u2800\u3164\u115F\u1160\uFFA0]*$/u;
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const drawn = new Map();
+  const bitmap = (font, text) => {
+    const key = `${font}\n${text}`;
+    if (!drawn.has(key)) {
+      ctx.clearRect(0, 0, 96, 96);
+      ctx.font = font;
+      ctx.fillText(text, 16, 68);
+      const { data } = ctx.getImageData(0, 0, 96, 96);
+      let hash = 0;
+      let ink = 0;
+      for (let p = 3; p < data.length; p += 4) { hash = (Math.imul(hash, 31) + data[p]) | 0; ink += data[p]; }
+      drawn.set(key, ink ? `${hash}:${ink}` : '');
+    }
+    return drawn.get(key);
+  };
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  const glyphIssues = [];
+  for (const { label, text, cs } of runs) {
+    const font = `${cs.fontStyle} ${cs.fontWeight} 48px ${cs.fontFamily}`;
+    const box = bitmap(font, '\u{10FFFD}');
+    const privateUse = new Set();
+    const missing = new Set();
+    for (const { segment } of segmenter.segment(text)) {
+      if (PRIVATE_USE.test(segment)) privateUse.add(segment.match(PRIVATE_USE)[0]);
+      else if (!INVISIBLE.test(segment) && bitmap(font, segment) === box) missing.add(segment);
+    }
+    if (privateUse.size) glyphIssues.push({ label, privateUse: true, chars: [...privateUse] });
+    if (missing.size) glyphIssues.push({ label, privateUse: false, chars: [...missing] });
+  }
+  // CSS 背景圖（含 ::before／::after）的網址。
+  const backgrounds = [];
+  const maskUrls = [];
+  for (const el of visibleEls) {
+    for (const which of [null, '::before', '::after']) {
+      const pcs = getComputedStyle(el, which);
+      for (const m of (pcs.maskImage || '').matchAll(/url\("((?:[^"\\]|\\.)*)"\)/g)) maskUrls.push(m[1].replace(/\\(.)/g, '$1'));
+      if (which && (pcs.content === 'none' || pcs.content === 'normal' || pcs.display === 'none')) continue;
+      for (const m of pcs.backgroundImage.matchAll(/url\("((?:[^"\\]|\\.)*)"\)/g)) {
+        backgrounds.push({ label: `${labelOf.get(el)}${which || ''}`, url: m[1].replace(/\\(.)/g, '$1') });
+      }
+    }
+  }
+  // 卡片裡面的小元件也可能叫 card，只數沒有被另一張 .card 包住、看得見的。
+  const cardCount = [...document.querySelectorAll('.card')].filter((el) => !el.parentElement?.closest('.card') && (el === card || visible(el))).length;
   const images = card ? [...card.querySelectorAll('img')].map((img) => ({
-    index: indexOf.get(img), label: labelOf.get(img), src: img.getAttribute('src') || '',
+    index: indexOf.get(img), label: labelOf.get(img), src: img.getAttribute('src') || '', url: img.currentSrc || img.src,
     complete: img.complete, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight,
     boxWidth: img.clientWidth, boxHeight: img.clientHeight, fit: getComputedStyle(img).objectFit,
     rect: rectOf(img.getBoundingClientRect()), clips: clipsOf(img), ancestors: ancestorsOf(img), allowOverlap: allowOverlap(img),
@@ -5490,16 +5682,28 @@ export function collectCardMeasurements() {
   const imageAreas = card ? [...card.querySelectorAll('.image-area')].map((el) => ({
     index: indexOf.get(el), label: labelOf.get(el), rect: rectOf(el.getBoundingClientRect()), ancestors: ancestorsOf(el),
     allowOverlap: allowOverlap(el),
-    hasImage: Boolean(el.querySelector('img, svg, video, canvas, picture')) || getComputedStyle(el).backgroundImage !== 'none',
+    hasImage: Boolean(el.querySelector('img, svg *, video, canvas, picture')) || getComputedStyle(el).backgroundImage !== 'none',
   })) : [];
   const handles = card ? [...card.querySelectorAll('[class*="handle"]')].filter((el) => visibleEls.has(el))
     .map((el) => ({ label: labelOf.get(el), text: el.textContent.trim() })) : [];
   return {
     hasCard: Boolean(card),
+    cardCount,
     card: card ? { ...rectOf(card.getBoundingClientRect()), scrollWidth: card.scrollWidth, scrollHeight: card.scrollHeight,
       clientWidth: card.clientWidth, clientHeight: card.clientHeight } : null,
-    elements, texts, pseudoTexts, decoratives, titles, images, imageAreas, handles,
+    elements, texts, pseudoTexts, decoratives, titles, images, imageAreas, handles, backgrounds, maskUrls, glyphIssues,
+    iconUrls: [...document.querySelectorAll('link[rel~="icon" i], link[rel="apple-touch-icon" i]')].map((link) => link.href),
   };
+}
+
+// 在瀏覽器裡執行：逐一試著載入背景圖，回報有沒有成功。
+export function loadBackgrounds(urls) {
+  return Promise.all(urls.map((url) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = url;
+  })));
 }
 
 // 在瀏覽器裡執行：逐一要求載入內附字型，回報每個字型的狀態。
@@ -5517,6 +5721,84 @@ export async function loadBundledFonts(faces) {
   });
 }
 AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_CARD_CHECKS_MJS_0D7404E818
+
+# social-cards/scripts/card_fonts.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/scripts/card_fonts.mjs")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/card_fonts.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_CARD_FONTS_MJS_9B0DBFCBC1'
+// 卡片上每一段字實際用哪個字型：逐個文字節點與偽元素問 Chrome DevTools。
+// 不問整個元素：元素的答案含子元素的字，會把子元素的字型算到外層頭上；也不會漏掉只有 ::before／::after 的空元素。
+
+const PSEUDO = { before: '::before', after: '::after', marker: '::marker' };
+
+// elements：collectCardMeasurements() 的 elements，順序和 '.card, .card *' 一致。
+export async function collectFontUsage(client, elements) {
+  const { root } = await client.send('DOM.getDocument', { depth: -1 });
+  const { nodeIds } = await client.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.card, .card *' });
+  const elementOf = new Map(nodeIds.slice(0, elements.length).map((id, i) => [id, elements[i]]));
+  const entries = [];
+  const ask = async (nodeId, entry) => {
+    const { fonts } = await client.send('CSS.getPlatformFontsForNode', { nodeId });
+    if (fonts.length) entries.push({ ...entry, platformFonts: fonts });
+  };
+  const walk = async (node) => {
+    const element = elementOf.get(node.nodeId);
+    if (element) {
+      for (const child of node.children || []) {
+        if (child.nodeType === 3 && child.nodeValue.trim()) await ask(child.nodeId, element);
+      }
+      for (const pseudo of node.pseudoElements || []) {
+        const which = PSEUDO[pseudo.pseudoType];
+        const style = which && element.pseudoFonts.find((p) => p.which === which);
+        if (style) await ask(pseudo.nodeId, { ...element, ...style, label: `${element.label}${which}` });
+      }
+    }
+    for (const child of node.children || []) await walk(child);
+  };
+  await walk(root);
+  return entries;
+}
+
+// 字型的中英文名稱可能不同（CSS 寫英文名，系統回報中文名）。直接問瀏覽器「這個名稱畫出來是哪個字型」：
+// 用兩種不同的退路各畫一個 A，兩次都畫成同一個字型、又和不存在的名稱畫出來的不同，才算認得。
+// requests：[{name, fontWeight, fontStyle}]；回傳 Map(aliasKey → 系統回報的名稱)，認不得的不在裡面。
+export const aliasKey = (name, entry) => `${name}|${entry.fontWeight}|${entry.fontStyle || 'normal'}`;
+
+export async function resolveFamilies(page, client, requests) {
+  const NO_SUCH = 'social-cards-no-such-font';
+  const asked = [...new Map(requests.map((r) => [aliasKey(r.name, r), r])).values()];
+  if (!asked.length) return new Map();
+  const probes = asked.flatMap((r) => [{ ...r, name: NO_SUCH }, r]);
+  await page.evaluate((list) => {
+    for (const { name, fontWeight, fontStyle } of list) {
+      for (const fallback of ['Courier', 'Times']) {
+        const el = document.createElement('sc-font-probe');
+        el.textContent = 'A';
+        el.style.cssText = 'position:absolute!important;left:-9999px!important;display:inline!important;'
+          + `font-family:"${name.replace(/["\\]/g, '')}",${fallback}!important;font-weight:${fontWeight}!important;font-style:${fontStyle}!important`;
+        document.body.appendChild(el);
+      }
+    }
+    return document.body.offsetHeight;  // 先逼瀏覽器排版，否則前幾個查到的是空的
+  }, probes);
+  try {
+    const { root } = await client.send('DOM.getDocument', { depth: 0 });
+    const { nodeIds } = await client.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'sc-font-probe' });
+    const drawn = [];
+    for (const nodeId of nodeIds) {
+      const { fonts } = await client.send('CSS.getPlatformFontsForNode', { nodeId });
+      drawn.push(fonts[0]?.familyName || '');
+    }
+    const found = new Map();
+    asked.forEach((r, i) => {
+      const [none1, none2, one, two] = drawn.slice(4 * i, 4 * i + 4);
+      if (one && one === two && !(one === none1 && one === none2)) found.set(aliasKey(r.name, r), one);
+    });
+    return found;
+  } finally {
+    await page.evaluate(() => document.querySelectorAll('sc-font-probe').forEach((el) => el.remove()));
+  }
+}
+AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_CARD_FONTS_MJS_9B0DBFCBC1
 
 # social-cards/scripts/fonts.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/scripts/fonts.mjs")"
@@ -5603,6 +5885,291 @@ export function nearestWeight(requested, available) {
 }
 AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_FONTS_MJS_FEC4880F3E
 
+# social-cards/scripts/image_files.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/scripts/image_files.mjs")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/image_files.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_IMAGE_FILES_MJS_F07AF05E49'
+// 圖片檔有沒有截斷：只讀檔案結構、不解碼，不需要額外套件。
+// Chrome 對「檔頭完整、內容只有前半段」的圖回報載入成功（complete、naturalWidth、decode() 都過），
+// 畫面上只有上面一截，所以要看檔案本身。認得 PNG、JPEG、GIF、WebP、AVIF；其他格式不判斷。
+// 每個格式的函式回傳 {issue, note}：issue 是畫面不完整（要擋），note 是檔尾不合規格但畫面完整（只提醒）。
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const FINE = { issue: null, note: null };
+const cut = (issue) => ({ issue, note: null });
+
+function pngIssue(b) {
+  for (let i = 8; i + 8 <= b.length;) {
+    const end = i + 12 + b.readUInt32BE(i);
+    if (end > b.length) return cut('PNG 的資料中途斷掉');
+    if (b.toString('latin1', i + 4, i + 8) === 'IEND') return FINE;
+    i = end;
+  }
+  return cut('PNG 沒有結尾（IEND）');
+}
+
+// 逐段走到結尾標記 EOI；縮圖藏在 APP 段裡，照長度跳過，不會把縮圖的 EOI 當成整張的。
+function jpegIssue(b) {
+  let i = 2;
+  while (i + 1 < b.length) {
+    if (b[i] !== 0xff) { i += 1; continue; }        // 壓縮資料
+    const marker = b[i + 1];
+    if (marker === 0xd9) return FINE;                // EOI
+    if (marker === 0xff) { i += 1; continue; }        // 填充位元組
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { i += 2; continue; }
+    if (i + 4 > b.length) break;
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return jpegPictureIsWhole(b) ? { issue: null, note: 'JPEG 少了結尾標記，但畫面資料是完整的' } : cut('JPEG 沒有結尾（EOI）');
+}
+
+// 沒有結尾標記的 JPEG，畫面資料到底齊不齊。一般（循序）JPEG 把每個區塊的編碼走過一遍，數到應有的數量才算齊；
+// 漸進式 JPEG 看每個色版的係數是不是都掃到最細，而且最後一次掃描只是補細節（斷在這裡肉眼看不出來）。看不懂的一律當成不齊。
+function jpegPictureIsWhole(b) {
+  const tables = {};
+  let frame = null;
+  let interval = 0;
+  let lastRefines = false;
+  const fine = new Map();  // 漸進式：色版 → 已掃到最細的係數
+  let i = 2;
+  while (i + 4 <= b.length) {
+    const marker = b[i + 1];
+    if (b[i] !== 0xff || marker === 0xff) { i += 1; continue; }
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { i += 2; continue; }
+    const s = i + 4;
+    const end = i + 2 + b.readUInt16BE(i + 2);
+    if (end > b.length) return false;
+    if (marker >= 0xc0 && marker <= 0xc2) {
+      frame = { progressive: marker === 0xc2, height: b.readUInt16BE(s + 1), width: b.readUInt16BE(s + 3),
+        parts: Array.from({ length: b[s + 5] }, (_, k) => ({ id: b[s + 6 + 3 * k], h: b[s + 7 + 3 * k] >> 4, v: b[s + 7 + 3 * k] & 15 })) };
+    } else if (marker > 0xc2 && marker < 0xd0 && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return false;
+    else if (marker === 0xdd) interval = b.readUInt16BE(s);
+    else if (marker === 0xc4) {
+      for (let p = s; p + 17 <= end;) {
+        const counts = b.subarray(p + 1, p + 17);
+        const total = counts.reduce((sum, n) => sum + n, 0);
+        tables[b[p]] = { counts, symbols: b.subarray(p + 17, p + 17 + total) };
+        p += 17 + total;
+      }
+    } else if (marker === 0xda) {
+      if (!frame || !frame.height) return false;
+      const scan = Array.from({ length: b[s] }, (_, k) => ({ id: b[s + 1 + 2 * k], dc: b[s + 2 + 2 * k] >> 4, ac: b[s + 2 + 2 * k] & 15 }));
+      const [from, to, approx] = b.subarray(s + 1 + 2 * scan.length, end);
+      if (!frame.progressive) return scan.length === frame.parts.length && scanIsWhole(b, end, frame, scan, tables, interval);
+      lastRefines = approx >> 4 > 0;
+      if ((approx & 15) === 0) for (const { id } of scan) for (let k = from; k <= to; k += 1) fine.set(id, (fine.get(id) || new Set()).add(k));
+    }
+    i = end;
+  }
+  return Boolean(frame?.progressive) && lastRefines && frame.parts.every(({ id }) => fine.get(id)?.size === 64);
+}
+
+function scanIsWhole(b, start, frame, scan, tables, interval) {
+  const lookup = new Map();
+  const table = (id) => {                            // 編碼長度 → 起始編碼與符號位置
+    if (!lookup.has(id)) {
+      let code = 0;
+      let first = 0;
+      lookup.set(id, { symbols: tables[id].symbols, rows: [...tables[id].counts].map((count) => {
+        const row = { code, count, first };
+        code = (code + count) * 2;
+        first += count;
+        return row;
+      }) });
+    }
+    return lookup.get(id);
+  };
+  let p = start;
+  let bits = 0;
+  let held = 0;
+  const END = new Error('end of data');
+  const bit = () => {
+    if (!held) {
+      if (p >= b.length) throw END;
+      bits = b[p];
+      p += 1;
+      if (bits === 0xff) {
+        if (b[p] !== 0) throw END;
+        p += 1;
+      }
+      held = 8;
+    }
+    held -= 1;
+    return (bits >> held) & 1;
+  };
+  const skip = (n) => { for (let k = 0; k < n; k += 1) bit(); };
+  const symbol = ({ symbols, rows }) => {
+    let code = 0;
+    for (const row of rows) {
+      code = code * 2 + bit();
+      if (code - row.code < row.count) return symbols[row.first + code - row.code];
+    }
+    throw END;
+  };
+  const most = (key) => Math.max(...frame.parts.map((part) => part[key]));
+  const units = frame.parts.length === 1
+    ? Math.ceil(frame.width / 8) * Math.ceil(frame.height / 8)
+    : Math.ceil(frame.width / (8 * most('h'))) * Math.ceil(frame.height / (8 * most('v')));
+  try {
+    const plan = scan.flatMap(({ id, dc, ac }) => {
+      const part = frame.parts.find((one) => one.id === id);
+      return Array(frame.parts.length === 1 ? 1 : part.h * part.v).fill([table(dc), table(16 + ac)]);
+    });
+    for (let unit = 0; unit < units; unit += 1) {
+      if (interval && unit && unit % interval === 0) {  // 重新開始標記：對齊到位元組再跳過
+        held = 0;
+        if (b[p] !== 0xff || b[p + 1] < 0xd0 || b[p + 1] > 0xd7) return false;
+        p += 2;
+      }
+      for (const [dc, ac] of plan) {
+        skip(symbol(dc));
+        for (let k = 1; k < 64; k += 1) {
+          const value = symbol(ac);
+          if (value === 0) break;
+          k += value >> 4;
+          skip(value & 15);
+        }
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function gifIssue(b) {
+  const broken = cut('GIF 的資料中途斷掉');
+  const table = (flags) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+  if (b.length < 13) return broken;
+  let i = 13 + table(b[10]);
+  let frames = 0;
+  const skipBlocks = () => {                         // 子區塊：長度＋內容，長度 0 結束
+    while (i < b.length && b[i] !== 0) i += b[i] + 1;
+    i += 1;
+    return i <= b.length;
+  };
+  while (i < b.length && b[i] !== 0x3b) {
+    if (b[i] === 0x21) i += 2;
+    else if (b[i] === 0x2c) {
+      if (i + 10 > b.length) return broken;
+      i += 10 + table(b[i + 9]) + 1;
+      frames += 1;
+    } else break;                                    // 結尾後面的雜訊
+    if (!skipBlocks()) return broken;
+  }
+  return frames ? FINE : broken;
+}
+
+// AVIF 是一個接一個的盒子，每個開頭寫自己的長度；認不得的盒子名稱當成檔尾雜訊，不判斷。
+function avifIssue(b) {
+  let hasData = false;
+  for (let i = 0; i + 8 <= b.length;) {
+    const type = b.toString('latin1', i + 4, i + 8);
+    if (!['ftyp', 'meta', 'mdat', 'moov', 'free', 'skip', 'uuid'].includes(type)) break;
+    let size = b.readUInt32BE(i);
+    if (size === 1 && i + 16 <= b.length) size = Number(b.readBigUInt64BE(i + 8));
+    if (size === 0) return FINE;                     // 一直到檔尾，看不出有沒有斷
+    if (size < 8 || i + size > b.length) return cut('AVIF 的資料中途斷掉');
+    hasData = hasData || type === 'mdat' || type === 'moov';
+    i += size;
+  }
+  return hasData || b.includes('idat') ? FINE : cut('AVIF 沒有圖片資料');
+}
+
+export function inspectImage(b) {
+  if (b.length >= 8 && b.readUInt32BE(0) === 0x89504e47) return pngIssue(b);
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8) return jpegIssue(b);
+  if (/^GIF8[79]a/.test(b.toString('latin1', 0, 6))) return gifIssue(b);
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+    return b.readUInt32LE(4) + 8 > b.length ? cut('WebP 比檔頭宣告的長度短') : FINE;
+  }
+  if (b.toString('latin1', 4, 8) === 'ftyp' && /avi[fs]/.test(b.toString('latin1', 8, Math.min(b.length, b.readUInt32BE(0), 64)))) return avifIssue(b);
+  return FINE;
+}
+
+// 卡片上的圖片網址（file: 或 data:）→ {issue, note}。讀不到的檔由「沒載入」另外報。
+export function inspectUrl(url) {
+  try {
+    if (url.startsWith('file:')) return inspectImage(readFileSync(fileURLToPath(url.split(/[?#]/)[0])));
+    const data = /^data:[^,]*;base64,(.*)$/s.exec(url);
+    return data ? inspectImage(Buffer.from(data[1], 'base64')) : FINE;
+  } catch {
+    return FINE;
+  }
+}
+AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_IMAGE_FILES_MJS_F07AF05E49
+
+# social-cards/scripts/png_mark.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/scripts/png_mark.mjs")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/png_mark.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_PNG_MARK_MJS_DC993DF2AB'
+// 匯出的 PNG 在檔內留一個標記，重新匯出時才知道哪些檔是自己產生的、可以取代。
+// 標記是 tEXt 區塊，內容含「去掉標記後整個檔」的 SHA-256：匯出後被別的軟體改過就對不上，當成使用者的檔。
+
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+
+const KEY = 'Software\0social-cards export sha256=';
+const TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (b) => {
+  let c = 0xffffffff;
+  for (const byte of b) c = TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+const isPng = (b) => b.length > 33 && b.readUInt32BE(0) === 0x89504e47 && b.toString('latin1', 12, 16) === 'IHDR';
+
+export function markPng(png) {
+  const body = Buffer.from(`tEXt${KEY}${sha256(png)}`, 'latin1');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(body.length - 4);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([png.subarray(0, 33), length, body, crc, png.subarray(33)]);  // IHDR 固定在前 33 個位元組
+}
+
+export function isOwnExport(png) {
+  if (!isPng(png)) return false;
+  const size = png.readUInt32BE(33);
+  const text = png.toString('latin1', 37, 41 + size);
+  if (!text.startsWith(`tEXt${KEY}`)) return false;
+  return text.slice(4 + KEY.length) === sha256(Buffer.concat([png.subarray(0, 33), png.subarray(45 + size)]));
+}
+
+// 那裡已經有的檔能不能取代：只有這支工具匯出、之後沒被改過的才可以。讀不了就當成別人的。
+export function existingFileProblem(target, name) {
+  if (!existsSync(target)) return null;
+  if (!statSync(target).isFile()) return `匯出會寫成 ${name}，但那裡已經有同名的資料夾：先改名`;
+  let data;
+  try {
+    data = readFileSync(target);
+  } catch (error) {
+    return `資料夾裡已經有 ${name}，而且讀不了（${error.code || error.message}），不會蓋掉它：先改名或移走再重跑`;
+  }
+  return isOwnExport(data) ? null
+    : `資料夾裡已經有 ${name}，不是這支工具匯出的，或匯出後改過，不會蓋掉它：先改名或移走再重跑（0.2.0 以前匯出的舊成品也會這樣，移到垃圾桶就好）`;
+}
+
+// 寫一張匯出的 PNG：先寫暫存檔，換過去之前再查一次，檢查之後才出現的檔也不蓋。回傳問題說明，寫好了回傳 null。
+export function writeExport(target, name, png) {
+  const temp = `${target}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temp, markPng(png));
+    const problem = existingFileProblem(target, name);
+    if (!problem) renameSync(temp, existsSync(target) ? realpathSync.native(target) : target);
+    return problem;
+  } catch (error) {
+    return `寫不進 ${name}（${error.code || error.message}）`;
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_PNG_MARK_MJS_DC993DF2AB
+
 # social-cards/scripts/runtime.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/scripts/runtime.mjs")"
 cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/runtime.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_SCRIPTS_RUNTIME_MJS_6CE91E0728'
@@ -5658,6 +6225,10 @@ export function systemBrowserCandidates(platform = osPlatform(), env = process.e
     '/usr/bin/microsoft-edge'].map((path) => ({ path, label: path.split('/').pop() }));
 }
 
+// GPU 算圖偶爾在字上多出小方塊或毛刺（2027-01-02 實測：手寫字型當標題的卡 520 次有 15 次，關掉 GPU 是 0 次；
+// 16 種範本的成品看不出差別），所以匯出一律不用 GPU。
+export const RENDER_ARGS = ['--disable-gpu'];
+
 // 回傳 {launchOptions, label, path} 或 {error}。exists 可在測試時替換。
 export function chooseBrowser(chromium, { browserPath = null, env = process.env, platform = osPlatform(), exists = existsSync } = {}) {
   const explicit = browserPath || env.SOCIAL_CARDS_BROWSER;
@@ -5703,15 +6274,18 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/screenshot.mjs" <<'AGENT_LAZYPA
 // 用法：node scripts/screenshot.mjs <圖卡資料夾> [--handle @帳號] [--size 4:5|1:1] [--check-only] [--clean-html] [--browser <路徑>]
 
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  collectCardMeasurements, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, loadBundledFonts, parseArgs,
-  scanSource, usage, CARD_SIZES,
+  collectCardMeasurements, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, loadBackgrounds, loadBundledFonts,
+  otherFileProblems, parseArgs, scanSource, unmatchedFamilies, usage, CARD_SIZES,
 } from './card_checks.mjs';
+import { collectFontUsage, resolveFamilies } from './card_fonts.mjs';
 import { BUNDLED_FACES, FONT_DIR, FONT_SOURCES, buildFontCss, missingFontFiles } from './fonts.mjs';
-import { chooseBrowser, loadPlaywright, setupHint } from './runtime.mjs';
+import { inspectUrl } from './image_files.mjs';
+import { existingFileProblem, writeExport } from './png_mark.mjs';
+import { RENDER_ARGS, chooseBrowser, loadPlaywright, setupHint } from './runtime.mjs';
 
 const opts = parseArgs(process.argv.slice(2));
 if (opts.help) {
@@ -5735,6 +6309,15 @@ try {
 if (!files.length) {
   console.error(`資料夾裡沒有圖卡 HTML（preview.html 不算）：${dir}`);
   process.exit(2);
+}
+
+if (!opts.checkOnly) {
+  try {
+    accessSync(dir, constants.W_OK);
+  } catch {
+    console.error(`沒有寫入 ${dir} 的權限，匯不出 PNG：換一個資料夾，或改成寫得進去的位置（只想檢查就加 --check-only）`);
+    process.exit(2);
+  }
 }
 
 const handleInfo = opts.handle ? { handle: opts.handle, path: '--handle' } : findHandle(dir);
@@ -5774,9 +6357,10 @@ console.log(`瀏覽器：${choice.label}（${choice.path}）　Playwright ${runt
 
 const fontCss = buildFontCss();
 const size = CARD_SIZES[opts.size];
-const browser = await chromium.launch({ headless: true, ...choice.launchOptions });
+const browser = await chromium.launch({ headless: true, args: RENDER_ARGS, ...choice.launchOptions });
 const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: size.width, height: size.height } });
 const shots = new Map();
+const usedFiles = new Map();  // 卡片用到的本機檔 → 用到它的卡片
 
 try {
   for (const file of files) {
@@ -5787,7 +6371,16 @@ try {
       remote.push(route.request().url());
       return route.abort();
     });
-    await page.goto(pathToFileURL(join(dir, file)).href, { waitUntil: 'load' });
+    // 卡片用到的每個本機檔（圖、SVG 裡的圖、遮罩、邊框、影片封面…）都會經過這裡，不用逐一認 CSS 寫法。
+    const localFiles = new Map();
+    const self = pathToFileURL(join(dir, file)).href;
+    const note = (request, failed) => {
+      const url = request.url();
+      if (url.startsWith('file:') && url !== self) localFiles.set(url, { url, type: request.resourceType(), failed: failed || localFiles.get(url)?.failed || false });
+    };
+    page.on('request', (request) => note(request, false));
+    page.on('requestfailed', (request) => note(request, request.failure()?.errorText !== 'net::ERR_ABORTED'));  // 影片只讀一段就停也會報中止
+    await page.goto(self, { waitUntil: 'load' });
     await page.addStyleTag({ content: fontCss });
     const fontStatus = await page.evaluate(loadBundledFonts, BUNDLED_FACES);
     for (const face of fontStatus.filter((f) => f.status !== 'loaded')) {
@@ -5796,29 +6389,33 @@ try {
     await page.evaluate(() => Promise.all([...document.images].map((img) => (img.complete ? null : img.decode().catch(() => null)))));
 
     const measurements = await page.evaluate(collectCardMeasurements);
+    for (const img of measurements.images) img.file = inspectUrl(img.url);
+    const loaded = await page.evaluate(loadBackgrounds, measurements.backgrounds.map((bg) => bg.url));
+    measurements.backgrounds.forEach((bg, i) => Object.assign(bg, { loaded: loaded[i], file: inspectUrl(bg.url) }));
     entry.problems.push(...evaluateMeasurements(measurements, { size: opts.size, expectedHandle: handleInfo?.handle }));
     entry.warnings.push(...evaluateWarnings(measurements));
 
     const client = await context.newCDPSession(page);
     await client.send('DOM.enable');
     await client.send('CSS.enable');
-    const { root } = await client.send('DOM.getDocument', { depth: -1 });
-    const { nodeIds } = await client.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.card, .card *' });
-    const usageEntries = [];
-    for (let i = 0; i < measurements.elements.length && i < nodeIds.length; i += 1) {
-      const element = measurements.elements[i];
-      if (!element.hasText) continue;
-      const { fonts } = await client.send('CSS.getPlatformFontsForNode', { nodeId: nodeIds[i] });
-      usageEntries.push({ ...element, platformFonts: fonts });
-    }
+    const usageEntries = await collectFontUsage(client, measurements.elements);
+    const aliases = await resolveFamilies(page, client, unmatchedFamilies(usageEntries));
     await client.detach();
-    const fonts = evaluateFontUsage(usageEntries);
+    const fonts = evaluateFontUsage(usageEntries, aliases);
     entry.fonts = fonts;
     entry.problems.push(...fonts.problems);
+    entry.warnings.push(...fonts.warnings);
     for (const url of [...new Set(remote)]) {
       entry.problems.push(`引用了網路資源（截圖時已擋下）：${url}；圖片請下載到本機、用絕對路徑`);
     }
 
+    const others = otherFileProblems([...localFiles.values()], measurements, inspectUrl);
+    entry.problems.push(...others.problems);
+    entry.warnings.push(...others.warnings);
+    for (const { url, type } of localFiles.values()) {
+      if (type === 'font' || type === 'stylesheet' || type === 'script') continue;
+      try { usedFiles.set(realpathSync.native(fileURLToPath(url.split(/[?#]/)[0])), file); } catch { /* 沒載入的已經報過 */ }
+    }
     if (!entry.problems.length && !opts.checkOnly) {
       const card = await page.$('.card');
       shots.set(file, await card.screenshot());
@@ -5827,6 +6424,19 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+// 匯出會寫到哪裡：同名的檔正被某張卡使用，或不是這支工具匯出的，就停，不蓋掉。
+const pngOf = (file) => file.replace(/\.html$/, '.png');
+for (const file of files) {
+  const target = join(dir, pngOf(file));
+  if (!existsSync(target)) continue;
+  const user = usedFiles.get(realpathSync.native(target));
+  if (user) report.get(file).problems.push(`匯出會寫成 ${pngOf(file)}，但 ${user} 正在用這個檔當圖，會被蓋掉：把圖改名（並改卡片裡的路徑）再重跑`);
+  else {
+    const problem = existingFileProblem(target, pngOf(file));
+    if (problem) report.get(file).problems.push(problem);
+  }
 }
 
 let failed = 0;
@@ -5859,9 +6469,14 @@ if (opts.checkOnly) {
 }
 
 for (const [file, buffer] of shots) {
-  const png = file.replace(/\.html$/, '.png');
-  writeFileSync(join(dir, png), buffer);
-  console.log(`✅ ${png}`);
+  const target = join(dir, pngOf(file));
+  const problem = writeExport(target, pngOf(file), buffer);
+  if (problem) {
+    console.log(`  - ${problem}`);
+    console.log(`RESULT=FAIL（寫到 ${pngOf(file)} 時停下；前面標 ✅ 的已經寫好，其餘沒有產出）`);
+    process.exit(1);
+  }
+  console.log(`✅ ${pngOf(file)}`);
 }
 
 if (opts.cleanHtml) {
@@ -5979,10 +6594,12 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, outside, overlap, parseArgs, parseFontStack, scanSource,
+  evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, otherFileProblems, outside, overlap, parseArgs, parseFontStack, scanSource,
+  unmatchedFamilies,
 } from '../scripts/card_checks.mjs';
+import { aliasKey, collectFontUsage, resolveFamilies } from '../scripts/card_fonts.mjs';
 import { BUNDLED_FACES, FONT_DIR, buildFontCss, missingFontFiles, nearestWeight } from '../scripts/fonts.mjs';
-import { chooseBrowser, runtimeDir, systemBrowserCandidates } from '../scripts/runtime.mjs';
+import { RENDER_ARGS, chooseBrowser, runtimeDir, systemBrowserCandidates } from '../scripts/runtime.mjs';
 
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
@@ -6243,7 +6860,250 @@ test('偽元素的字也看字級；data-decorative 放寬到 16px 但限 8 個�
   plain.texts.push(text(1, 'span.page', rect(900, 1250, 80, 24), { fontSize: 20 }));
   assert.match(evaluateMeasurements(plain).join(), /字太小（有效字級 20px，下限 24px）/);
 });
+
+test('字型的中英文名稱對得起來就不算退回；認不得的名稱照擋並提醒', async () => {
+  const hand = { label: 'span.quote', fontFamily: '"Hand Font TC"', fontWeight: '500', fontStyle: 'normal', platformFonts: [{ familyName: '手寫體 TC Medium', isCustomFont: false, glyphCount: 6 }] };
+  const gone = { label: 'p.gone', fontFamily: '"Gone Font"', fontWeight: '400', fontStyle: 'normal', platformFonts: [{ familyName: 'PingFang TC', isCustomFont: false, glyphCount: 3 }] };
+  const plain = { label: 'p', fontFamily: 'Georgia', fontWeight: '400', fontStyle: 'normal', platformFonts: [{ familyName: 'Georgia', isCustomFont: false, glyphCount: 3 }] };
+  const requests = unmatchedFamilies([hand, gone, plain]);
+  assert.deepEqual(requests.map((r) => r.name), ['Hand Font TC', 'Gone Font'], '名稱本來就對得上的不用問');
+  // 假的瀏覽器：不存在的名稱畫成退路字型，有裝的畫成系統登記的中文名。
+  let probes = [];
+  const page = { evaluate: async (fn, list) => { if (list) probes = list.flatMap((p) => ['Courier', 'Times'].map((fallback) => ({ ...p, fallback }))); } };
+  const client = { send: async (method, { nodeId } = {}) => {
+    if (method === 'DOM.getDocument') return { root: { nodeId: 0 } };
+    if (method === 'DOM.querySelectorAll') return { nodeIds: probes.map((_, i) => i + 1) };
+    const p = probes[nodeId - 1];
+    return { fonts: [{ familyName: p.name === 'Hand Font TC' ? '手寫體 TC Medium' : p.fallback }] };
+  } };
+  const aliases = await resolveFamilies(page, client, requests);
+  assert.deepEqual([...aliases], [[aliasKey('Hand Font TC', hand), '手寫體 TC Medium']]);
+  const result = evaluateFontUsage([hand, gone, plain], aliases);
+  assert.equal(result.problems.length, 1);
+  assert.match(result.problems[0], /p\.gone 有 3 個字退回系統字型 PingFang TC/);
+  assert.deepEqual(result.missing, ['Gone Font']);
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0], /認不得字型名稱「Gone Font」/);
+  assert.deepEqual([...(await resolveFamilies(page, client, []))], []);
+  // 有裝的字型缺某個字、退到別的字型時，仍然要擋
+  const partly = { ...hand, platformFonts: [...hand.platformFonts, { familyName: 'Zapf Dingbats', isCustomFont: false, glyphCount: 1 }] };
+  assert.match(evaluateFontUsage([partly], aliases).problems.join(), /1 個字退回系統字型 Zapf Dingbats/);
+});
+
+test('字型逐段文字查：子元素的字不算到外層，空元素的 ::before 也查', async () => {
+  const element = (label, extra = {}) => ({ label, hasText: true, fontFamily: 'Inter', fontWeight: '400', fontStyle: 'normal', lineFamilies: [], pseudoFonts: [], ...extra });
+  const elements = [element('div.card'), element('p.subtitle'), element('span.hand', { fontFamily: 'Hand' }), element('span.ico', { hasText: false, pseudoFonts: [{ which: '::before', fontFamily: 'Inter', fontWeight: '700' }] })];
+  const text = (nodeId, nodeValue) => ({ nodeId, nodeType: 3, nodeValue });
+  const root = { nodeId: 1, nodeType: 1, children: [{ nodeId: 2, nodeType: 1, children: [
+    { nodeId: 3, nodeType: 1, children: [text(10, '內文'), { nodeId: 4, nodeType: 1, children: [text(11, 'focus')] }, text(12, '  ')] },
+    { nodeId: 5, nodeType: 1, children: [], pseudoElements: [{ nodeId: 13, pseudoType: 'before' }, { nodeId: 14, pseudoType: 'after' }] },
+  ] }] };
+  const asked = [];
+  const client = { send: async (method, { nodeId } = {}) => {
+    if (method === 'DOM.getDocument') return { root };
+    if (method === 'DOM.querySelectorAll') return { nodeIds: [2, 3, 4, 5] };
+    asked.push(nodeId);
+    return { fonts: [{ familyName: nodeId === 11 ? 'Hand' : 'Inter', isCustomFont: false, glyphCount: 2 }] };
+  } };
+  const entries = await collectFontUsage(client, elements);
+  assert.deepEqual(asked, [10, 11, 13], '只問文字節點和有內容的偽元素，不問整個元素');
+  assert.deepEqual(entries.map((e) => [e.label, e.fontFamily, e.fontWeight]), [['p.subtitle', 'Inter', '400'], ['span.hand', 'Hand', '400'], ['span.ico::before', 'Inter', '700']]);
+  assert.deepEqual(evaluateFontUsage(entries).problems, []);
+});
+
+test('截斷的圖、沒載入的背景圖、缺字、私用區字元、一檔多卡都會擋', () => {
+  const rect = { left: 0, top: 0, right: 1080, bottom: 1350, width: 1080, height: 1350 };
+  const base = { hasCard: true, cardCount: 1, card: { ...rect, scrollWidth: 1080, scrollHeight: 1350, clientWidth: 1080, clientHeight: 1350 }, texts: [], images: [], imageAreas: [], handles: [], backgrounds: [], glyphIssues: [] };
+  const img = { index: 1, label: 'img', src: '/a.png', complete: true, naturalWidth: 100, naturalHeight: 100, boxWidth: 100, boxHeight: 100, fit: 'contain', rect: { ...rect, right: 100, bottom: 100 }, clips: [], ancestors: [] };
+  const problems = (extra) => evaluateMeasurements({ ...base, ...extra }).join('\n');
+  assert.equal(problems({}), '');
+  assert.equal(problems({ images: [{ ...img, file: { issue: null, note: null } }], backgrounds: [{ label: 'div.bg', url: 'file:///b.png', loaded: true, file: { issue: null, note: null } }] }), '');
+  assert.match(problems({ images: [{ ...img, file: { issue: 'PNG 沒有結尾（IEND）' } }] }), /圖片檔不完整，只會顯示前半段：\/a\.png/);
+  assert.match(problems({ backgrounds: [{ label: 'div.bg', url: 'file:///b.png', loaded: false }] }), /背景圖沒載入：div\.bg/);
+  assert.match(problems({ backgrounds: [{ label: 'div.bg', url: 'file:///b.png', loaded: true, file: { issue: 'JPEG 沒有結尾（EOI）' } }] }), /背景圖檔不完整/);
+  assert.match(problems({ cardCount: 2 }), /有 2 張 \.card.*一張卡存成一個 HTML 檔/);
+  assert.match(problems({ glyphIssues: [{ label: 'p', privateUse: true, chars: ['\uF0B7'] }] }), /私用區字元 U\+F0B7/);
+  assert.match(problems({ glyphIssues: [{ label: 'p', privateUse: false, chars: ['\u{323AF}'] }] }), /找不到.*U\+323AF/);
+});
+
+test('匯出固定不用 GPU 算圖，版型總覽列出全部 16 個範本', () => {
+  assert.ok(RENDER_ARGS.includes('--disable-gpu'));
+  assert.match(readFileSync(join(SKILL, 'scripts', 'screenshot.mjs'), 'utf8'), /chromium\.launch\(\{[^}]*args: RENDER_ARGS/);
+  const overview = readFileSync(join(SKILL, 'preview-all.html'), 'utf8');
+  for (const theme of ['orange-light', 'blue-dark', 'brand-light', 'brand-dark']) {
+    for (const name of ['cover', 'content-text', 'content-image', 'cta']) assert.ok(overview.includes(`src="assets/${theme}/${name}.html"`), `${theme}/${name}`);
+  }
+});
+
+test('<img> 與背景以外用到的檔：沒載入、截斷會擋，樣式表只提醒，遮罩另外說明', () => {
+  const m = { images: [{ url: 'file:///a.png' }], backgrounds: [{ url: 'file:///b.png' }], maskUrls: ['file:///mask.png'] };
+  const inspect = (url) => (url.includes('cut') ? { issue: 'PNG 的資料中途斷掉', note: null } : { issue: null, note: url.includes('tail') ? 'JPEG 少了結尾標記' : null });
+  const check = (...files) => otherFileProblems(files, m, inspect);
+  assert.deepEqual(check({ url: 'file:///a.png', type: 'image', failed: true }, { url: 'file:///b.png', type: 'image', failed: true }), { problems: [], warnings: [] }, '已經另外報過的不重複');
+  assert.match(check({ url: 'file:///%E5%9C%96.png', type: 'image', failed: true }).problems.join(), /沒載入：\/圖\.png/);
+  assert.match(check({ url: 'file:///cut.png', type: 'image', failed: false }).problems.join(), /不完整.*cut\.png/);
+  assert.match(check({ url: 'file:///mask.png', type: 'image', failed: true }).problems.join(), /遮罩圖沒作用/);
+  const icon = otherFileProblems([{ url: 'file:///favicon.ico', type: 'other', failed: true }], { ...m, iconUrls: ['file:///favicon.ico'] }, inspect);
+  assert.deepEqual([icon.problems.length, icon.warnings.length], [0, 1], '分頁小圖示不影響畫面');
+  const soft = check({ url: 'file:///x.css', type: 'stylesheet', failed: true }, { url: 'file:///tail.jpg', type: 'image', failed: false });
+  assert.deepEqual([soft.problems.length, soft.warnings.length], [0, 2]);
+  assert.match(evaluateWarnings({ hasCard: true, images: [{ src: '/tail.jpg', file: { issue: null, note: 'JPEG 少了結尾標記，但畫面資料是完整的' } }] }).join(), /tail\.jpg：JPEG 少了結尾標記/);
+});
+
+test('字型探針用完一定移除，中途出錯也一樣', async () => {
+  const calls = [];
+  const page = { evaluate: async (fn, list) => { calls.push(list ? 'add' : String(fn)); } };
+  const requests = [{ name: 'Hand', fontWeight: '400', fontStyle: 'normal' }];
+  await assert.rejects(resolveFamilies(page, { send: async () => { throw new Error('closed'); } }, requests));
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /sc-font-probe.*remove\(\)/);
+});
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_CARD_CHECKS_TEST_MJS_B84A825384
+
+# social-cards/tests/image_files.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/tests/image_files.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/tests/image_files.test.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_IMAGE_FILES_TEST_MJS_AD9D528382'
+// 圖片檔截斷的判斷：只看檔案結構，不開瀏覽器。
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { deflateSync } from 'node:zlib';
+import { inspectImage, inspectUrl } from '../scripts/image_files.mjs';
+
+const imageDataIssue = (data) => inspectImage(data).issue;
+const imageUrlIssue = (url) => inspectUrl(url).issue;
+
+const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+const chunk = (type, data) => Buffer.concat([u32(data.length), Buffer.from(type), data, u32(0)]);
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', Buffer.alloc(13)),
+  chunk('tEXt', Buffer.from('IEND is only a word here')), chunk('IDAT', deflateSync(Buffer.alloc(400))), chunk('IEND', Buffer.alloc(0))]);
+const seg = (marker, data) => Buffer.concat([Buffer.from([0xff, marker, (data.length + 2) >> 8, (data.length + 2) & 255]), data]);
+// APP1 裡放一張完整的小縮圖（含 EOI）：截斷的大圖不能因為縮圖有 EOI 就過關。
+const thumb = Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]);
+const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe1, thumb), seg(0xda, Buffer.from([1])), Buffer.from([1, 2, 0xff, 0x00, 3, 0xff, 0xd0, 4, 5]),
+  seg(0xc4, Buffer.from([9])), seg(0xda, Buffer.from([1])), Buffer.from([7, 8, 0xff, 0xff, 0xd9])]);
+const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.from([1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]), Buffer.from([0x21, 0xf9, 4, 0, 0, 0, 0, 0]),
+  Buffer.from([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b])]);
+const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([16, 0, 0, 0]), Buffer.from('WEBPVP8 '), Buffer.from([4, 0, 0, 0, 1, 2, 3, 4])]);
+
+test('whole files pass, also with bytes after the end', () => {
+  for (const [name, data] of Object.entries({ png, jpeg, gif, webp })) {
+    assert.equal(imageDataIssue(data), null, name);
+    assert.equal(imageDataIssue(Buffer.concat([data, Buffer.from('trailing notes')])), null, `${name} + trailer`);
+  }
+  assert.equal(imageDataIssue(gif.subarray(0, gif.length - 1)), null, 'GIF 只少最後的結尾標記，畫面完整');
+});
+
+test('files cut in the middle are reported', () => {
+  for (const [name, data, from] of [['png', png, 40], ['jpeg', jpeg, 4], ['gif', gif, 14], ['webp', webp, 13]]) {
+    const last = name === 'gif' ? data.length - 2 : data.length - 1;
+    for (let cut = from; cut <= last; cut += 1) assert.ok(imageDataIssue(data.subarray(0, cut)), `${name} cut at ${cut}/${data.length}`);
+  }
+});
+
+test('other formats are left alone, urls are read as file: or data:', () => {
+  for (const data of [Buffer.from('<svg></svg>'), Buffer.from('BM....'), Buffer.alloc(0), Buffer.from('x')]) assert.equal(imageDataIssue(data), null);
+  const dir = mkdtempSync(join(tmpdir(), 'sc-img-'));
+  try {
+    const whole = join(dir, '截圖 一#1.png');
+    const cut = join(dir, '截圖 二.png');
+    writeFileSync(whole, png);
+    writeFileSync(cut, png.subarray(0, 60));
+    assert.equal(imageUrlIssue(pathToFileURL(whole).href), null);
+    assert.match(imageUrlIssue(pathToFileURL(cut).href), /PNG/);
+    assert.match(imageUrlIssue(`${pathToFileURL(cut).href}?v=2`), /PNG/);
+    assert.match(imageUrlIssue(`data:image/png;base64,${png.subarray(0, 60).toString('base64')}`), /PNG/);
+    assert.equal(imageUrlIssue(pathToFileURL(join(dir, 'none.png')).href), null);
+    assert.equal(imageUrlIssue('https://example.com/a.png'), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 真的 JPEG（40×24 的雜訊圖，Pillow 產生）：一般、有重新開始標記、漸進式、灰階。
+const JPEGS = Object.fromEntries(Object.entries({
+  baseline: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAYACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwBQyTDcY97EnYE+c7e5bufTPbimsXckwt5JdAEkGXDHtk9BwDxyeO9KkcMkKFiIonI4yxJwMnI+pPQ9x+DYtrq8c/yRoQXbBbHBIOOeOCMcHk+mKAFkQAFonQuJNwJcgcqBnrjAI9ecCljOSoj3FJBtBD4yD9eQQMevJ7Y5cwWVAhdXSViT1Pl9Qc+o+mP60y42S7UjRCCSOQcbsdBnOP4skHt160APtgJJvNKtkhS7tjBI9+3Xgj0PPFFIzuIQkW9XIACiP7oGQcDsOTzj8aKAIz5ZfacDcwwZU+7zkrnHOR3J59Oc1NIDEAwTe0pCDYMjOMf1/l9aKKAGQoBFIjjH3RgH5VxnHOPXOAfy9FDLNlhAjoseTiEFc9h6k8jj2/GiigBGxtjDKzEICjFgD9M85HQY56CiiigD/9k=',
+  restarts: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAYACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/90ABAAB/9oADAMBAAIRAxEAPwBQyTDcY97EnYE+c7e5bufTPbimsXckwt5JdAEkGXDHtk9BwDxyeO9KkcMkKFiIonI4yxJwMnI+pPQ9x+DYtrq8c/yRoQXbBbHBIOOeOCMcHk+mKAP/0EkQAFonQuJNwJcgcqBnrjAI9ecCljOSoj3FJBtBD4yD9eQQMevJ7Y5cwWVAhdXSViT1Pl9Qc+o+mP60y42S7UjRCCSOQcbsdBnOP4skHt160Af/0XWwEk3mlWyQpd2xgke/brwR6HniikZ3EISLerkABRH90DIOB2HJ5x+NFAH/0mHyy+04G5hgyp93nJXOOcjuTz6c5qaQGIBgm9pSEGwZGcY/r/L60UUAf//TIUAikRxj7owD8q4zjnHrnAP5eihlmywgR0WPJxCCuew9SeRx7fjRRQB//9QbG2MMrMQgKMWAP0zzkdBjnoKKKKAP/9k=',
+  progressive: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wgARCAAYACgDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAEC/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEAMQAAABSwW5NIM7CAA//8QAGxAAAgIDAQAAAAAAAAAAAAAAAAEhMQIQEUH/2gAIAQEAAQUCvTEYy+JpFmUnkDgVXr//xAAUEQEAAAAAAAAAAAAAAAAAAAAg/9oACAEDAQE/AV//xAAUEQEAAAAAAAAAAAAAAAAAAAAg/9oACAECAQE/AV//xAAfEAEAAQMEAwAAAAAAAAAAAAAAIQExURFBYXGhsdH/2gAIAQEABj8CsiOUZRu1Yo0rZ34Qj0+u1VtsKP/EAB4QAAICAgMBAQAAAAAAAAAAAAERACExQVFhceHw/9oACAEBAAE/IWL2Olddws53FZOBsg7Z6mllTM0R0yYArs9iEGkMnMKBMEFCIAH384SasDxpMlydMdTYmaVBoPXgjF1IHjDhgTVFz//aAAwDAQACAAMAAAAQwkM8cA//xAAUEQEAAAAAAAAAAAAAAAAAAAAg/9oACAEDAQE/EF//xAAUEQEAAAAAAAAAAAAAAAAAAAAg/9oACAECAQE/EF//xAAgEAEBAAEEAgMBAAAAAAAAAAABESEAMUFRcYFhkcGx/9oACAEBAAE/EAVVLOfs8nq8Y0nWgwqVxXYwOMuOdCCuYKwyC7yCd5hpVFChJo+ciE7y8TJKaIpop88b4TpzjTCh5ipYVp5XZ5PW9WjJjCjM4wkw5epoDbcu7yG9nifustYqZGYbFs7I8b76GL0AGwUYcGXM96atCEe9WpmnK56zdBILoZpZP3+edCFzZB2LMzuwfrooF8YGuDtcmPj3qIIBWA+LmmxM7Gv/2Q==',
+  gray: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/wAALCAAYACgBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AFDJMNxj3sSdgT5zt7lu59M9uKaxdyTC3kl0ASQZcMe2T0HAPHJ470SIAC0ToXEm4EuQOVAz1xgEevOBSxnJUR7ikg2gh8ZB+vIIGPXk9scutgJJvNKtkhS7tjBI9+3Xgj0PPFNSOGSFCxEUTkcZYk4GTkfUnoe4/BsW11eOf5I0ILtgtjgkHHPHBGODyfTFSMFlQIXV0lYk9T5fUHPqPpj+tMuNku1I0QgkjkHG7HQZzj+LJB7detOZ3EISLerkABRH90DIOB2HJ5x+NRnyy+04G5hgyp93nJXOOcjuTz6c5qaQGIBgm9pSEGwZGcY/r/L60yFAIpEcY+6MA/KuM45x65wD+XooZZssIEdFjycQgrnsPUnkce340jY2xhlZiEBRiwB+mecjoMc9BX//2Q==',
+}).map(([name, text]) => [name, Buffer.from(text, 'base64')]));
+
+test('a JPEG that only lacks its end marker is noted, not blocked', () => {
+  for (const [name, data] of Object.entries(JPEGS)) {
+    assert.deepEqual(inspectImage(data), { issue: null, note: null }, name);
+    for (const cut of [1, 2]) {
+      const { issue, note } = inspectImage(data.subarray(0, data.length - cut));
+      assert.equal(issue, null, `${name} -${cut}`);
+      assert.match(note, /畫面資料是完整的/, `${name} -${cut}`);
+    }
+    assert.match(inspectImage(data.subarray(0, data.length >> 1)).issue || '', /JPEG/, `${name} half`);
+    if (name !== 'progressive') assert.match(inspectImage(data.subarray(0, data.length - 12)).issue || '', /JPEG/, `${name} -12`);
+  }
+});
+
+test('AVIF boxes are followed to the end', () => {
+  const box = (type, data) => { const b = Buffer.alloc(8); b.writeUInt32BE(data.length + 8); b.write(type, 4, 'latin1'); return Buffer.concat([b, data]); };
+  const avif = Buffer.concat([box('ftyp', Buffer.from('avif\0\0\0\0mif1')), box('meta', Buffer.alloc(40)), box('mdat', Buffer.alloc(90))]);
+  assert.equal(imageDataIssue(avif), null);
+  assert.equal(imageDataIssue(Buffer.concat([avif, Buffer.from('trailing notes')])), null);
+  for (const cut of [1, 50, 97, 98, 120]) assert.match(imageDataIssue(avif.subarray(0, avif.length - cut)) || '', /AVIF/, `-${cut}`);
+});
+AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_IMAGE_FILES_TEST_MJS_AD9D528382
+
+# social-cards/tests/png_mark.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/tests/png_mark.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/social-cards/tests/png_mark.test.mjs" <<'AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_PNG_MARK_TEST_MJS_A6155C5911'
+// 匯出成品的檔內標記：認得自己產生的，改過的就不認。
+import assert from 'node:assert/strict';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { deflateSync } from 'node:zlib';
+import { inspectImage } from '../scripts/image_files.mjs';
+import { existingFileProblem, isOwnExport, markPng, writeExport } from '../scripts/png_mark.mjs';
+
+const chunk = (type, data) => { const n = Buffer.alloc(4); n.writeUInt32BE(data.length); return Buffer.concat([n, Buffer.from(type), data, Buffer.alloc(4)]); };
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', Buffer.alloc(13)), chunk('IDAT', deflateSync(Buffer.alloc(90))), chunk('IEND', Buffer.alloc(0))]);
+
+test('a marked export is recognised until anything in it changes', () => {
+  const marked = markPng(png);
+  assert.equal(isOwnExport(marked), true);
+  assert.deepEqual(inspectImage(marked), { issue: null, note: null }, 'still a whole PNG');
+  assert.equal(isOwnExport(png), false);
+  for (const at of [20, marked.length - 20]) {
+    const edited = Buffer.from(marked);
+    edited[at] ^= 1;
+    assert.equal(isOwnExport(edited), false, `byte ${at}`);
+  }
+  for (const other of [Buffer.alloc(0), Buffer.from('not a png'), marked.subarray(0, 60)]) assert.equal(isOwnExport(other), false);
+});
+
+test('writing checks the target again and never replaces a file of someone else', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sc-png-'));
+  const target = join(dir, 'a.png');
+  try {
+    assert.equal(existingFileProblem(target, 'a.png'), null);
+    for (let i = 0; i < 2; i += 1) assert.equal(writeExport(target, 'a.png', png), null);
+    assert.equal(isOwnExport(readFileSync(target)), true);
+    writeFileSync(target, 'mine');  // 檢查之後、寫檔之前才出現的檔
+    assert.match(writeExport(target, 'a.png', png), /不是這支工具匯出的/);
+    assert.equal(readFileSync(target, 'utf8'), 'mine');
+    chmodSync(target, 0o000);
+    assert.match(writeExport(target, 'a.png', png), /讀不了（EACCES）/);
+    mkdirSync(join(dir, 'b.png'));
+    assert.match(writeExport(join(dir, 'b.png'), 'b.png', png), /同名的資料夾/);
+    assert.match(writeExport(join(dir, 'none', 'c.png'), 'c.png', png), /寫不進 c\.png（ENOENT）/);
+    assert.deepEqual(readdirSync(dir).sort(), ['a.png', 'b.png'], '不留暫存檔');
+    assert.equal(existsSync(join(dir, 'none')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_PNG_MARK_TEST_MJS_A6155C5911
 
 # social-cards/tests/screenshot.integration.test.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/social-cards/tests/screenshot.integration.test.mjs")"
@@ -6658,6 +7518,145 @@ test('--clean-html hands the HTML to trash instead of deleting it', { skip }, ()
     const trashed = readFileSync(log, 'utf8');
     assert.match(trashed, /cover\.html/);
     assert.ok(existsSync(join(out, 'cover.png')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// 一次跑一個資料夾裡的多張卡：cards＝{檔名: 改 cover 或 content-image 的函式}，回傳整份輸出與每張卡的那一段。
+function checkFolder(cards) {
+  const { root, out } = setup();
+  try {
+    const source = { cover: readFileSync(join(out, 'cover.html'), 'utf8'), image: readFileSync(join(out, 'content-image.html'), 'utf8') };
+    for (const name of readdirSync(out)) rmSync(join(out, name));
+    const shot = readFileSync(join(root, 'shot.png'));
+    writeFileSync(join(root, 'cut.png'), shot.subarray(0, shot.length - 20));
+    for (const [name, mutate] of Object.entries(cards)) writeFileSync(join(out, `${name}.html`), mutate(source, root));
+    const result = run([out, '--check-only']);
+    const parts = Object.fromEntries(result.stdout.split(/^(?=\[)/m).filter((p) => p.startsWith('[')).map((p) => [p.slice(1, p.indexOf('.html')), p]));
+    return { result, parts };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const corner = '.ico { position: absolute; top: 60px; left: 60px; font-size: 60px; }';
+const ico = (css, markup = '<span class="ico"></span>') => ({ cover }) => addCss(corner + css)(addBody(markup)(cover));
+const area = (style, inner = '') => ({ image }) => image.replace(/<div class="image-area">[\s\S]*?<\/div>/, `<div class="image-area" style="${style}">${inner}</div>`);
+
+test('problems the page hides from a quick look are caught: cut images, glyph boxes, pseudo fonts, second card', { skip }, () => {
+  const expected = {
+    cutimage: /圖片檔不完整，只會顯示前半段/,
+    cutbackground: /背景圖檔不完整/,
+    nobackground: /背景圖沒載入：div\.image-area/,
+    nopseudobackground: /背景圖沒載入：div\.card::after/,
+    emptysvg: /還沒放圖/,
+    pseudosymbol: /span\.ico::before 有 1 個字退回系統字型/,
+    pseudofont: /span\.ico::before 有 4 個字退回系統字型/,
+    wordbullet: /私用區字元 U\+F0B7/,
+    pseudobullet: /span\.ico::before 有私用區字元 U\+F0A7/,
+    noglyph: /p\.subtitle 有 1 個字在字型裡找不到.*U\+323AF/,
+    twocards: /這個檔有 2 張 \.card/,
+    svgimage: /卡片引用的檔案沒載入：\/no\/such\/inside\.png/,
+    svgcut: /圖片檔不完整，只會顯示前半段：.*cut\.png/,
+    contenturl: /卡片引用的檔案沒載入：\/no\/such\/icon\.png/,
+    borderimage: /卡片引用的檔案沒載入：\/no\/such\/border\.png/,
+    mask: /遮罩圖沒作用，套用它的元素會整個消失/,
+    unknownfont: /提醒：這台電腦認不得字型名稱「NoSuchFont-XYZ」/,
+  };
+  const { result, parts } = checkFolder({
+    cutimage: ({ image }, root) => image.replace(/src="[^"]*"/, `src="${join(root, 'cut.png')}"`),
+    cutbackground: (s, root) => area(`background:url('file://${join(root, 'cut.png')}') center/contain no-repeat`)(s),
+    nobackground: area("background:url('file:///no/such/file.png') center/contain no-repeat"),
+    nopseudobackground: ({ cover }) => addCss(".card::after { background-image: url('file:///no/such/file.png') !important; }")(cover),
+    emptysvg: area('', '<svg></svg>'),
+    pseudosymbol: ico('.ico::before { content: "✦"; }', '<span class="ico" data-decorative></span>'),
+    pseudofont: ico('.ico::before { content: "手寫風格"; font-family: "NoSuchFont-XYZ"; }'),
+    wordbullet: ({ cover }) => cover.replace('今天就能開始', '\uF0B7今天就能開始'),
+    pseudobullet: ico('.ico::before { content: "\\F0A7"; }', '<span class="ico" data-decorative></span>'),
+    noglyph: ({ cover }) => cover.replace('今天就能開始', '今天就能開始\u{323AF}'),
+    svgimage: area('', '<svg viewBox="0 0 9 9"><image href="file:///no/such/inside.png" width="9" height="9"/></svg>'),
+    svgcut: (s, root) => area('', `<svg viewBox="0 0 9 9"><image href="file://${join(root, 'cut.png')}" width="9" height="9"/></svg>`)(s),
+    contenturl: ico(".ico::before { content: url('file:///no/such/icon.png'); }"),
+    borderimage: ico(".ico { width: 60px; height: 60px; border: 9px solid; border-image: url('file:///no/such/border.png') 9; }"),
+    mask: (s, root) => ico(`.ico { width: 60px; height: 60px; background: red; mask-image: url('file://${join(root, 'shot.png')}'); }`)(s),
+    unknownfont: ({ cover }) => addCss('.subtitle { font-family: "NoSuchFont-XYZ"; }')(cover),
+    twocards: ({ cover }) => cover.replace('</body>', '<div class="card"><h1 class="title">第二張</h1><span class="handle">@demo_handle</span></div></body>'),
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  for (const [name, pattern] of Object.entries(expected)) assert.match(parts[name] || '', pattern, `${name}\n${parts[name]}`);
+});
+
+test('ordinary variants of the same things are not blocked', { skip }, () => {
+  const cards = {
+    background: (s, root) => area(`background:url('file://${join(root, 'shot.png')}') center/contain no-repeat`)(s),
+    gradient: ({ cover }) => addCss('.card { background-image: linear-gradient(#fff, #eee); }')(cover),
+    innercard: ({ cover }) => cover.replace('<p class="subtitle">', '<div class="card" style="all:unset"></div><p class="subtitle">'),
+    hiddencard: ({ cover }) => cover.replace('</body>', '<div class="card" style="display:none"></div></body>'),
+    pseudotext: ico('.ico::before { content: "★ 重點"; }'),
+    symbols: ({ cover }) => cover.replace('今天就能開始', '「今天」就能開始……— ★●◆▲→✓※•①😀👍🏽1️⃣ é か\u3099 ㎡℃'),
+    spaces: ({ cover }) => cover.replace('今天就能開始', '今天\u3000就能\u00a0開始\u200b'),
+    drawing: area('', '<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'),
+    hiddentext: ({ cover }) => addBody('<p style="display:none">\uF0B7看不見的草稿\u{323AF}</p>')(cover),
+    svgphoto: (s, root) => area('', `<svg viewBox="0 0 160 90"><image href="file://${join(root, 'shot.png')}" width="160" height="90"/></svg>`)(s),
+    gradientmask: ico('.ico { width: 60px; height: 60px; background: #456; mask-image: linear-gradient(#000, transparent); }'),
+    favicon: ({ cover }) => cover.replace('</head>', '<link rel="icon" href="file:///no/such/favicon.png"></head>'),
+    missingcss: ({ cover }) => cover.replace('</head>', '<link rel="stylesheet" href="file:///no/such.css"></head>'),
+    firstline: ({ cover }) => addCss('.subtitle::first-letter { font-family: "Noto Sans TC"; }')(cover),
+  };
+  if (process.platform === 'darwin') {
+    // 蘋方的缺字框是空白：本來就看不見的字不能因此被當成缺字
+    cards.blankglyphs = ({ cover }) => addCss('.subtitle { font-family: "PingFang TC"; }')(cover.replace('今天就能開始', '今天 就能\u3000開始\u200b'));
+    cards.nestedfont = ({ cover }) => addCss('.h { font-family: Georgia; }')(cover.replace('今天就能開始', '今天就能開始 <span class="h">focus mode</span>'));
+    if (existsSync(join(process.env.HOME, 'Library', 'Fonts', 'LXGWWenKaiTC-Medium.ttf'))) {
+      cards.localizedname = ({ cover }) => addCss('.h { font-family: "LXGW WenKai TC"; font-weight: 500; }')(cover.replace('今天就能開始', '<span class="h">今天就能開始</span>'));
+    }
+  }
+  const { result, parts } = checkFolder(cards);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(Object.keys(parts).length, Object.keys(cards).length);
+  if (parts.localizedname) assert.match(parts.localizedname, /missing=無/);
+});
+
+test('an export never replaces a picture it did not make', { skip }, () => {
+  const { root, out } = setup();
+  const shot = readFileSync(join(root, 'shot.png'));
+  const fails = (pattern) => {
+    const result = run([out]);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, pattern);
+  };
+  try {
+    // 同名的圖正被另一張卡使用
+    const html = readFileSync(join(out, 'content-image.html'), 'utf8');
+    writeFileSync(join(out, 'cover.png'), shot);
+    writeFileSync(join(out, 'content-image.html'), html.replace(/src="[^"]*"/, `src="${join(out, 'cover.png')}"`));
+    fails(/匯出會寫成 cover\.png，但 content-image\.html 正在用這個檔當圖/);
+    assert.deepEqual(readFileSync(join(out, 'cover.png')), shot);
+    // 沒有卡片用，但不是這支工具匯出的
+    writeFileSync(join(out, 'content-image.html'), html);
+    fails(/已經有 cover\.png，不是這支工具匯出的/);
+    assert.deepEqual(readFileSync(join(out, 'cover.png')), shot);
+    assert.equal(existsSync(join(out, 'content-image.png')), false, '整批都不寫');
+    // 移走之後可以匯出，自己匯出的可以一直重跑
+    rmSync(join(out, 'cover.png'));
+    for (let i = 0; i < 2; i += 1) assert.equal(run([out]).status, 0);
+    assert.deepEqual(pngSize(join(out, 'cover.png')), [2160, 2700]);
+    // 讀不了的檔、寫不進去的資料夾：一句話說清楚，沒有錯誤堆疊
+    chmodSync(join(out, 'cover.png'), 0o000);
+    fails(/已經有 cover\.png，而且讀不了（EACCES）/);
+    chmodSync(join(out, 'cover.png'), 0o644);
+    chmodSync(out, 0o500);
+    const locked = run([out]);
+    chmodSync(out, 0o700);
+    assert.equal(locked.status, 2, locked.stdout + locked.stderr);
+    assert.match(locked.stderr, /沒有寫入 .* 的權限/);
+    assert.doesNotMatch(locked.stderr, /at .*\.mjs/);
+    assert.deepEqual(readdirSync(out).filter((name) => name.endsWith('.tmp')), []);
+    // 匯出後被改過，當成使用者的檔
+    const edited = Buffer.concat([readFileSync(join(out, 'cover.png')), Buffer.from('edited')]);
+    writeFileSync(join(out, 'cover.png'), edited);
+    fails(/已經有 cover\.png/);
+    assert.deepEqual(readFileSync(join(out, 'cover.png')), edited);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

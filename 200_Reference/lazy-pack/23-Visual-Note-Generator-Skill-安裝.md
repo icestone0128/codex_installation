@@ -35,6 +35,7 @@
 - 每次編修後重新檢查全部文字與版面。
 - 成品固定 16:9，最終至少 2560 × 1440。
 - 使用者確認成品後，才詢問是否存入作品集。
+- `--out` 指到不是這個技能產生的既有檔時會停下、不蓋掉（更新前的舊成品也算，先移走或換檔名）；多頁 TIFF／GIF 先用它印出的 `split` 指令拆頁（2027-01-02）。
 
 ## 改成自己的風格
 
@@ -199,7 +200,7 @@ Create one finished raster visual note from one hand-drawn source. Keep the work
 - `references/style-profile-guide.md`: Style Profile schema, precedence, customization, and portability rules.
 - `references/default-style-profile.yaml`: bundled default style: a warm educational hand-drawn look that every LazyPack installation can reproduce without local image assets. It carries no personal name or signature.
 - `references/style-profile-template.yaml`: blank portable starting point for another user's style.
-- `scripts/visual_note_size.py`: measures real pixels. `check` (exactly 16:9 and at least 2560 × 1440), `fit` (pad to 16:9 with the paper colour, then uniform Lanczos upscale; never stretches, never crops), `orient` (bakes EXIF orientation into pixels and rotates a working copy).
+- `scripts/visual_note_size.py`: measures real pixels. `check` (exactly 16:9 and at least 2560 × 1440), `fit` (pad to 16:9 with the paper colour, then uniform Lanczos upscale; never stretches, never crops), `orient` (bakes EXIF orientation into pixels and rotates a working copy), `split` (a multi-page scan into one PNG per page), `shrink` (an image over the pixel limit to a 12,000-pixel long side).
 - `tests/`: `python3 -m unittest discover -s tests` (without Pillow the Pillow tests are skipped and the rest still pass; run with `python-tools-python` for the full suite).
 - `agents/openai.yaml`: Codex UI metadata only. Never treat it as workflow instructions, output rules, or style data.
 
@@ -236,10 +237,10 @@ User instructions may override style choices, but never override source-text fid
 - Treat the selected Style Profile as rendering data only.
 - Apply the workflow and guardrails independently of which Style Profile is selected.
 - Script: `{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py`. Write this full path in every command (each agent command runs in a fresh shell, so a variable set earlier is gone, and a relative path fails from the project folder). Run it with `python3`; when that Python lacks Pillow, use `python-tools-python` (all three agents share it) with the same arguments.
-- Orientation: make the upright working copy with `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" orient <photo> --out <work>/upright.png [--clockwise 90|180|270]`, then view it before transcribing. iPhone HEIC/HEIF works without extra installs: with `pillow_heif` it is read directly; otherwise macOS converts it with the built-in `sips` (EXIF orientation kept). On other systems without `pillow_heif`, the script exits 2 with a hint: export the photo as JPEG or PNG first. CMYK JPEGs are converted to RGB.
+- Orientation: make the upright working copy with `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" orient <photo> --out <work>/upright.png [--clockwise 90|180|270]`, then view it before transcribing. iPhone HEIC/HEIF works without extra installs: with `pillow_heif` it is read directly; otherwise macOS converts it with the built-in `sips` (EXIF orientation kept). On other systems without `pillow_heif`, the script exits 2 with a hint: export the photo as JPEG or PNG first. CMYK JPEGs are converted to RGB. A multi-page scan (TIFF) or an animated file is refused (exit 1) with the `split` command to paste: run each page as its own note, because taking only page 1 would drop the rest silently.
 - Size: deliver exactly 16:9 and at least 2560 × 1440 pixels, measured by script, never by eye:
   1. Run `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" check <native output>`.
-  2. Not exactly 16:9, or smaller than 2560 × 1440 → `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" fit <native output> --out <final>.png` straight away (a Codex landscape image is usually 1672 × 941, before 2026-12 often 3:2; neither is exactly 16:9, so regenerating rarely helps and uploads the source again). It applies EXIF orientation, pads the short side with the source's own paper colour (transparent edges stay transparent) to the smallest exact 16:9 canvas, then upscales uniformly with Lanczos. Never stretch, never centre-crop (do not use `codex_image.py --size`, which crops), never resize width and height by different factors. If it warns about an uneven border, look at the result; when the seam shows, regenerate or ask the user.
+  2. Not exactly 16:9, or smaller than 2560 × 1440 → `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" fit <native output> --out <final>.png` straight away (a Codex landscape image is usually 1672 × 941, before 2026-12 often 3:2; neither is exactly 16:9, so regenerating rarely helps and uploads the source again). It applies EXIF orientation, pads the short side with the source's own paper colour (transparent edges stay transparent) to the smallest exact 16:9 canvas, then upscales uniformly with Lanczos. Never stretch, never centre-crop (do not use `codex_image.py --size`, which crops), never resize width and height by different factors. If it warns about an uneven border, look at the result; when the seam shows, regenerate or ask the user. If it warns that the upscale exceeded 4×, zoom in and check that lines and text are still sharp; regenerate or ask for a larger original when they are not.
   3. Only when `fit` refuses because padding would exceed 35% of the canvas (the source is too far from 16:9; no output file is written) → regenerate once with the same prompt and an explicit 16:9 landscape request, then `fit` again. Still refused → ask the user.
   4. Run `check` again on the exact file you will show, save, or hand off. Only `PASS` counts; act on the exit code table below.
 - `check` / `fit` exit codes (this table is the single source; the references point here):
@@ -247,12 +248,12 @@ User instructions may override style choices, but never override source-text fid
   | Exit | Line | Meaning | What to do |
   | :-- | :-- | :-- | :-- |
   | 0 | `PASS` | exactly 16:9, at least the minimum size, fully decoded, not blank | deliver |
-  | 1 | `FAIL` | wrong ratio or too small; blank (single colour, or under 0.05% of pixels visible at alpha ≥ 16); truncated or corrupt; animated or multi-page (GIF, APNG, WebP, TIFF); `fit` padding over 35% | ratio or size → `fit`; blank, corrupt or animated → regenerate (deliver one still PNG); padding over 35% → step 3 above |
-  | 2 | `ERROR` | file missing, bad arguments, `--out` is the source itself or a symlink loop, or a format this computer cannot read (for example HEIC with neither `pillow_heif` nor macOS `sips`) | fix the path or arguments (choose a new output name); export HEIC as JPEG or PNG and rerun |
-  | 3 | `UNVERIFIED` | this Python has no Pillow, so the pixels were never decoded | rerun with `python-tools-python`; never treat it as `PASS` |
+  | 1 | `FAIL` | wrong ratio or too small; blank (single colour, or under 0.05% of pixels visible at alpha ≥ 16); over the pixel limit, truncated or corrupt (`check` only); animated or multi-page (GIF, APNG, WebP, TIFF; `orient` too); `fit` padding over 35% | ratio or size → `fit`; over the limit → run the printed `shrink` command; blank or corrupt → regenerate; multi-page → run the printed `split` command; padding over 35% → step 3 above |
+  | 2 | `ERROR` | file missing, bad arguments, `--out` is the source itself, a symlink loop, a folder, a place without write permission, or an existing file this tool did not make (or that was edited since), an `--out` suffix other than `.png`/`.jpg`/`.jpeg`, a transparent image written to JPEG without `--background` (`orient` and `shrink`: use `.png`), or a format this computer cannot read (for example HEIC with neither `pillow_heif` nor macOS `sips`); for `fit` and `orient` also a source that is over the pixel limit (about 179 million pixels), truncated or corrupt, and a Python without Pillow | read the line: fix the path or arguments (choose a new output name); export HEIC as JPEG or PNG; run the printed `shrink` command for an oversized image; a corrupt native output → regenerate; no Pillow → `python-tools-python` |
+  | 3 | `UNVERIFIED` | `check` only: this Python has no Pillow, so the pixels were never decoded | rerun with `python-tools-python`; never treat it as `PASS` |
   | 4 | `TEST-ONLY` | `--min-width`/`--min-height` set below 2560 × 1440 | test runs only; never use for delivery. A stricter minimum (for example 3840 × 2160) is a normal check and can `PASS` |
 
-  With several files, `check` reports each one and exits with the most severe code: `FAIL` > `ERROR` > `UNVERIFIED` > `TEST-ONLY` > `PASS`. `fit` refuses a non-16:9 minimum (exit 2) and judges its own output with the same rules as `check`. `fit` and `orient` never overwrite the source: when `--out` is the source file itself, including a hard link, a symlink, or the same file spelled with different case or Unicode normalization (NFC/NFD), they print one `ERROR` line, exit 2 and write nothing. When `fit` fails (padding over 35%, blank or unreadable source), a stale file left at `--out` by an earlier run is moved to the Trash (renamed to `<name>.rejected` when there is no `trash` command) so a later `check` cannot pass it; the source is never touched.
+  With several files, `check` reports each one and exits with the most severe code: `FAIL` > `ERROR` > `UNVERIFIED` > `TEST-ONLY` > `PASS`. `fit` refuses a non-16:9 minimum (exit 2) and judges its own output with the same rules as `check`. `fit` and `orient` never overwrite the source: when `--out` is the source file itself, including a hard link, a symlink, or the same file spelled with different case or Unicode normalization (NFC/NFD), they print one `ERROR` line, exit 2 and write nothing. An existing file at `--out` is replaced only when this tool made it and nobody edited it since (its outputs carry a mark with a checksum); any other file is neither replaced nor moved: choose another name. Outputs made before the mark existed count as other files. An RGB colour profile travels with the image; CMYK and greyscale sources are converted to sRGB through theirs. The file format always follows the `--out` suffix (PNG, or JPEG when the user asked for one). When `fit` fails (padding over 35%, blank, multi-page or unreadable source), a stale file this tool left at `--out` in an earlier run is moved to the Trash (renamed to `<name>.rejected` when there is no `trash` command) so a later `check` cannot pass it; the source is never touched.
 - Output location: save working copies and the final PNG in the project's `100_Todo/projects/<task-name>/` (or the destination the user names), never only in an agent sandbox or a tool's default folder.
 
 ## Agent Execution Notes
@@ -685,7 +686,7 @@ Optional:
 - View the working copy and confirm that text reads naturally before continuing. If the working copy renders blank, black, or otherwise invalid, remake it with another image tool before transcription.
 - Use the upright working copy for all transcription, layout, and correction checks. Do not rely on the chat preview or memory of the original orientation.
 - Never overwrite the original source image.
-- Tool: `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" orient <photo> --out <work>/upright.png --clockwise 90` (0, 90, 180 or 270; EXIF orientation is applied first). It prints the new pixel size and refuses a blank or almost fully transparent result. HEIC, CMYK and the Pillow fallback are covered in `SKILL.md`〈Execution〉.
+- Tool: `python3 "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" orient <photo> --out <work>/upright.png --clockwise 90` (0, 90, 180 or 270; EXIF orientation is applied first). It prints the new pixel size and refuses a blank or almost fully transparent result. HEIC, CMYK, multi-page scans and the Pillow fallback are covered in `SKILL.md`〈Execution〉.
 
 ### 1. Build a Source Specification
 
@@ -749,7 +750,7 @@ The final image must be:
 
 - exactly 16:9;
 - at least 2560 × 1440 pixels;
-- PNG unless the user requests another format;
+- PNG unless the user requests another format (`fit --out <final>.jpg` writes a real JPEG; convert other formats from the PNG afterwards);
 - free of watermarks and unintended borders;
 - visually checked after any required upscaling.
 
@@ -796,9 +797,11 @@ cat > "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" <
 """visual-note-generator 的尺寸與方向工具：量實際像素，不靠看。
 
   check  <圖>...                 剛好 16:9（寬×9 = 高×16）且至少 2560×1440 才 PASS
-  fit    <圖> --out <新檔.png>   補成 16:9 再放大：不拉伸、不裁切
+  fit    <圖> --out <新檔.png>   補成 16:9 再放大：不拉伸、不裁切（--out 也可以是 .jpg）
   orient <圖> --out <新檔.png> [--clockwise 90|180|270]
                                  先把 EXIF 方向寫進像素，再順時針轉；輸出不帶 EXIF 方向
+  split  <多頁檔>                 拆成一頁一個 PNG（放在旁邊，檔名避開既有的檔）
+  shrink <太大的圖> [--out <新檔>]  長邊縮到 12000 以內，其餘子命令才讀得了
 
 fit 的做法（原生輸出不是 16:9 或太小時用；補邊超過 35% 才回頭重生）：
   1. 先套 EXIF 方向（和 check 一樣以顯示方向為準）；16-bit 灰階依亮度比例轉成 8-bit，CMYK 等轉成 RGB。
@@ -812,8 +815,13 @@ fit 的做法（原生輸出不是 16:9 或太小時用；補邊超過 35% 才�
 
 check 先讀尺寸，再完整解碼、套 EXIF 方向，擋空白（單一顏色、幾乎全透明）、截斷損毀檔與動態圖（多格 GIF／APNG／WebP）。
 空白的判斷：看得見（alpha ≥ 16）的像素不到 0.05% 算「幾乎全透明」；其餘透明圖分別壓到白底與黑底，兩種都只剩一種顏色才算「單一顏色」。
-多格／多頁檔（GIF、APNG、WebP、TIFF）一律拒絕，手機的 MPO 只取第一張。
+多格／多頁檔（GIF、APNG、WebP、TIFF）check、fit、orient 一律 FAIL 並印出 split 指令（只拿第一頁會讓後面的頁無聲消失）；手機的 MPO 只取第一張。
+超過 Pillow 像素上限（約 1.79 億像素）的圖說「太大」並印出 shrink 指令，不說損毀。
+輸出位置已經有檔案時，只取代這支工具自己產生、之後沒有被改過的檔（成品裡有標記和雜湊）；別的檔一律停下，不取代也不移走。
+色彩描述檔：RGB 的照原樣帶到成品；CMYK、灰階的照描述檔轉成 sRGB，不把不相符的描述檔留在 RGB 成品裡。
+--out 的副檔名要和寫出的格式一致：只收 .png、.jpg、.jpeg，其他先擋；JPEG 存不了透明，透明圖要給 --background。
 HEIC／HEIF：有 pillow_heif 就用它；沒有時 macOS 用系統的 sips 轉成暫存 PNG（EXIF 方向保留）；其他平台印提示、結束碼 2。
+AVIF 先用 Pillow 自己讀，讀不了才走同一條路。
 沒有 Pillow 就無法解碼：check 印 UNVERIFIED，**不會印 PASS**，要改用三 Agent 共用的 python-tools-python 重跑；fit、orient 同樣需要 Pillow。
 
 結束碼：0 PASS、1 FAIL、2 參數或讀檔錯誤（ERROR）、3 UNVERIFIED（沒有 Pillow）、4 TEST-ONLY（用了比預設寬鬆的最小尺寸）。
@@ -826,14 +834,19 @@ from __future__ import annotations
 
 import argparse
 import errno
+import hashlib
+import io
 import math
 import os
+import shlex
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import unicodedata
+import warnings
+import zlib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -843,10 +856,16 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MIN_OPAQUE_ALPHA = 16       # alpha 低於這個值幾乎看不見
 MIN_VISIBLE_RATIO = 0.0005  # 看得見的像素占比低於 0.05% 視為空白（透明底的稀疏線稿約 0.5%～1%，不能被擋）
 MAX_PAD_RATIO = 0.35  # fit 補邊面積占輸出畫布的比例上限
+MAX_UPSCALE = 4  # fit 放大超過這個倍數就提醒畫質（不擋）
+OUT_FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}
 MULTI_FRAME_OK = ("MPO",)  # 手機的多圖 JPEG 只取第一張，不算動態圖；其他格式有多格／多頁（GIF、APNG、WebP、TIFF…）一律拒絕
 HEIF_BRANDS = (b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1", b"avif", b"avis")
-HEIF_HINT = ("HEIC／HEIF 照片讀不了：這個 Python 沒有 pillow_heif，這台電腦也沒有 macOS 的 sips。"
+HEIF_HINT = ("{kind} 照片讀不了：這個 Python 讀不了這個格式，這台電腦也沒有 macOS 的 sips。"
              "請先在手機或相片 App 把它匯出成 JPEG 或 PNG，再對匯出的檔案重跑")
+SHRINK_SIDE = 12000             # shrink 後的長邊；12000×12000 仍在 Pillow 上限內
+SHRINK_LIMIT = 1_000_000_000    # 再大就不讀了（解開約要 3 GB 記憶體）
+OWN_MARK = b"visual_note_size.py sha256="  # 成品裡的標記：後面接「去掉標記後整個檔」的雜湊
+PIXEL_LIMIT_TEXT = "約 1.79 億"  # Pillow 的上限：MAX_IMAGE_PIXELS 的兩倍
 BLANK_TRANSPARENT = "幾乎全透明：看得見（alpha ≥ 16）的像素不到 0.05%，等於一張空白"
 BLANK_SINGLE = "整張圖是單一顏色（空白或全黑）"
 SEVERITY = {0: 0, 4: 1, 3: 2, 2: 3, 1: 4}  # 結束碼 → 嚴重度：FAIL > ERROR > UNVERIFIED > TEST-ONLY > PASS
@@ -860,6 +879,34 @@ for _stream in (sys.stdout, sys.stderr):
 
 class ImageOpenError(ValueError):
     """讀不了這個格式，訊息已經是給使用者看的處理方式。"""
+
+
+class MultiFrameError(ImageOpenError):
+    """多頁檔或動態圖：不是讀不了，是不能只拿第一頁。結束碼 1（FAIL）。"""
+
+
+def multi_frame_problem(image, path: Path, also_ok: tuple[str, ...] = ()) -> str | None:
+    """多格／多頁就回傳說明與拆頁指令，單張回傳 None。"""
+    frames = getattr(image, "n_frames", 1)
+    if image.format in MULTI_FRAME_OK + also_ok or frames <= 1:
+        return None
+    return (f"是動態圖或多頁檔（{image.format}，{frames} 格）：只收單張靜態圖，只拿第一頁會漏掉後面的內容。"
+            f"先用下面這行拆成單頁 PNG，再一頁一頁跑：\n  {own_command('split', path)}\n")
+
+
+def own_command(name: str, path: Path) -> str:
+    """印給使用者貼上的指令：同一支腳本的子命令，用現在這個讀得了圖的 Python。"""
+    python = "python-tools-python" if shutil.which("python-tools-python") else sys.executable
+    return " ".join(shlex.quote(part) for part in (python, str(Path(__file__).resolve()), name, str(path)))
+
+
+def _is_too_large(error: BaseException) -> bool:
+    return type(error).__name__ == "DecompressionBombError"
+
+
+def too_large_problem(path: Path) -> str:
+    return (f"圖太大：超過{PIXEL_LIMIT_TEXT}像素的處理上限，檔案本身不一定有問題。"
+            f"先用下面這行縮小（長邊 {SHRINK_SIDE}），再對縮小後的檔重跑：\n  {own_command('shrink', path)}\n")
 
 
 def _jpeg_size(data: bytes) -> tuple[int, int] | None:
@@ -886,6 +933,11 @@ def is_heif(path: Path) -> bool:
     return head[4:8] == b"ftyp" and head[8:12] in HEIF_BRANDS
 
 
+def _is_avif(path: Path) -> bool:
+    with open(path, "rb") as handle:
+        return handle.read(12)[8:12] in (b"avif", b"avis")
+
+
 def _register_heif() -> bool:
     """有 pillow_heif 就讓 Pillow 直接讀 HEIC；沒有不安裝，改走 sips。"""
     try:
@@ -896,20 +948,32 @@ def _register_heif() -> bool:
     return True
 
 
+def _pillow_opens(path: Path) -> bool:
+    """這個 Pillow 自己認不認得這個格式（太大不算不認得）。"""
+    from PIL import Image
+    try:
+        with Image.open(path):
+            return True
+    except Exception as error:
+        return _is_too_large(error)
+
+
 @contextmanager
 def open_image(path: Path):
     """用 Pillow 開圖。HEIC／HEIF 沒有 pillow_heif 時，macOS 用系統 sips 轉成暫存 PNG 再開（EXIF 方向會保留）。"""
     from PIL import Image
-    if is_heif(path) and not _register_heif():
+    warnings.simplefilter("ignore", Image.DecompressionBombWarning)  # 超過上限才擋；接近上限不用多印英文警告
+    if is_heif(path) and not _register_heif() and not (_is_avif(path) and _pillow_opens(path)):
+        kind = "AVIF" if _is_avif(path) else "HEIC／HEIF"
         sips = shutil.which("sips") if sys.platform == "darwin" else None
         if not sips:
-            raise ImageOpenError(HEIF_HINT)
+            raise ImageOpenError(HEIF_HINT.format(kind=kind))
         with tempfile.TemporaryDirectory() as tmp:
             png = Path(tmp) / "converted.png"
             done = subprocess.run([sips, "-s", "format", "png", str(path), "--out", str(png)],
                                   capture_output=True, text=True)
             if done.returncode != 0 or not png.is_file():
-                raise ImageOpenError(f"HEIC／HEIF 用 sips 轉 PNG 失敗（結束碼 {done.returncode}）：檔案可能損毀；"
+                raise ImageOpenError(f"{kind} 用 sips 轉 PNG 失敗（結束碼 {done.returncode}）：檔案可能損毀；"
                                      "請在相片 App 匯出成 JPEG 或 PNG 再重跑")
             with Image.open(png) as image:
                 yield image
@@ -931,8 +995,13 @@ def read_size(path: Path) -> tuple[int, int]:
         import PIL  # noqa: F401
     except ImportError as error:
         raise ValueError("不是 PNG／JPEG，且這個 Python 沒有 Pillow；改用 python-tools-python 執行") from error
-    with open_image(path) as image:
-        return image.size
+    try:
+        with open_image(path) as image:
+            return image.size
+    except Exception as error:
+        if _is_too_large(error):
+            raise ValueError(too_large_problem(path)) from error
+        raise
 
 
 def blank_reason(image) -> str | None:
@@ -969,14 +1038,16 @@ def decode_check(path: Path) -> tuple[tuple[int, int] | None, list[str]]:
         return None, []
     try:
         with open_image(path) as opened:
-            frames = getattr(opened, "n_frames", 1)
-            if opened.format not in MULTI_FRAME_OK and frames > 1:
-                return None, [f"是動態圖或多頁檔（{opened.format}，{frames} 格）：只收單張靜態圖，請另存成單張 PNG 再驗"]
+            problem = multi_frame_problem(opened, path)
+            if problem:
+                return None, [problem]
             image = ImageOps.exif_transpose(opened)
             image.load()
     except ImageOpenError as error:
         return None, [str(error)]
-    except Exception as error:  # 截斷、損毀、偽造檔頭
+    except Exception as error:  # 太大，或截斷、損毀、偽造檔頭
+        if _is_too_large(error):
+            return None, [too_large_problem(path)]
         return None, [f"檔案無法完整解碼（{type(error).__name__}）：截斷或損毀"]
     reason = blank_reason(image)
     return image.size, [reason] if reason else []
@@ -1062,10 +1133,30 @@ def to_working_mode(image):
     if has_alpha(image):  # 含 RGB／灰階的色鍵透明：不先轉 RGBA，透明色會在存檔時丟掉、補邊變黑
         return image.convert("RGBA"), note
     if image.mode != "RGB":
+        image, by_profile = _to_rgb(image)
         if mode not in ("L", "1", "P", "I", "F") and not mode.startswith("I;16"):
-            note = f"{mode} 色彩模式轉成 RGB"
-        image = image.convert("RGB")
+            note = f"{mode} 色彩模式轉成 RGB" + ("（照內嵌的色彩描述檔）" if by_profile else "")
     return image, note
+
+
+def _to_rgb(image):
+    """CMYK、灰階等轉 RGB。帶描述檔的照描述檔轉成 sRGB；描述檔只適用原本的色彩模式，不能留在 RGB 成品裡。
+    調色盤圖的描述檔本來就是 RGB 的，保留。回傳（新圖, 有沒有用到描述檔）。"""
+    profile = image.info.get("icc_profile")
+    if not profile or image.mode == "P":
+        return image.convert("RGB"), False
+    result = None
+    try:
+        from PIL import ImageCms
+        source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        result = ImageCms.profileToProfile(image, source, ImageCms.createProfile("sRGB"), outputMode="RGB")
+    except Exception:  # 描述檔壞了、和圖不合，或這個 Pillow 沒有色彩管理：照一般方式轉
+        pass
+    by_profile = result is not None
+    if result is None:
+        result = image.convert("RGB")
+    result.info.pop("icc_profile", None)
+    return result, by_profile
 
 
 def border_color(image, ring: int = 2) -> tuple[tuple[int, ...], float]:
@@ -1110,6 +1201,9 @@ def _load_upright(src: Path, ImageOps):
     """開圖並把 EXIF 方向寫進像素。回傳（圖, 檔頭尺寸, EXIF 方向）；讀不了時丟 ImageOpenError。"""
     try:
         with open_image(src) as opened:
+            problem = multi_frame_problem(opened, src, also_ok=("PSD",))  # PSD 的「格」是圖層，開出來已是合併後的整張
+            if problem:
+                raise MultiFrameError(f"{src.name} {problem}")
             raw_size = opened.size
             orientation = opened.getexif().get(0x0112, 1)
             image = ImageOps.exif_transpose(opened)
@@ -1117,6 +1211,10 @@ def _load_upright(src: Path, ImageOps):
     except ImageOpenError:
         raise
     except Exception as error:
+        if _is_too_large(error):
+            raise ImageOpenError(f"{src.name} {too_large_problem(src)}") from error
+        if isinstance(error, PermissionError):
+            raise ImageOpenError(f"沒有讀取 {src} 的權限") from error
         raise ImageOpenError(f"讀不出 {src.name}（{type(error).__name__}）：不是支援的圖片格式，或檔案截斷、損毀") from error
     return image, raw_size, orientation
 
@@ -1200,7 +1298,7 @@ def path_problem(path: Path) -> str | None:
     Python 3.12 的 resolve() 遇到迴圈丟 RuntimeError、新版丟 OSError，這裡先用 os.stat 一次問清楚。"""
     try:
         os.stat(path)
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
     except OSError as error:
         if error.errno == errno.ELOOP:
@@ -1239,12 +1337,112 @@ def _trash_command() -> list[str] | None:
     return [found] if found else None
 
 
+def _jpeg_comment_at(data: bytes) -> int:
+    """JPEG 放註解段的位置：開頭的 APP 段之後。"""
+    at = 2
+    while at + 4 <= len(data) and data[at] == 0xFF and 0xE0 <= data[at + 1] <= 0xEF:
+        at += 2 + struct.unpack(">H", data[at + 2:at + 4])[0]
+    return at
+
+
+def _mark_span(data: bytes) -> tuple[int, int, bytes] | None:
+    """檔案裡的標記：（起點, 終點, 記下的雜湊）；沒有就回傳 None。"""
+    if data.startswith(PNG_SIGNATURE):
+        at, head, tail = 33, 8 + len(b"Software\0"), 4   # IHDR 固定在前 33 個位元組；長度＋類型＋關鍵字、CRC
+        is_mark = data[at + 4:at + head] == b"tEXtSoftware\0"
+        length = struct.unpack(">I", data[at:at + 4])[0] + 12 if is_mark else 0
+    elif data[:2] == b"\xff\xd8":
+        at, head, tail = _jpeg_comment_at(data), 4, 0
+        is_mark = data[at:at + 2] == b"\xff\xfe"
+        length = struct.unpack(">H", data[at + 2:at + 4])[0] + 2 if is_mark else 0
+    else:
+        return None
+    text = data[at + head:at + length - tail]
+    return (at, at + length, text[len(OWN_MARK):]) if is_mark and text.startswith(OWN_MARK) else None
+
+
+def strip_mark(data: bytes) -> bytes:
+    span = _mark_span(data)
+    return data[:span[0]] + data[span[1]:] if span else data
+
+
+def add_mark(data: bytes) -> bytes:
+    data = strip_mark(data)
+    text = OWN_MARK + hashlib.sha256(data).hexdigest().encode()
+    if data.startswith(PNG_SIGNATURE):
+        body = b"tEXtSoftware\0" + text
+        return data[:33] + struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body)) + data[33:]
+    at = _jpeg_comment_at(data)
+    return data[:at] + b"\xff\xfe" + struct.pack(">H", len(text) + 2) + text + data[at:]
+
+
+def is_own_output(path: Path) -> bool:
+    """這支工具產生、之後沒有被改過的檔：標記裡的雜湊和內容對得上。讀不了就當成不是。"""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    span = _mark_span(data)
+    return span is not None and hashlib.sha256(strip_mark(data)).hexdigest().encode() == span[2]
+
+
+def is_foreign(out: Path) -> bool:
+    """那裡已經有檔案，而且不是這支工具產生的（或產生後改過）。"""
+    return out.exists() and not is_own_output(out)
+
+
+def output_problem(out: Path, src: Path) -> str | None:
+    """輸出位置能不能寫：是資料夾、沒有權限、已經有不是自己產生的檔，都先擋下，什麼都不動。"""
+    if out.is_dir():
+        return f"{out} 是資料夾：--out 要給檔名，例如 {out / (src.stem + '-out.png')}"
+    if is_foreign(out):
+        return (f"{out} 已經有別的檔，不是這支工具產生的，或產生後改過：不會取代也不會移走它，請換一個檔名"
+                "（舊版工具產生的成品沒有標記，也會停在這裡：確定不要了就先移到垃圾桶）")
+    folder = out.parent
+    while not folder.exists() and folder != folder.parent:
+        folder = folder.parent
+    if not folder.is_dir():
+        return f"{folder} 不是資料夾，沒辦法在裡面建立 {out.name}"
+    if not os.access(folder, os.W_OK | os.X_OK):
+        return f"沒有寫入 {folder} 的權限：換一個資料夾，或改成寫得進去的位置"
+    return None
+
+
+class OutputError(Exception):
+    """寫檔失敗，訊息已經是給使用者看的。"""
+
+
+def write_bytes(data: bytes, out: Path) -> None:
+    """先寫到旁邊的暫存檔再換過去：寫到一半失敗時，原本的檔還在。"""
+    target = Path(os.path.realpath(out))
+    temp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp.write_bytes(add_mark(data))
+        if is_foreign(target):  # 開頭查過；算圖途中才出現的檔也不能蓋掉
+            temp.unlink()
+            raise OutputError(f"{out} 在處理途中出現了別的檔，不會取代它：請換一個檔名重跑；沒有寫出檔案")
+        os.replace(temp, target)
+    except OSError as error:
+        temp.unlink(missing_ok=True)
+        raise OutputError(f"寫不進 {out}（{error.strerror or type(error).__name__}）；沒有寫出檔案") from error
+
+
+def free_path(path: Path) -> Path:
+    """還沒有人用的檔名：已經有就在後面加 -2、-3…"""
+    n, candidate = 2, path
+    while candidate.exists() or candidate.is_symlink():
+        candidate = path.with_name(f"{path.stem}-{n}{path.suffix}")
+        n += 1
+    return candidate
+
+
 def discard_stale_output(out: Path, src: Path) -> str:
-    """fit 失敗時，輸出路徑上若有上一輪留下的舊檔就移走，否則之後 check 會對舊檔 PASS。
+    """fit 失敗時，輸出路徑上若有上一輪留下的舊檔就移走，否則之後 check 會對舊檔 PASS。只動這支工具自己產生的檔。
     先用 trash 移到垃圾桶；沒有 trash 或失敗時改名成 <檔名>.rejected。絕不動原圖。回傳要印給使用者的說明。"""
     if not out.exists() and not out.is_symlink():
         return "沒有寫出任何輸出檔。"
-    if same_file(out, src) or not out.is_file():
+    if same_file(out, src) or not out.is_file() or not is_own_output(out):
         return f"沒有寫出新的輸出檔；注意：{out} 原本就存在而且沒動，不要拿它交付。"
     command = _trash_command()
     if command:
@@ -1264,6 +1462,26 @@ def discard_stale_output(out: Path, src: Path) -> str:
     return f"沒有寫出新的輸出檔；輸出路徑上一輪的舊檔已改名成 {rejected.name}（沒有 trash 指令），免得 check 誤把它當成這次的成品。"
 
 
+def hex_color(code: str) -> tuple[int, int, int]:
+    code = code.lstrip("#")
+    return int(code[0:2], 16), int(code[2:4], 16), int(code[4:6], 16)
+
+
+def save_as(image, out: Path, profile: bytes | None = None) -> None:
+    """照副檔名存檔，格式和副檔名一定一致（副檔名在 main 先檢查過）。profile：來源的 RGB 色彩描述檔。"""
+    buffer = io.BytesIO()
+    extra = {"icc_profile": profile}
+    if OUT_FORMATS[out.suffix.lower()] == "JPEG":
+        image.convert("RGB").save(buffer, "JPEG", quality=95, subsampling=0, **extra)
+    else:
+        image.save(buffer, "PNG", **extra)
+    write_bytes(buffer.getvalue(), out)
+
+
+def _has_transparency(image) -> bool:
+    return image.mode == "RGBA" and image.getchannel("A").getextrema()[0] < 255
+
+
 def cmd_fit(args) -> int:
     Image, ImageOps = _require_pillow()
     src, out = args.image, args.out
@@ -1275,6 +1493,9 @@ def cmd_fit(args) -> int:
         return 2
     try:
         image, raw_size, orientation = _load_upright(src, ImageOps)
+    except MultiFrameError as error:
+        print(f"FAIL {error}{discard_stale_output(out, src)}")
+        return 1
     except ImageOpenError as error:
         print(f"ERROR {error}；{discard_stale_output(out, src)}", file=sys.stderr)
         return 2
@@ -1282,6 +1503,7 @@ def cmd_fit(args) -> int:
     if orientation != 1:
         steps.append(f"已套 EXIF 方向 {orientation}：檔頭 {raw_size[0]}×{raw_size[1]} → 顯示 {image.size[0]}×{image.size[1]}，以顯示方向補邊")
     image, note = to_working_mode(image)
+    profile = image.info.get("icc_profile")
     if note:
         steps.append(note)
     width, height = image.size
@@ -1302,9 +1524,8 @@ def cmd_fit(args) -> int:
             if uniform < 0.8:
                 steps.append("警告：邊緣顏色不一致，補邊可能看得出接縫；交付前要看圖，必要時回頭重生")
         else:
-            hexcode = args.background.lstrip("#")
-            color = tuple(int(hexcode[i:i + 2], 16) for i in (0, 2, 4))
-            steps.append(f"補邊色＝指定的 #{hexcode}")
+            color = hex_color(args.background)
+            steps.append(f"補邊色＝指定的 #{args.background.lstrip('#')}")
         image, fill = match_fill(image, color)
         canvas = Image.new(image.mode, (canvas_w, canvas_h), fill)
         left, top = (canvas_w - width) // 2, (canvas_h - height) // 2
@@ -1314,24 +1535,30 @@ def cmd_fit(args) -> int:
     if width < args.min_width or height < args.min_height:
         image = image.resize((args.min_width, args.min_height), Image.LANCZOS)
         steps.append(f"等比 Lanczos 放大：{width}×{height} → {args.min_width}×{args.min_height}")
+        if args.min_width / width > MAX_UPSCALE:
+            steps.append(f"提醒：放大了 {args.min_width / width:.1f} 倍（超過 {MAX_UPSCALE} 倍），線條和字會糊；"
+                         "交付前放大看字清不清楚，能重生或重拍就用較大的原圖")
+    if OUT_FORMATS[out.suffix.lower()] == "JPEG" and _has_transparency(image):
+        if args.background == "auto":
+            print(f"ERROR JPEG 存不了透明背景：要 JPEG 就加 --background '#ffffff' 指定底色，要保留透明就把 --out 改成 .png；沒有做任何事。", file=sys.stderr)
+            return 2
+        image = Image.alpha_composite(Image.new("RGBA", image.size, hex_color(args.background) + (255,)), image)
+        steps.append(f"JPEG 沒有透明：壓到指定的底色 {args.background}")
     reason = blank_reason(image)  # 和補邊超過 35% 一樣：寫檔前就擋下，不留一張會被 check 判 FAIL 的成品
     if reason:
         for step in steps:
             print(step)
         print(f"FAIL {src.name}：{reason}；請重生或換來源圖。" + discard_stale_output(out, src))
         return 1
-    out.parent.mkdir(parents=True, exist_ok=True)
-    if not steps and src.suffix.lower() == ".png":
-        try:
-            shutil.copyfile(src, out)
-        except shutil.SameFileError:  # 開頭已擋；這裡再保險一次，不出 traceback
-            print(f"ERROR 輸出 {out} 就是原圖：不能覆寫原圖，請另存新檔名；沒有做任何事。", file=sys.stderr)
-            return 2
+    original = src.read_bytes()
+    out_format = OUT_FORMATS[out.suffix.lower()]
+    if not steps and original.startswith(PNG_SIGNATURE) and out_format == "PNG":  # 看內容不看副檔名：副檔名寫 .png 的 JPEG 不能照抄
+        write_bytes(original, out)
         steps.append("原圖已是 16:9 且夠大，直接另存")
     else:
         if not steps:
-            steps.append("原圖已是 16:9 且夠大，轉存成 PNG")
-        image.save(out, "PNG")
+            steps.append(f"原圖已是 16:9 且夠大，轉存成 {out_format}")
+        save_as(image, out, profile)
     for step in steps:
         print(step)
     # 和 check 同一套判斷：完整解碼、空白、尺寸
@@ -1356,6 +1583,9 @@ def cmd_orient(args) -> int:
         return 2
     try:
         image, raw_size, exif_orientation = _load_upright(src, ImageOps)
+    except MultiFrameError as error:
+        print(f"FAIL {error}沒有寫出工作複本。")
+        return 1
     except ImageOpenError as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2
@@ -1363,11 +1593,13 @@ def cmd_orient(args) -> int:
     if turns[args.clockwise] is not None:
         image = image.transpose(turns[args.clockwise])
     image, note = to_working_mode(image)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    image.save(out, "PNG")
+    if OUT_FORMATS[out.suffix.lower()] == "JPEG" and _has_transparency(image):
+        print("ERROR JPEG 存不了透明背景：工作複本的 --out 請改成 .png；沒有做任何事。", file=sys.stderr)
+        return 2
+    save_as(image, out, image.info.get("icc_profile"))
     print(f"原始像素 {raw_size[0]}×{raw_size[1]}，EXIF 方向 {exif_orientation}；已寫進像素並順時針轉 {args.clockwise}°")
     if note:
-        print(f"{note}（PNG 存得下、生圖工具讀得了）")
+        print(f"{note}（存得下、生圖工具讀得了）")
     print(f"工作複本 {out.name}：{image.size[0]}×{image.size[1]}（不帶 EXIF 方向）")
     reason = blank_reason(image)
     if reason == BLANK_TRANSPARENT:
@@ -1378,6 +1610,87 @@ def cmd_orient(args) -> int:
         print("警告：工作複本是單一顏色（空白或全黑），不能拿來轉寫；換工具重做")
         return 1
     print("下一步：打開工作複本確認文字是正的，再開始轉寫")
+    return 0
+
+
+def cmd_split(args) -> int:
+    """多頁檔拆成一頁一個 PNG。每頁先套 EXIF 方向，再照 fit／orient 同一套規則轉色彩（16-bit 不會變全白）。"""
+    _, ImageOps = _require_pillow()
+    src = args.image
+    try:
+        with open_image(src) as opened:
+            frames = getattr(opened, "n_frames", 1)
+            if frames <= 1:
+                print(f"{src.name} 只有一頁，不用拆；直接跑 orient 或 fit。")
+                return 0
+            folder = args.out_dir or src.parent
+            blocker = next((part for part in (folder, *folder.parents) if part.exists()), folder)
+            if blocker.exists() and not blocker.is_dir():
+                print(f"ERROR --out-dir {folder} 放不了檔案：{blocker} 是檔案，不是資料夾；請換一個位置；沒有做任何事。", file=sys.stderr)
+                return 2
+            for i in range(1, frames + 1):  # 先把每一頁都讀過，才不會寫了一半才發現後面壞掉
+                try:
+                    opened.seek(i - 1)
+                    opened.load()
+                except Exception as error:
+                    if _is_too_large(error):
+                        raise
+                    print(f"ERROR {src.name} 第 {i} 頁讀不出來（共 {frames} 頁，{type(error).__name__}）：檔案可能截斷、損毀，"
+                          "請重新掃描或重新匯出；一頁都沒有寫出。", file=sys.stderr)
+                    return 2
+            n, stem = 2, f"{src.stem}-page"
+            while any((folder / f"{stem}{i}.png").exists() for i in range(1, frames + 1)):
+                stem, n = f"{src.stem}-{n}-page", n + 1
+            for i in range(1, frames + 1):
+                opened.seek(i - 1)
+                page, _ = to_working_mode(ImageOps.exif_transpose(opened.copy()))
+                save_as(page, folder / f"{stem}{i}.png", page.info.get("icc_profile"))
+                print(f"第 {i} 頁 → {folder / f'{stem}{i}.png'}（{page.size[0]}×{page.size[1]}）")
+    except (ImageOpenError, OutputError) as error:
+        print(f"ERROR {error}", file=sys.stderr)
+        return 2
+    except Exception as error:
+        print(f"ERROR 拆不了 {src.name}（{type(error).__name__}）：檔案可能截斷、損毀" if not _is_too_large(error)
+              else f"ERROR {src.name} 每一頁都太大，請先用看圖軟體另存較小的尺寸", file=sys.stderr)
+        return 2
+    print(f"共 {frames} 頁，原檔沒動。下一步：一頁一頁跑 orient。")
+    return 0
+
+
+def cmd_shrink(args) -> int:
+    """太大的圖縮到長邊 SHRINK_SIDE：只在這裡放寬 Pillow 的像素上限。"""
+    Image, ImageOps = _require_pillow()
+    src = args.image
+    before = Image.MAX_IMAGE_PIXELS
+    Image.MAX_IMAGE_PIXELS = None
+    try:
+        with open_image(src) as opened:
+            problem = multi_frame_problem(opened, src, also_ok=("PSD",))
+            if problem:
+                print(f"FAIL {src.name} {problem}沒有寫出任何檔。")
+                return 1
+            if opened.size[0] * opened.size[1] > SHRINK_LIMIT:
+                print(f"ERROR {src.name} {opened.size[0]}×{opened.size[1]} 超過 10 億像素，請用看圖軟體另存較小的尺寸", file=sys.stderr)
+                return 2
+            size = opened.size
+            opened.draft(None, (SHRINK_SIDE, SHRINK_SIDE))  # JPEG 可以直接讀成一半大小，省記憶體；其他格式沒作用
+            image, _ = to_working_mode(ImageOps.exif_transpose(opened))
+            profile = image.info.get("icc_profile")
+            image.thumbnail((SHRINK_SIDE, SHRINK_SIDE), Image.LANCZOS)
+        if args.out and OUT_FORMATS[args.out.suffix.lower()] == "JPEG" and _has_transparency(image):
+            print("ERROR JPEG 存不了透明背景，硬存會變黑：把 --out 改成 .png，或不給 --out（會自動存成 PNG）；沒有做任何事。", file=sys.stderr)
+            return 2
+        out = args.out or free_path(src.with_name(f"{src.stem}-small{'.png' if _has_transparency(image) else '.jpg'}"))
+        save_as(image, out, profile)
+    except (ImageOpenError, OutputError) as error:
+        print(f"ERROR {error}", file=sys.stderr)
+        return 2
+    except Exception as error:
+        print(f"ERROR 讀不出 {src.name}（{type(error).__name__}）：不是支援的圖片格式，或檔案截斷、損毀", file=sys.stderr)
+        return 2
+    finally:
+        Image.MAX_IMAGE_PIXELS = before
+    print(f"{size[0]}×{size[1]} → {image.size[0]}×{image.size[1]}：{out}（原檔沒動）")
     return 0
 
 
@@ -1402,6 +1715,12 @@ def build_parser() -> argparse.ArgumentParser:
     orient.add_argument("image", type=Path)
     orient.add_argument("--out", type=Path, required=True)
     orient.add_argument("--clockwise", type=int, choices=(0, 90, 180, 270), default=0)
+    split = sub.add_parser("split", help="多頁 TIFF、動態圖拆成一頁一個 PNG，不蓋既有的檔")
+    split.add_argument("image", type=Path)
+    split.add_argument("--out-dir", type=Path, help="放到哪個資料夾；預設在原檔旁邊")
+    shrink = sub.add_parser("shrink", help=f"太大的圖縮到長邊 {SHRINK_SIDE} 以內")
+    shrink.add_argument("image", type=Path)
+    shrink.add_argument("--out", type=Path, help="預設是原檔旁邊的 <檔名>-small，避開既有的檔")
     for p in (check, fit):
         p.add_argument("--min-width", type=int, default=MIN_W, help="比預設寬鬆只給測試用（TEST-ONLY）；更嚴可以")
         p.add_argument("--min-height", type=int, default=MIN_H, help="比預設寬鬆只給測試用（TEST-ONLY）；更嚴可以")
@@ -1420,12 +1739,27 @@ def main(argv: list[str] | None = None) -> int:
         if problem:
             print(f"ERROR {problem}", file=sys.stderr)
             return 2
-    if hasattr(args, "out"):
+    if getattr(args, "out", None) is not None:
         problem = path_problem(args.out)
         if problem:
             print(f"ERROR 輸出路徑 {problem}；沒有做任何事。", file=sys.stderr)
             return 2
-    return {"check": cmd_check, "fit": cmd_fit, "orient": cmd_orient}[args.cmd](args)
+        if args.out.suffix.lower() not in OUT_FORMATS:
+            print(f"ERROR --out 的副檔名只能是 {'、'.join(OUT_FORMATS)}（收到 {args.out.name}）：要其他格式請先存 .png 再另外轉檔；沒有做任何事。", file=sys.stderr)
+            return 2
+        if not same_file(args.out, args.image):  # fit、orient 對「輸出就是原圖」各有自己的說明
+            problem = output_problem(args.out, args.image)
+        elif args.cmd == "shrink":
+            problem = f"輸出 {args.out} 就是原圖：不能覆寫原圖，請另存新檔名"
+        if problem:
+            print(f"ERROR {problem}；沒有做任何事。", file=sys.stderr)
+            return 2
+    commands = {"check": cmd_check, "fit": cmd_fit, "orient": cmd_orient, "split": cmd_split, "shrink": cmd_shrink}
+    try:
+        return commands[args.cmd](args)
+    except OutputError as error:
+        print(f"ERROR {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
@@ -1445,6 +1779,7 @@ from __future__ import annotations
 
 import io
 import os
+import shlex
 import shutil
 import struct
 import subprocess
@@ -1926,7 +2261,9 @@ class FitAndOrientTests(_Tmp):
         stale = self.tmp / name
         good = Image.new("RGB", (2560, 1440), (250, 244, 230))
         good.paste((20, 20, 20), (100, 100, 900, 300))
-        good.save(stale)
+        source = self.tmp / f"source-of-{name}"
+        good.save(source)
+        self.assertEqual(run("fit", str(source), "--out", str(stale))[0], 0)  # 上一輪由這支工具產生
         self.assertEqual(run("check", str(stale))[0], 0)
         return stale
 
@@ -2282,6 +2619,392 @@ class NoPillowSuiteTests(unittest.TestCase):
         done = subprocess.run([sys.executable, "-c", code, str(SKILL / "tests")], cwd=str(SKILL), capture_output=True,
                               text=True, encoding="utf-8", env={**os.environ, "VNS_NO_PIL_SUBRUN": "1"})
         self.assertEqual(done.returncode, 0, done.stderr[-3000:])
+
+
+@needs_pil
+class SourceAndOutputTests(_Tmp):
+    """多頁檔、輸出副檔名、像素上限、放大倍數。"""
+
+    def note(self, width=1672, height=941, color=(247, 241, 227)):
+        image = Image.new("RGB", (width, height), color)
+        ImageDraw.Draw(image).ellipse((width * .3, height * .3, width * .6, height * .7), outline=(180, 60, 40), width=max(1, height // 100))
+        return image
+
+    def run_printed(self, text: str, name: str) -> str:
+        """把工具印出來要使用者貼上的那一行真的跑一次（換成現在這個 Python）。"""
+        line = next(line for line in text.splitlines() if f" {name} " in line and str(SCRIPT) in line)
+        done = subprocess.run([sys.executable, *shlex.split(line)[1:]], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
+
+    def test_fit_and_orient_refuse_multi_page_and_animated_sources(self):
+        pages = [self.note(), self.note(color=(255, 255, 255)), self.note(color=(200, 220, 240))]
+        for name in ("筆記 掃描.tif", "anim.png", "anim.gif", "anim.webp"):
+            src = self.tmp / name
+            pages[0].save(src, save_all=True, append_images=pages[1:])
+            for command in ("fit", "orient"):
+                out = self.tmp / "out.png"
+                code, text = run(command, str(src), "--out", str(out))
+                self.assertEqual(code, 1, f"{command} {name}\n{text}")
+                self.assertIn("FAIL", text)
+                self.assertIn("3 格", text)
+                self.assertFalse(out.exists(), f"{command} {name}")
+                self.assertNotIn("Traceback", text)
+
+    def test_printed_split_command_really_splits_the_pages(self):
+        src = self.tmp / "筆記 掃描.tif"
+        colors = [(250, 240, 230), (200, 100, 50), (30, 60, 90)]
+        pages = [Image.new("RGB", (40, 20), c) for c in colors]
+        pages[0].save(src, save_all=True, append_images=pages[1:])
+        _, text = run("fit", str(src), "--out", str(self.tmp / "out.png"))
+        self.run_printed(text, "split")
+        for i, color in enumerate(colors, 1):
+            with Image.open(self.tmp / f"筆記 掃描-page{i}.png") as page:
+                self.assertEqual(page.convert("RGB").getpixel((5, 5)), color)
+
+    def test_single_page_tiff_and_gif_still_work(self):
+        for name in ("one.tif", "one.gif"):
+            src = self.tmp / name
+            self.note().save(src)
+            code, text = run("fit", str(src), "--out", str(self.tmp / f"{name}.png"))
+            self.assertEqual(code, 0, text)
+            code, text = run("orient", str(src), "--out", str(self.tmp / f"{name}-o.png"))
+            self.assertEqual(code, 0, text)
+
+    def test_output_format_follows_the_suffix(self):
+        src = self.tmp / "src.png"
+        self.note().save(src)
+        for command in ("fit", "orient"):
+            for suffix, kind in ((".png", "PNG"), (".jpg", "JPEG"), (".JPEG", "JPEG")):
+                out = self.tmp / f"{command}{suffix}"
+                code, text = run(command, str(src), "--out", str(out))
+                self.assertEqual(code, 0, text)
+                with Image.open(out) as image:
+                    self.assertEqual(image.format, kind, out.name)
+            for bad in ("x.webp", "x.heic", "noext"):
+                code, text = run(command, str(src), "--out", str(self.tmp / bad))
+                self.assertEqual(code, 2, text)
+                self.assertIn("副檔名只能是", text)
+                self.assertFalse((self.tmp / bad).exists())
+
+    def test_jpeg_named_png_is_not_copied_as_is(self):
+        src = self.tmp / "really-jpeg.png"
+        self.note(2560, 1440).save(src, "JPEG")
+        out = self.tmp / "out.png"
+        code, text = run("fit", str(src), "--out", str(out))
+        self.assertEqual(code, 0, text)
+        with Image.open(out) as image:
+            self.assertEqual(image.format, "PNG")
+
+    def test_jpeg_output_of_a_transparent_image_needs_a_background(self):
+        for width, height in ((1672, 941), (2560, 1440)):  # 要補邊的、已經是 16:9 的
+            src = self.tmp / f"clear{width}.png"
+            image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+            ImageDraw.Draw(image).rectangle((200, 200, 900, 700), fill=(20, 20, 20, 255))
+            image.save(src)
+            out = self.tmp / f"clear{width}.jpg"
+            code, text = run("fit", str(src), "--out", str(out))
+            self.assertEqual(code, 2, text)
+            self.assertIn("--background", text)
+            self.assertFalse(out.exists())
+            code, text = run("fit", str(src), "--out", str(out), "--background", "#ffffff")
+            self.assertEqual(code, 0, text)
+            with Image.open(out) as result:
+                self.assertEqual(result.format, "JPEG")
+                self.assertGreater(min(result.getpixel((5, 5))), 245)
+            code, text = run("orient", str(src), "--out", str(self.tmp / "o.jpg"))
+            self.assertEqual(code, 2, text)
+
+    def test_oversized_images_are_called_too_large_not_damaged(self):
+        png, tif = self.tmp / "照片 大.png", self.tmp / "big.tif"
+        self.note(400, 225).save(png)
+        self.note(400, 225).save(tif)
+        with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 1000):
+            for src in (png, tif):
+                for argv in (("check", str(src)), ("fit", str(src), "--out", str(self.tmp / "o.png")), ("orient", str(src), "--out", str(self.tmp / "o.png"))):
+                    code, text = run(*argv)
+                    self.assertIn(code, (1, 2), text)
+                    self.assertIn("圖太大", text)
+                    self.assertIn(" shrink ", text)
+                    self.assertNotIn("損毀", text)
+        self.assertFalse((self.tmp / "o.png").exists())
+
+    def test_large_but_allowed_image_prints_no_library_warning(self):
+        src = self.tmp / "wide.png"
+        self.note(2560, 1440).save(src)
+        with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 2_000_000):  # 3.7 百萬像素：超過一倍、不到兩倍
+            code, text = run("check", str(src))
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("DecompressionBombWarning", text)
+
+    def test_more_than_four_times_upscale_is_flagged_but_passes(self):
+        for width, height, flagged in ((320, 180, True), (640, 360, False), (1280, 720, False)):
+            src = self.tmp / f"s{width}.png"
+            self.note(width, height).save(src)
+            code, text = run("fit", str(src), "--out", str(self.tmp / f"f{width}.png"))
+            self.assertEqual(code, 0, text)
+            self.assertEqual("提醒：放大了" in text, flagged, text)
+
+
+@needs_pil
+class ExistingFilesAndColourTests(_Tmp):
+    """不是自己產生的檔絕不動；拆頁、縮小不蓋檔；色彩描述檔；輸出位置寫不進去。"""
+
+    def setUp(self):
+        super().setUp()
+        self.trashed = []
+        patcher = mock.patch.object(vns, "_trash_command", side_effect=lambda: self.trashed.append("asked") or None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def note(self, size=(1672, 941), color=(247, 241, 227), mode="RGB"):
+        image = Image.new("RGB", size, color)
+        ImageDraw.Draw(image).ellipse((size[0] * .3, size[1] * .3, size[0] * .6, size[1] * .7), outline=(180, 60, 40), width=8)
+        return image.convert(mode)
+
+    def saved(self, name, image, **options):
+        path = self.tmp / name
+        image.save(path, **options)
+        return path
+
+    def test_a_file_the_tool_did_not_make_is_never_replaced_or_moved(self):
+        src = self.saved("src.png", self.note())
+        tall = self.saved("tall.png", self.note((900, 2400)))
+        pages = self.saved("pages.tif", self.note(), save_all=True, append_images=[self.note()])
+        for name in ("mine.png", "mine.jpg"):
+            mine = self.saved(name, self.note((300, 200), (10, 90, 160)))
+            before = mine.read_bytes()
+            for argv in (("fit", src), ("orient", src), ("fit", tall), ("fit", pages), ("orient", pages), ("shrink", src)):
+                code, log = run(argv[0], str(argv[1]), "--out", str(mine))
+                self.assertEqual(code, 2, f"{argv[0]} {argv[1].name}\n{log}")
+                self.assertIn("已經有別的檔", log)
+                self.assertEqual(mine.read_bytes(), before, argv)
+        link = self.tmp / "link.png"
+        link.symlink_to(self.tmp / "mine.png")
+        self.assertEqual(run("orient", str(src), "--out", str(link))[0], 2)
+        self.assertEqual(self.trashed, [], "連垃圾桶指令都不該查")
+        self.assertEqual(list(self.tmp.glob("*.rejected*")) + list(self.tmp.glob(".*tmp")), [])
+
+    def test_own_output_can_be_replaced_until_someone_edits_it(self):
+        src = self.saved("src.png", self.note())
+        exact = self.saved("exact.png", self.note((2560, 1440)))
+        for command, source, name in (("fit", src, "a.png"), ("fit", src, "a.jpg"), ("fit", exact, "b.png"), ("orient", src, "c.png")):
+            out = self.tmp / name
+            for _ in range(2):
+                code, log = run(command, str(source), "--out", str(out))
+                self.assertEqual(code, 0, log)
+            self.assertTrue(vns.is_own_output(out), name)
+            with Image.open(out) as image:
+                image.load()
+            edited = bytearray(out.read_bytes())
+            edited[len(edited) // 2] ^= 1
+            out.write_bytes(edited)
+            self.assertFalse(vns.is_own_output(out), name)
+            self.assertEqual(run(command, str(source), "--out", str(out))[0], 2)
+            self.assertEqual(out.read_bytes(), bytes(edited))
+        self.assertFalse(vns.is_own_output(src))
+        self.assertFalse(vns.is_own_output(self.tmp / "none.png"))
+
+    def test_marking_twice_keeps_one_mark(self):
+        src = self.saved("src.png", self.note((2560, 1440)))
+        once, twice = self.tmp / "once.png", self.tmp / "twice.png"
+        run("fit", str(src), "--out", str(once))
+        run("fit", str(once), "--out", str(twice))
+        self.assertEqual(once.read_bytes(), twice.read_bytes())
+        self.assertEqual(vns.strip_mark(once.read_bytes()), src.read_bytes())
+
+    def test_multi_page_source_moves_only_our_own_stale_output(self):
+        src = self.saved("src.png", self.note())
+        pages = self.saved("pages.tif", self.note(), save_all=True, append_images=[self.note()])
+        out = self.tmp / "final.png"
+        self.assertEqual(run("fit", str(src), "--out", str(out))[0], 0)
+        code, log = run("fit", str(pages), "--out", str(out))
+        self.assertEqual(code, 1, log)
+        self.assertFalse(out.exists(), "留著的話 check 會對舊檔 PASS")
+        self.assertTrue((self.tmp / "final.png.rejected").exists())
+
+    def test_clearing_stale_output_skips_files_of_others(self):
+        mine, src = self.saved("mine.png", self.note()), self.saved("src.png", self.note())
+        self.assertIn("沒動", vns.discard_stale_output(mine, src))
+        self.assertTrue(mine.exists())
+        self.assertEqual(self.trashed, [])
+
+    def test_wrong_option_leaves_our_own_output_alone(self):
+        clear = Image.new("RGBA", (1672, 941), (0, 0, 0, 0))
+        ImageDraw.Draw(clear).rectangle((200, 200, 900, 700), fill=(20, 20, 20, 255))
+        src, out = self.saved("clear.png", clear), self.tmp / "final.jpg"
+        self.assertEqual(run("fit", str(src), "--out", str(out), "--background", "#ffffff")[0], 0)
+        self.assertEqual(run("fit", str(src), "--out", str(out))[0], 2)
+        self.assertTrue(out.exists())
+
+    def test_split_keeps_16_bit_pages_visible_and_replaces_nothing(self):
+        gray = [self.note(mode="L").convert("I").point(lambda v: v * 256).convert("I;16"), self.note(color=(120, 120, 120), mode="L").convert("I").point(lambda v: v * 256).convert("I;16")]
+        src = self.saved("掃描 16.tif", gray[0], save_all=True, append_images=gray[1:])
+        taken = self.tmp / "掃描 16-page2.png"
+        taken.write_bytes(b"mine")
+        helper = SourceAndOutputTests()
+        helper.run_printed(run("check", str(src))[1], "split")
+        self.assertEqual(taken.read_bytes(), b"mine")
+        self.assertFalse((self.tmp / "掃描 16-page1.png").exists(), "整組一起換名字，不和舊檔混在一起")
+        for i, expected in ((1, 241), (2, 120)):
+            with Image.open(self.tmp / f"掃描 16-2-page{i}.png") as page:
+                low, high = page.convert("L").getextrema()
+                self.assertLess(low, 130)
+                self.assertAlmostEqual(page.convert("L").getpixel((5, 5)), expected, delta=3)
+        code, log = run("split", str(src), "--out-dir", str(self.tmp / "pages"))
+        self.assertEqual(code, 0, log)
+        self.assertEqual(len(list((self.tmp / "pages").glob("*.png"))), 2)
+        self.assertEqual(run("split", str(self.saved("one.png", self.note())))[0], 0)
+
+    def test_split_applies_each_page_orientation(self):
+        pages = [self.note((400, 200)), self.note((400, 200))]
+        src = self.saved("turned.tif", pages[0], save_all=True, append_images=pages[1:], tiffinfo={274: 6})
+        self.assertEqual(run("split", str(src))[0], 0)
+        with Image.open(self.tmp / "turned-page1.png") as page:
+            self.assertEqual(page.size, (200, 400))
+
+    def test_shrink_reads_what_the_others_cannot_and_picks_a_free_name(self):
+        src = self.saved("照片 大.png", self.note((400, 225)))
+        taken = self.tmp / "照片 大-small.jpg"
+        taken.write_bytes(b"mine")
+        with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 1000), mock.patch.object(vns, "SHRINK_SIDE", 100):
+            code, log = run("shrink", str(src))
+            self.assertEqual(code, 0, log)
+            self.assertEqual(Image.MAX_IMAGE_PIXELS, 1000, "只在 shrink 裡放寬上限")
+            with mock.patch.object(vns, "SHRINK_LIMIT", 100):
+                self.assertEqual(run("shrink", str(src))[0], 2)
+        self.assertEqual(taken.read_bytes(), b"mine")
+        with Image.open(self.tmp / "照片 大-small-2.jpg") as small:
+            self.assertEqual(small.size, (100, 56))
+        self.assertEqual(run("shrink", str(src), "--out", str(src))[0], 2)
+
+    def test_shrink_never_turns_transparency_black(self):
+        ink = Image.new("RGBA", (400, 225), (0, 0, 0, 0))
+        ImageDraw.Draw(ink).line((20, 20, 300, 200), fill=(0, 0, 0, 255), width=6)
+        src = self.saved("ink.png", ink)
+        code, log = run("shrink", str(src), "--out", str(self.tmp / "ink.jpg"))
+        self.assertEqual(code, 2, log)
+        self.assertIn(".png", log)
+        self.assertFalse((self.tmp / "ink.jpg").exists())
+        self.assertEqual(run("shrink", str(src))[0], 0)
+        with Image.open(self.tmp / "ink-small.png") as small:
+            self.assertEqual(small.getchannel("A").getextrema(), (0, 255))
+        self.assertEqual(run("shrink", str(src), "--out", str(self.tmp / "named.png"))[0], 0)
+
+    def test_a_file_that_appears_while_drawing_is_not_replaced(self):
+        src = self.saved("src.png", self.note())
+        for command, argv in (("fit", ["--out"]), ("orient", ["--out"]), ("shrink", ["--out"])):
+            out = self.tmp / f"{command}-late.png"
+            real = vns.add_mark
+
+            def appear(data, out=out):
+                out.write_bytes(b"mine")
+                return real(data)
+            with mock.patch.object(vns, "add_mark", appear):
+                code, log = run(command, str(src), *argv, str(out))
+            self.assertEqual(code, 2, log)
+            self.assertIn("途中出現了別的檔", log)
+            self.assertEqual(out.read_bytes(), b"mine")
+        self.assertEqual(list(self.tmp.glob(".*tmp")), [])
+
+    def test_split_says_what_is_wrong_and_writes_all_pages_or_none(self):
+        pages = [self.note((400, 225)), self.note((400, 225)), self.note((400, 225))]
+        src = self.saved("pages.tif", pages[0], save_all=True, append_images=pages[1:], compression="tiff_lzw")
+        blocker = self.tmp / "file-not-folder"
+        blocker.write_text("x")
+        for place in (blocker, blocker / "sub", blocker / "sub" / "deeper"):
+            code, log = run("split", str(src), "--out-dir", str(place))
+            self.assertEqual(code, 2, log)
+            self.assertIn(f"{blocker} 是檔案，不是資料夾", log)
+            self.assertNotIn("損毀", log)
+        self.assertEqual(run("split", str(src), "--out-dir", str(self.tmp / "new" / "sub"))[0], 0)
+        real_open = vns.open_image
+
+        @vns.contextmanager
+        def last_page_broken(path):
+            with real_open(path) as image:
+                load = image.load
+
+                def checked():
+                    if image.tell() == 2:
+                        raise OSError("image file is truncated")
+                    return load()
+                image.load = checked
+                yield image
+        with mock.patch.object(vns, "open_image", last_page_broken):
+            code, log = run("split", str(src))
+        self.assertEqual(code, 2, log)
+        self.assertIn("第 3 頁讀不出來", log)
+        self.assertIn("一頁都沒有寫出", log)
+        self.assertEqual(list(self.tmp.glob("*-page*.png")), [])
+        self.assertEqual(run("split", str(src))[0], 0)
+        self.assertEqual(len(list(self.tmp.glob("pages-page*.png"))), 3)
+
+    def test_output_that_cannot_be_written_is_one_error_line(self):
+        src = self.saved("src.png", self.note())
+        (self.tmp / "folder.png").mkdir()
+        locked = self.tmp / "locked"
+        locked.mkdir()
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        for out, words in ((self.tmp / "folder.png", "是資料夾"), (locked / "x.png", "權限"), (locked / "deep" / "x.png", "權限"), (src / "x.png", "不是資料夾")):
+            for command in ("fit", "orient"):
+                code, log = run(command, str(src), "--out", str(out))
+                self.assertEqual(code, 2, log)
+                self.assertIn("ERROR", log)
+                self.assertIn(words, log)
+        with mock.patch.object(vns.os, "replace", side_effect=OSError(28, "No space left on device")):
+            code, log = run("fit", str(src), "--out", str(self.tmp / "full.png"))
+        self.assertEqual(code, 2, log)
+        self.assertIn("No space left", log)
+        self.assertEqual(list(self.tmp.glob(".*tmp")), [], "暫存檔要清掉")
+
+    def test_colour_profiles_match_the_pixels_they_travel_with(self):
+        try:
+            from PIL import ImageCms
+        except ImportError:
+            self.skipTest("這個 Pillow 沒有色彩管理")
+        srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        rgb = self.saved("rgb.png", self.note(), icc_profile=srgb)
+        cmyk = self.saved("cmyk.jpg", self.note(mode="CMYK"), icc_profile=srgb)   # 描述檔和色彩模式不合：照一般方式轉
+        gray = self.saved("gray.jpg", self.note(mode="L"), icc_profile=srgb)
+        for src, kept in ((rgb, True), (cmyk, False), (gray, False)):
+            for command in ("fit", "orient"):
+                out = self.tmp / f"{command}-{src.stem}.png"
+                code, log = run(command, str(src), "--out", str(out))
+                self.assertEqual(code, 0, log)
+                with Image.open(out) as image:
+                    self.assertEqual(image.mode, "RGB")
+                    self.assertEqual(image.info.get("icc_profile") == srgb, kept, out.name)
+                    self.assertEqual("icc_profile" in image.info, kept, out.name)
+
+    def test_avif_is_read_by_pillow_itself_and_named_correctly(self):
+        fake = self.tmp / "photo.avif"
+        fake.write_bytes(b"\x00\x00\x00\x18ftypavif" + b"\x00" * 64)
+        with mock.patch.object(vns, "_register_heif", return_value=False), mock.patch.object(vns.shutil, "which", return_value=None):
+            _, log = run("orient", str(fake), "--out", str(self.tmp / "x.png"))
+            self.assertIn("AVIF", log)
+            self.assertNotIn("HEIC", log)
+            try:
+                real = self.saved("real.avif", self.note())
+            except (KeyError, ValueError, OSError):
+                self.skipTest("這個 Pillow 不能寫 AVIF")
+            code, log = run("orient", str(real), "--out", str(self.tmp / "y.png"))
+            self.assertEqual(code, 0, log)
+
+    def test_photoshop_layers_are_not_pages(self):
+        layered = self.note()
+        layered.format, layered.n_frames = "PSD", 3
+        self.assertIsNone(vns.multi_frame_problem(layered, self.tmp / "a.psd", also_ok=("PSD",)))
+        self.assertIn("3 格", vns.multi_frame_problem(layered, self.tmp / "a.psd"))
+        src = self.saved("a.psd.png", self.note())
+
+        @vns.contextmanager
+        def opened(path):
+            yield layered
+        with mock.patch.object(vns, "open_image", opened):
+            code, log = run("orient", str(src), "--out", str(self.tmp / "psd.png"))
+        self.assertEqual(code, 0, log)
 
 
 if __name__ == "__main__":

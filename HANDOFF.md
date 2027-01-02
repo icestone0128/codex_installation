@@ -2,9 +2,9 @@
 
 ## Current state
 
-快照（2027-01-02 00:02 分層後更新）。這裡只寫下一次開工要知道的現況，每項一行；專案固定邊界在 `AGENTS.md`，待辦、不做的與只有本人能做的在 `100_Todo/backlog.md`，各次經過在 Obsidian 駕駛艙 `專案庫/codex_installation/專案工作流程.md`。
+快照（2027-01-02 08:30 週六技能自我檢查後更新）。這裡只寫下一次開工要知道的現況，每項一行；專案固定邊界在 `AGENTS.md`，待辦、不做的與只有本人能做的在 `100_Todo/backlog.md`，各次經過在 Obsidian 駕駛艙 `專案庫/codex_installation/專案工作流程.md`。
 
-- **Repo 與 LazyPack**：main，GitHub Public。2027-01-01 晚上還有技能在改，LazyPack 內嵌、Obsidian 鏡像與技能表要等收工同步時重驗，現在不算一致（發布規則見 `AGENTS.md`）。
+- **Repo 與 LazyPack**：main，GitHub Public。2027-01-02 08:30 內嵌與主版本逐檔相同、版本寫死 0、Obsidian 懶人包鏡像一致（發布規則見 `AGENTS.md`）。
 - **上游核對**：各群組最近一輪都做完並推送（紀錄在 `codex_symlink/knowledge/upstream-sources.md`）；程式判斷不了、要人看的在 `100_Todo/backlog.md`〈已知限制〉。`math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本可能是僅存的，不要刪（`knowledge/REPOS.md`）。
 - **排程**（都在 Claude）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六技能自我檢查、週日每週更新接 vendor／extra，加每日日記 `daily-diary`；自動執行範圍照 `upstream-refresh/references/auto-execute.md`，執行紀錄在 `~/.local/share/agent-tools/schedule-runs/`。
 - **模型**：選型照 `core-rules.md`〈跨環境與腳本執行一致性規範〉；換模型用 `cross-device-sync/scripts/switch-agent-model.py`（見 Next action）。
@@ -20,9 +20,9 @@
 
 ## Next action
 
-- **決定紀錄在駕駛艙，這裡不逐條寫**：各輪「已自動決定」與 Arry 的決定在 Obsidian `專案庫/codex_installation/決策紀錄.md`（依日期分節，2026-12-12 至 2027-01-01 共 14 節）；都是做完的取捨、不是待辦，要改請說，沒說就下一輪不重問。要改某個決定或碰到相關技能時才讀。最近一輪新增：無。
-- **今晚（2027-01-01）的狀態**：外部教材全查與 48 項決定都已提交並推送（`90ec8b1`、`19bf392`；經過在 `knowledge/upstream-sources.md`〈2026-12-30 週三外部教材群組〉，報告在 `100_Todo/archive/上游深度核對/20261229-course/`，不進 git）。真實素材實測做了八組（報告在 `100_Todo/drafts/實測-20270101/`），找到的問題由修正組在改，23:20 時 12 個技能還在修改中（影片六個、`deid`、`cross-device-sync`、`motion-craft`、`muse-video`、`google-flow-video`、`hyperframes-cli`）。
-- **接著要做（Agent）**：① 修正組做完後，由沒參與修改的 Agent 獨立複驗；② 套用 `queue-from-hb` 的一筆（影片規劃時一併問個人風格檔裡還沒決定的事）；③ 跑 LazyPack 同步與比對（`tool-integration-workflow` 0.4.2、`voice-reply` 0.9.1 已改，對應的安裝包內嵌還沒同步）、版本寫死檢查、commit 與推送；④ 01-02 清晨後看五個排程的執行紀錄（`~/.local/share/agent-tools/schedule-runs/`，五個都跑過要到 01-08）。細項：`100_Todo/backlog.md`〈進行中與等時間或條件的〉。
+- **決定紀錄在駕駛艙，這裡不逐條寫**：各輪「已自動決定」與 Arry 的決定在 Obsidian `專案庫/codex_installation/決策紀錄.md`（依日期分節，2026-12-12 至 2027-01-02 共 15 節）；都是做完的取捨、不是待辦，要改請說，沒說就下一輪不重問。要改某個決定或碰到相關技能時才讀。最近一輪新增：2027-01-02 週六技能自我檢查 8 項。
+- **等 Arry 執行一行（Kie.ai 重複付費的修正）**：`kie_video.py`、`kie_suno.py` 送出後沒收到回應再跑一次會付兩次錢；改好、測過的版本被隱私外掛擋下寫入，照 12-26 的前例由本人執行：`python3 "100_Todo/archive/技能自我檢查/20270102/kie-待套用/apply.py"`（在這個 repo 的資料夾執行；會先核對、備份再換）。跑完說一聲，Agent 再跑測試並同步安裝包第 53 項。執行前不要用 Kie 送件；`media-asset-kit` 在那之前再改版的話要先重做這一包。
+- **接著要做（Agent）**：① 01-02 03:23 提交的第四批（防護 hook、`deid`、影片臉框）還沒有獨立複驗，那個對話裡也有一題等 Arry 回答（沒有臉框資料的直式片燒字幕後要寫理由才能交付，要維持嗎）；② 看五個排程的執行紀錄（`~/.local/share/agent-tools/schedule-runs/`，五個都跑過要到 01-08）。細項：`100_Todo/backlog.md`〈進行中與等時間或條件的〉。
 - **只有 Arry 本人能做的**：Claude CLI 登入 2027-01-16 03:45 到期前重新登入、兩步驟驗證方式（每月資安體檢時再提）、外接硬碟系統備份（已擱置）：`100_Todo/backlog.md`〈只有 Arry 本人能做〉。
 - **外部教材全查留下的**（低項、B 級分類、動畫另審、防護已知缺口等）由修正組與另外兩位代理處理：`100_Todo/backlog.md`〈外部教材全查留下的〉。12-30 之後的上游新變更也在那一輪處理，沒做完的由週三排程接。
 - **MacBook Air**：下次在那台開對話時，由那台的 Agent 做兩件：跑 `snapshot-data-layer.sh --verify`（12-27 那份快照跑超過 300 秒被停，是否完整沒確認；再逾時就在 `weekly-update-check.conf` 調高 `CHECK_TIMEOUT`）、套用 01-01 的讀金鑰防護到那台的 Claude 設定。Fish 旁白音質記視為通過；Fish 克隆與 Kie 金鑰等那台真的要用時再做。
@@ -36,5 +36,6 @@
 
 ## Last verified
 
-- 2027-01-01 23:40，Claude Code，device=Mac-mini：逐行盤點本檔與 `100_Todo/backlog.md` 共 162 列，每一列都有結論（盤點表在當次暫存區，結論已寫回兩個檔）。當場查的：`git log` 最新 `19bf392`、工作區在這次修改前是乾淨的；LazyPack 序號文件 74 份、版本寫死 0；`skill_hygiene.py` 107 個技能 errors 0；`tool-integration-workflow` 0.4.2 測試 76 項、`voice-reply` 0.9.1 測試 354 項都 0 失敗；`claude auth status` 到期時間；排程執行紀錄只有 `daily-diary` 一筆。沒驗的：LazyPack 內嵌與鏡像一致性（還有技能在改）、另一台電腦的狀態、今晚修正組的修改（待獨立複驗）。
+- 2027-01-02 08:30，Claude Code（週六排程），device=Mac-mini：8 個技能自我檢查，報告在 `100_Todo/archive/技能自我檢查/20270102/`（不進 git）。當場跑的：12 個技能測試 4,063 項、專案測試 127 項，0 失敗；10 個安裝包內嵌逐檔相同（494 檔）、版本寫死 0；`skill_hygiene.py` 107 個技能 errors 0。沒驗的：Kie.ai 與 MiniMax 真任務（要花錢）、附加到真瀏覽器的清除檢查、第四批修正的獨立複驗、另一台電腦的狀態。
+- 前一次：2027-01-01 23:40 逐行盤點本檔與 `100_Todo/backlog.md` 共 162 列。
 - 上一次完整驗證：2026-12-29 08:45（12-28 留下的限制全部做完並由沒參與修改的 Agent 驗收）。

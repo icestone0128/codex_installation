@@ -1582,7 +1582,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.23.5"
+  version: "0.23.7"
   last-updated: "2027-01-02"
 ---
 
@@ -7643,8 +7643,9 @@ def remake(name, out):
         print(f"  {name}: meta.json stays where it is: a cloud task may still be open (see `run --runner minimax-cloud`)")
     else:
         records.insert(1, out / "meta.json")
-    kept = ke.spare_name(clip)
-    clip.rename(kept)
+    kept = ke.keep_as(clip)
+    if not kept:                         # another run has just taken it away, and keeps it itself
+        return []
     present = [f for f in records if f.exists()]
     shelf = shelve(*present).parent if present else None
     print(f"  {name}: the old clip is now {kept}" + ("" if kept.is_symlink() else f" ({ke.size(kept)})") + (f", its records are in {shelf}" if shelf else ""))
@@ -8519,8 +8520,7 @@ def main():
             edited.append(str(frame["number"]))
     # their motion, device or Scene lines are not the ones written here last time (update() moves a link or a read-only one away itself)
     if edited and not ke.guarded(sb_path):
-        spare = ke.spare_name(sb_path)
-        ke.swap_in(spare, sb_path.read_bytes())
+        spare = ke.keep_as(sb_path, copy=True)
         print(f"note: the shot lines of frame {', '.join(sorted(edited, key=int))} were written by hand; the storyboard before this is kept as {spare}")
     ke.update(sb_path, "\n".join(lines).rstrip("\n") + "\n")
     ke.note(project, made)
@@ -14310,11 +14310,9 @@ def skip_captions(project: Path, reason: str) -> int:
     """No captions this time: move an old compositions/captions.html aside so assemble cannot mount it."""
     old = project / "compositions" / "captions.html"
     if old.exists():
-        stale = old.with_name("captions.html.stale")
-        if ke.there(stale):  # the one from the time before
-            stale = ke.spare_name(stale)
-        old.rename(stale)
-        print(f"captions: skipped ({reason}); moved the old compositions/captions.html to {stale.name}")
+        plain = old.with_name("captions.html.stale")
+        stale = ke.keep_as(old, lambda: ke.spare_name(plain) if ke.there(plain) else plain)   # there: the one from the time before
+        print(f"captions: skipped ({reason})" + (f"; moved the old compositions/captions.html to {stale.name}" if stale else ""))
     else:
         print(f"captions: skipped ({reason})")
     return 0
@@ -15623,8 +15621,7 @@ def get(title, name, project, width):
     mine = [l for l in old.splitlines(keepends=True) if l.startswith(f"- {dest.name} — ")]  # re-fetch replaces
     key = f"CREDITS.md {dest.name}"
     if mine and mine != [line] and not ke.guarded(credits) and ke.recorded(project).get(key) != ke.value_digest(mine):
-        spare = ke.spare_name(credits)
-        ke.swap_in(spare, credits.read_bytes())
+        spare = ke.keep_as(credits, copy=True)
         print(f"note: the credit line of {dest.name} was written by hand; the list before this is kept as {spare}")
     ke.update(credits, "".join(l for l in old.splitlines(keepends=True) if l not in mine) + line)
     ke.note(project, {key: ke.value_digest([line])})
@@ -18366,7 +18363,8 @@ The other scripts in this folder import it. For what an agent copies or writes i
 
   keep_edits.py copy <file> <new place or folder> [--book <folder>]     in place of cp: what is there already is kept as below
   keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
-  keep_edits.py keep <file> ...                                         just before writing over a file oneself
+  keep_edits.py keep <file> ...                                         just before writing over a file oneself (exit 2: one of
+                                                                        them is not a file that is there; the others are kept)
 
 A film or a subtitle file does not go into a delivery folder this way (copy / move stop with exit 2): that road is
 deliver.py (code-animation-video) or outputs.py (video-processing-automation), which ask the checks first. A delivery
@@ -18386,16 +18384,24 @@ has no record (made by hand, or older than this check), that is a link or that w
 
 `book` is the folder that holds the record (default: the file's own folder), so a delivery folder can stay clean.
 New contents always come in under a temporary name and are renamed into place, and only then does the old file move: a run
-that is cut off, or a full disk, leaves the old file where it was, and nothing is ever written through a link into a file somewhere else. A script that only changes part of a file
-(theme, subset, transitions) uses update(): an edited file then still counts as edited; of a link or a read-only file the
-original is moved away first, as above, and the changed text gets a file of its own.
+that is cut off before that, or a full disk, leaves the old file where it was; one killed in the instant between the two
+renames leaves it under its kept name. Nothing is ever written through a link into a file somewhere else.
+Every old file that is kept goes through keep_as(), here and in the scripts that name their kept files themselves: no two runs
+side by side ever get the same name (they may share a _prev/<time>/ folder), and a run removes only what it made itself.
+What a killed run left behind (a name it held, a temporary file) goes when a later one works in that folder.
+A script that only changes part of a file (theme, subset, transitions) uses update(): an edited file then still counts as
+edited; of a link or a read-only file the original is moved away first, as above, and the changed text gets a file of its own.
 tests/write_sites.json lists every place in these scripts that writes, replaces, moves or deletes.
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
+import ctypes
+import errno
+import functools
 import hashlib
+import itertools
 import json
 import os
 import platform
@@ -18404,14 +18410,23 @@ import shutil
 import stat
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:      # Windows
+    fcntl = None
 
 RECORD = ".generated.json"
 KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
 LONGEST = 240            # bytes in a file name; most disks stop at 255
 OWNER = ".scratch.json"  # in every scratch() folder: whose it is
 DAY = 86400.0
+TRIES = 1000             # names keep_as() tries before it gives up
+HELD = "keep_edits.py holds this name for an older file: "       # what a name that is taken but not used yet holds
+_numbers, _mine, _swept = itertools.count(1), threading.local(), set()
 # What counts as a film and as subtitles, for every script that guards a delivery folder (one list, shared by the skills
 # that carry this file). An extension not listed here is no proof of anything: deliver.py and outputs.py also probe.
 FILM_SUFFIXES = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts",
@@ -18524,6 +18539,14 @@ def digest(path: Path) -> str:
     return h.hexdigest()
 
 
+def digest_of(path: Path) -> str | None:
+    """None when the file is not there: another run may be moving it this very moment."""
+    try:
+        return digest(path)
+    except FileNotFoundError:
+        return None
+
+
 def value_digest(value) -> str:
     """The same for one part of a JSON file, whatever its layout."""
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
@@ -18538,9 +18561,52 @@ def recorded(book: Path) -> dict[str, str]:
         return {}
 
 
+def say(text: str) -> None:
+    """A note is never worth the work it tells about: letters this output cannot show are spelled out (PYTHONIOENCODING=ascii
+    used to end the run after the old file had moved and before the new one was there), and nobody listening is no error."""
+    try:
+        try:
+            print(text)
+        except UnicodeEncodeError:
+            print(text.encode("ascii", "backslashreplace").decode("ascii"))
+    except (OSError, ValueError):
+        pass
+
+
+@contextlib.contextmanager
+def alone(folder: Path, wait: float = 10.0):
+    """One run at a time in this folder, around something that is read, changed and written back. It locks the folder itself,
+    so nothing is left in it and a killed run holds nothing. Where that cannot be done (Windows, some network disks), or
+    when it takes longer than `wait` seconds, the work goes on without."""
+    held, key, fd = _mine.__dict__.setdefault("folders", set()), os.path.realpath(folder), None
+    if fcntl is None or key in held:
+        yield
+        return
+    try:
+        fd = os.open(key, os.O_RDONLY)
+        until = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > until:
+                    break
+                time.sleep(0.005)
+    except OSError:
+        pass
+    held.add(key)
+    try:
+        yield
+    finally:
+        held.discard(key)
+        if fd is not None:
+            os.close(fd)
+
+
 def note(book: Path, entries: dict[str, str]) -> None:
     """Add entries to the record. Failing to write it must not fail the work: the next run only keeps one file more."""
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError), alone(book):      # two runs at once: neither loses what the other wrote down
         swap_in(Path(book) / RECORD, (json.dumps({"by": "code-animation-video", "files": {**recorded(book), **entries}},
                                                  ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
 
@@ -18560,7 +18626,11 @@ def there(path: Path) -> bool:
 
 def guarded(path: Path) -> bool:
     """A link, or a file somebody made read-only: never changed where it is."""
-    return path.is_symlink() or path.is_file() and not path.stat().st_mode & stat.S_IWUSR
+    try:
+        mode = os.lstat(path).st_mode    # asked once: another run may be moving it this very moment
+    except OSError:
+        return False
+    return stat.S_ISLNK(mode) or stat.S_ISREG(mode) and not mode & stat.S_IWUSR
 
 
 def untouched(path: Path, book: Path | None = None) -> bool:
@@ -18569,13 +18639,14 @@ def untouched(path: Path, book: Path | None = None) -> bool:
     book = book or path.parent
     if guarded(path) or not path.is_file():
         return False
-    return recorded(book).get(name_in(book, path)) == digest(path)
+    return recorded(book).get(name_in(book, path)) == digest_of(path)
 
 
 def remember(*paths: Path, book: Path | None = None) -> None:
     for path in map(Path, paths):
-        if path.is_file():
-            note(book or path.parent, {name_in(book or path.parent, path): digest(path)})
+        made = digest_of(path) if path.is_file() else None
+        if made:
+            note(book or path.parent, {name_in(book or path.parent, path): made})
 
 
 def is_kept(path: Path, root: Path) -> bool:
@@ -18594,17 +18665,28 @@ def pages(project: Path) -> Path:
     return Path(project) / ".hyperframes" / "kept"
 
 
+def below(root: Path, path: Path) -> Path:
+    """Where a kept file lies inside its <time>/ folder: as it lies in the project. Through a folder that is a link to
+    somewhere else that would be ../…, out of <time>/ again and the same place every time: then as the path is written,
+    or else by its name alone."""
+    ways = [name_in(root, path)]
+    with contextlib.suppress(ValueError):
+        ways.append(os.path.relpath(os.path.abspath(path), os.path.abspath(root)))
+    return next((Path(way) for way in ways if not os.path.isabs(way) and ".." not in Path(way).parts), Path("outside") / path.name)
+
+
 def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Path:
     stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
     while True:
         when = stamp if n == 1 else f"{stamp}-{n}"
         if into:
-            spare = into / when / name_in(into.parent.parent, path)
+            spare = into / when / below(into.parent.parent, path)
         elif shelf:
             spare = path.parent / "_prev" / when / path.name
         else:
-            tail, stem = f".before-{when}{path.suffix}", path.stem
-            while len((stem + tail).encode("utf-8")) > LONGEST:
+            stem, suffix = (path.stem, path.suffix) if len(path.suffix.encode("utf-8")) <= 32 else (path.name, "")
+            tail = f".before-{when}{suffix}"     # `1.` and a whole sentence: what follows that dot is no suffix
+            while stem and len((stem + tail).encode("utf-8")) > LONGEST:
                 stem = stem[:-1]
             spare = path.with_name(stem + tail)
         if not there(spare) and not spare.exists():
@@ -18612,25 +18694,218 @@ def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Pat
         n += 1
 
 
+def went_away(error: OSError) -> bool:
+    """A folder another run was clearing away (keeping() takes its empty ones back) at the moment something was to go into it:
+    macOS says EINVAL then, others "no such file"."""
+    return isinstance(error, FileNotFoundError) or error.errno == errno.EINVAL
+
+
+def blocks(p: Path) -> bool:
+    """Something that is no folder lies where one is needed."""
+    try:
+        mode = os.lstat(p).st_mode       # asked once: it may be gone the moment after
+    except OSError:
+        return False
+    return not stat.S_ISDIR(mode) and not (stat.S_ISLNK(mode) and os.path.isdir(p))
+
+
+def ready(folder: Path) -> None:
+    """mkdir -p, also when another run takes the same folders away at this very moment. A file or a link to nowhere in the
+    way stays an error."""
+    for left in range(200, -1, -1):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            return
+        except OSError as error:
+            if isinstance(error, FileExistsError):
+                passing = not any(blocks(p) for p in (folder, *folder.parents))
+            else:
+                passing = went_away(error)
+            if not passing or not left:
+                raise
+            time.sleep(0.001)
+
+
+def fresh_name(folder: Path) -> Path:
+    """A temporary name of this run's own in that folder."""
+    return Path(folder) / f".keep_edits.{os.getpid()}-{next(_numbers)}.new"
+
+
+@functools.lru_cache(maxsize=1)
+def _renamer():
+    """The system's own rename that refuses a name somebody has, in one step; None where there is none."""
+    with contextlib.suppress(OSError, AttributeError, ValueError, TypeError):
+        library = ctypes.CDLL(None, use_errno=True)
+        if sys.platform == "darwin":
+            call = library.renamex_np
+            call.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+            return lambda old, new: call(old, new, 4)                      # RENAME_EXCL
+        if sys.platform.startswith("linux"):
+            call = library.renameat2
+            call.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+            return lambda old, new: call(-100, old, -100, new, 1)          # AT_FDCWD, RENAME_NOREPLACE
+    return None
+
+
+def rename_new(old: Path, new: Path) -> None:
+    """Rename, but never over a file that is there: FileExistsError then. NotImplementedError: this disk cannot do that."""
+    if os.name == "nt":
+        os.rename(old, new)              # refuses by itself
+        return
+    call = _renamer()
+    if not call:
+        raise NotImplementedError
+    if call(os.fsencode(old), os.fsencode(new)):
+        number = ctypes.get_errno()
+        if number in (errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS) or number == errno.EINVAL and sys.platform != "darwin":
+            raise NotImplementedError
+        raise OSError(number, os.strerror(number), str(old), None, str(new))
+
+
+def into_new(old: Path, new: Path) -> None:
+    """`old` gets a name nobody has; FileExistsError when somebody does. Where rename_new() cannot be had (exFAT, some network
+    disks) the name is taken with a small file first; only what was made here goes again when the move fails."""
+    try:
+        rename_new(old, new)
+    except NotImplementedError:
+        hold(new)
+        try:
+            os.rename(old, new)
+        except BaseException:
+            let_go(new)
+            raise
+
+
+def hold(spare: Path) -> None:
+    """Take a name for a file to come: FileExistsError when anybody else has it. Until that file is there it holds a line
+    that says whose it is, so that let_go() and sweep() never take a file for it."""
+    handle = os.open(spare, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+    try:
+        with contextlib.suppress(OSError):       # a full disk: an empty one does as well
+            os.write(handle, f"{HELD}{os.getpid()} {platform.node()}\n".encode("utf-8", "replace"))
+    finally:
+        os.close(handle)
+
+
+def holder(path: Path) -> tuple[int, str] | None:
+    """Whose name this is, when no old file has come to it yet."""
+    with contextlib.suppress(OSError, ValueError):
+        if not path.is_symlink() and path.is_file() and path.stat().st_size < 400:
+            told = path.read_text(encoding="utf-8")
+            if told.startswith(HELD):
+                pid, _, host = told[len(HELD):].strip().partition(" ")
+                return int(pid), host
+    return None
+
+
+def let_go(spare: Path) -> None:
+    """The name is not needed after all. Only what hold() wrote goes, or the empty file of a full disk."""
+    with contextlib.suppress(OSError):
+        if holder(spare) or not spare.is_symlink() and not spare.stat().st_size:
+            spare.unlink()
+
+
+def gone(pid: int, host: str, since: float) -> bool:
+    """Has the program ended that left this? Of another computer (a synced folder) nobody can tell: after a day."""
+    return not running(pid) if host == platform.node() and os.name != "nt" else time.time() - since > DAY
+
+
+def sweep(folder: Path) -> None:
+    """Once per run and folder: what killed runs left there, or in its <time>/ folders when it is a store: names that were
+    held, temporary files of this module. Never anything else."""
+    folder = Path(folder)
+    if str(folder) in _swept:
+        return
+    _swept.add(str(folder))
+    with contextlib.suppress(OSError):
+        store = folder.name in ("_prev", "kept")
+        for p in list(folder.iterdir()):
+            with contextlib.suppress(OSError, ValueError):
+                inside = list(p.iterdir()) if store and p.is_dir() and not p.is_symlink() else []
+                for f in [p, *inside]:
+                    whose = holder(f) if KEPT_NAME.search(f.name) or f in inside else None
+                    left = re.fullmatch(r"\.keep_edits\.(\d+)(?:-\d+)?\.new", f.name)
+                    since = f.lstat().st_mtime
+                    if whose and gone(*whose, since) or left and f.is_file() and not running(int(left[1])) and time.time() - since > DAY:
+                        f.unlink()
+                if inside and not any(p.iterdir()):
+                    p.rmdir()
+
+
+def keep_as(path: Path, name=None, copy: bool = False) -> Path | None:
+    """The one way an old file is kept (set_aside(), keeping(), and every script that names its kept files itself): moved, or
+    with copy=True copied, to a name nobody else can get. name() gives a free one, each time it is asked; default: beside it,
+    .before-<time>. None: it is not there any more; another run has moved it, and keeps it itself.
+
+    Until 2027-01-02 runs side by side could be given the same name, and then, when a name was taken with a folder that
+    another run was just clearing away, "the folder is gone" was read as "the file is gone" and the file was written over."""
+    path, name, last = Path(path), name or (lambda: spare_name(Path(path))), None
+    for _ in range(TRIES):
+        if not there(path):
+            return None
+        spare = Path(name())
+        sweep(spare.parent.parent if spare.parent.parent.name in ("_prev", "kept") else spare.parent)
+        ready(spare.parent)
+        fresh = fresh_name(spare.parent) if copy else None
+        try:
+            if fresh:
+                shutil.copyfile(path, fresh)
+            into_new(fresh or path, spare)
+        except OSError as error:
+            last = error
+            if isinstance(error, FileExistsError) or went_away(error):     # taken since name() looked; or the file went, or
+                continue                                                   # the folder: look again
+            raise
+        finally:
+            if fresh:
+                with contextlib.suppress(OSError):
+                    fresh.unlink()       # only when it did not become the copy
+        return relink(spare, path) if spare.is_symlink() else spare
+    raise last or OSError(f"no free name to keep {path} under")
+
+
+def own_folder(store: Path) -> Path:
+    """A new folder store/<time>/ for this run alone."""
+    stamp, n, last = time.strftime("%Y%m%d-%H%M%S"), 1, None
+    for _ in range(TRIES):
+        folder = Path(store) / (stamp if n == 1 else f"{stamp}-{n}")
+        ready(Path(store))
+        try:
+            folder.mkdir()
+            return folder
+        except OSError as error:
+            last = error
+            if isinstance(error, FileExistsError):
+                n += 1
+            elif not went_away(error):   # else another run has just taken the empty store away: once more
+                raise
+    raise last
+
+
 def size(path: Path) -> str:
     n = path.stat().st_size
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
 
 
-def move_link(link: Path, spare: Path) -> Path:
-    """A link moved into another folder still has to lead to the same file."""
+def relink(link: Path, was: Path) -> Path:
+    """A link that was moved here from the place `was` still has to lead to the same file."""
     target = os.readlink(link)
-    if not os.path.isabs(target):
-        with contextlib.suppress(ValueError):       # another drive on Windows: the full path then
-            target = os.path.relpath(link.parent.resolve() / target, spare.parent.resolve())
+    if os.path.isabs(target) or link.parent.resolve() == was.parent.resolve():
+        return link
+    with contextlib.suppress(ValueError):           # another drive on Windows: the full path then
+        target = os.path.relpath(was.parent.resolve() / target, link.parent.resolve())
+    fresh = fresh_name(link.parent)
     try:
-        os.symlink(target, spare)
-    except OSError:                                 # no right to make links here: keep it where it is, under the other name
-        spare = spare_name(link)
-        os.rename(link, spare)
-        return spare
-    os.unlink(link)
-    return spare
+        os.symlink(target, fresh)
+        os.replace(fresh, link)
+        return link
+    except OSError:                                 # no right to make links here: back where it was, under another name
+        for _ in range(TRIES):
+            spare = spare_name(was)
+            with contextlib.suppress(FileExistsError):
+                into_new(link, spare)
+                return spare
+        raise
 
 
 def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: bool = False, into: Path | None = None,
@@ -18641,19 +18916,11 @@ def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: b
     ours = there(path) and untouched(path, book)
     if not there(path) or ours and not always or copy and guarded(path):
         return None
-    spare = spare_name(path, shelf, into)
-    spare.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        if copy:
-            shutil.copyfile(path, spare)
-        elif path.is_symlink() and spare.parent != path.parent:
-            spare = move_link(path, spare)
-        else:
-            os.rename(path, spare)
-    except FileNotFoundError:            # another run of the same script moved it a moment ago
+    spare = keep_as(path, lambda: spare_name(path, shelf, into), copy)
+    if not spare:
         return None
     why = "is the file that was read" if ours else "was edited, or was not made by this script"
-    print(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
+    say(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
     return spare
 
 
@@ -18661,10 +18928,9 @@ def give_back(spare: Path | None, path: Path) -> None:
     """The new file did not make it into its place: the one that had been moved for it goes back."""
     if spare and there(spare) and not there(path):
         with contextlib.suppress(OSError):
-            if spare.is_symlink() and spare.parent != path.parent:
-                move_link(spare, path)
-            else:
-                os.rename(spare, path)
+            into_new(spare, path)        # somebody else's new file may just have come: then both stay
+            if path.is_symlink():
+                relink(path, spare)
 
 
 def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path, into: Path, more: bool = False) -> None:
@@ -18681,12 +18947,14 @@ def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path,
 def swap_in(path: Path, data: bytes, first=None) -> None:
     """The new contents under the old name, all or nothing. first(): what has to happen to the old file, once the new one is
     written and nothing but a rename is left to go wrong; it returns where it put it, or None."""
-    fresh, spare = path.with_name(f".keep_edits.{os.getpid()}.new"), None
+    sweep(path.parent)
+    fresh, spare = fresh_name(path.parent), None
     try:
         fresh.write_bytes(data)
         spare = first() if first else None
-        if path.is_file():
-            shutil.copymode(path, fresh)
+        with contextlib.suppress(FileNotFoundError):     # no old file, or another run is moving it
+            if path.is_file():
+                shutil.copymode(path, fresh)
         os.replace(fresh, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -18698,22 +18966,23 @@ def swap_in(path: Path, data: bytes, first=None) -> None:
 def put(fresh: Path, path: Path, book: Path | None = None, shelf: bool = False) -> None:
     """Move a finished file into its place."""
     fresh, path, spare = Path(fresh), Path(path), None
-    if path.is_symlink() or path.is_file() and digest(path) != digest(fresh):
+    made = digest(fresh)
+    if path.is_symlink() or path.is_file() and digest_of(path) != made:
         spare = set_aside(path, book, shelf)
     try:
         os.replace(fresh, path)
     except BaseException:
         give_back(spare, path)
         raise
-    remember(path, book=book)
+    note(book or path.parent, {name_in(book or path.parent, path): made})      # what came in, not what may be there by now
 
 
 def write_bytes(path: Path, data: bytes, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
-    path = Path(path)
+    path, made = Path(path), hashlib.sha256(data).hexdigest()
     path.parent.mkdir(parents=True, exist_ok=True)
-    differs = path.is_symlink() or path.is_file() and path.read_bytes() != data
+    differs = path.is_symlink() or path.is_file() and digest_of(path) != made
     swap_in(path, data, (lambda: set_aside(path, book, into=into, always=always)) if differs else None)
-    remember(path, book=book)
+    note(book or path.parent, {name_in(book or path.parent, path): made})      # an edit made since then stays an edit
 
 
 def write_text(path: Path, text: str, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
@@ -18733,41 +19002,51 @@ def update(path: Path, text: str, book: Path | None = None, into: Path | None = 
     else:
         swap_in(path, data)
     if ours:
-        remember(path, book=book)
+        note(book or path.parent, {name_in(book or path.parent, path): hashlib.sha256(data).hexdigest()})
 
 
 @contextlib.contextmanager
 def keeping(files, root: Path, store: Path):
     """Around another program that may replace or delete some of these files: copies of all of them first, in store/<time>/,
     and afterwards only the copies of those that are gone or different stay."""
-    root, copies = Path(root), {}
-    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
-    folder = Path(store) / stamp
-    while folder.exists():
-        n += 1
-        folder = Path(store) / f"{stamp}-{n}"
-    for f in map(Path, files):
-        if f.is_file():
-            copies[f] = folder / name_in(root, f)
-            copies[f].parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(f, copies[f])
+    root, copies, folders = Path(root), {}, []
+
+    def spot(f: Path) -> Path:
+        """In this run's own folder; when another run has put the same file aside into that one, in a new one."""
+        if not folders or there(folders[-1] / below(root, f)):
+            folders.append(own_folder(store))
+        return folders[-1] / below(root, f)
+
+    def clear() -> None:                 # only folders that are empty
+        for d in sorted({p for k in copies.values() for p in k.parents if any(own in [p, *p.parents] for own in folders)} | set(folders),
+                        key=lambda p: -len(p.parts)):
+            with contextlib.suppress(OSError):
+                d.rmdir()
+        with contextlib.suppress(OSError):
+            Path(store).rmdir()
+    try:
+        for f in map(Path, files):
+            kept = keep_as(f, lambda f=f: spot(f), copy=True) if f.is_file() else None
+            if kept:                     # None: another run is putting it aside this very moment, and keeps it itself
+                copies[f] = kept
+    except BaseException:                # a full disk: nothing has happened yet, so no copy is needed
+        for kept in copies.values():
+            kept.unlink(missing_ok=True)
+        clear()
+        raise
     try:
         yield
     finally:
         lost = []
-        for f, kept in copies.items():
-            if f.is_file() and digest(f) == digest(kept):
+        for f, kept in list(copies.items()):
+            if f.is_file() and digest_of(f) == digest(kept):
                 kept.unlink()
             else:
                 lost.append(f"{f.name} {size(kept)}")
-        for d in sorted({p for k in copies.values() for p in k.parents if folder in [p, *p.parents]}, key=lambda p: -len(p.parts)):
-            with contextlib.suppress(OSError):
-                d.rmdir()                # only when empty
-        with contextlib.suppress(OSError):
-            Path(store).rmdir()
+        clear()
         if lost:
-            print(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
-                  f"kept in {folder}")
+            say(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
+                f"kept in {', '.join(str(d) for d in folders if d.is_dir())}")
 
 
 def running(pid: int) -> bool:
@@ -18790,8 +19069,7 @@ def clear_scratch(beside: Path, prefix: str = ".new-") -> None:
             note = json.loads((folder / OWNER).read_text(encoding="utf-8"))
             if folder.is_symlink() or note["by"] != "keep_edits.scratch" or note["folder"] != str(folder.resolve()):
                 continue
-            here, old = note["host"] == platform.node(), time.time() - float(note["started"]) > DAY
-            if not running(int(note["pid"])) if here and os.name != "nt" else old:
+            if gone(int(note["pid"]), note["host"], float(note["started"])):
                 shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -18843,8 +19121,13 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "keep":
+            missing = [str(f) for f in a.files if not there(f)]
             for f in a.files:
-                set_aside(f)
+                if there(f) and not set_aside(f):
+                    say(f"note: {f} is what a script here made last time; it can be made again, so no copy is kept")
+            if missing:
+                print(f"STOP: {', '.join(missing)}: no such file (a folder is not kept; name its files), so nothing was kept of it", file=sys.stderr)
+                return 2
         else:
             if a.book and not a.book.is_dir():
                 raise FileNotFoundError(2, "--book is not a folder", str(a.book))
@@ -19576,12 +19859,12 @@ def cmd_init(args) -> int:
         ],
     }
     if args.out.is_file() and not (ke.untouched(args.out) and still_blank(args.out)):  # aligned or corrected: hours of work
-        spare = ke.spare_name(args.out)
         try:
-            args.out.rename(spare)
+            spare = ke.keep_as(args.out)
         except OSError as exc:
             sys.exit(f"STOP: cannot write {args.out}: {exc.strerror}")
-        print(f"note: {args.out.name} was there already; kept as {spare}")
+        if spare:
+            print(f"note: {args.out.name} was there already; kept as {spare}")
     save(args.out, data)
     print(f"cues={len(cues)} timeline={args.out}")
     return 0
@@ -36004,6 +36287,7 @@ script says so), and a project from before there was a record (nothing is lost, 
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import own_tmp  # noqa: E401,E402,E702,F401  this process gets its own temp root (see own_tmp.py)
 import io
 import json
+import multiprocessing
 import os
 import shlex
 import shutil
@@ -37041,6 +37325,45 @@ class RemadeClipTests(Case):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(ai_video.remake("v-b", self.d), [])
 
+    def test_scripts_that_name_their_copies_themselves_share_no_name(self):
+        """Another run may have kept its own file under that name a moment ago: it used to be written over (2027-01-02)."""
+        import ai_video
+        import explainer_build
+        import lyrics_timeline
+        real, taken = ke.spare_name, []
+
+        def look(*a, **k):
+            spare = real(*a, **k)
+            if not taken:
+                taken.append(spare)
+                spare.write_text("kept by the other run", encoding="utf-8")
+            return spare
+        clip, stale = self.d / "clip.mp4", self.d / "compositions" / "captions.html.stale"
+        timeline = self.d / "timeline.json"
+        stale.parent.mkdir()
+        lyrics = self.d / "l.txt"
+        lyrics.write_text("[Verse]\n測試一句\n", encoding="utf-8")
+        for f, run in ((clip, lambda: ai_video.remake("v", self.d)), (stale.with_name("captions.html"), lambda: explainer_build.skip_captions(self.d, "why")),
+                       (timeline, lambda: lyrics_timeline.main())):
+            with self.subTest(f.name):
+                taken.clear()
+                stale.write_text("the one before", encoding="utf-8")
+                f.write_text("mine", encoding="utf-8")
+                argv = ["lyrics_timeline.py", "init", str(lyrics), "--out", str(timeline)]
+                with mock.patch.object(ke, "spare_name", look), mock.patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()):
+                    run()
+                self.assertEqual(taken[0].read_text(encoding="utf-8"), "kept by the other run")
+                self.assertEqual(len([p for p in f.parent.iterdir() if p.is_file() and p.read_text(encoding="utf-8") == "mine"]), 1)
+                for p in f.parent.glob("*.before-*"):
+                    p.unlink()
+
+    def test_no_script_moves_a_file_to_a_free_name_by_itself(self):
+        """Looking for a free name and then using it is two steps: only keep_as() makes one of them."""
+        for script in sorted(SCRIPTS.glob("*.py")):
+            if script.name != "keep_edits.py":
+                for n, line in enumerate(script.read_text(encoding="utf-8").splitlines(), 1):
+                    self.assertFalse("spare_name(" in line and "keep_as(" not in line, f"{script.name}:{n} {line.strip()}")
+
 
 class HelperTests(Case):
     def test_a_damaged_record_keeps_everything(self):
@@ -37229,7 +37552,7 @@ class HelperTests(Case):
         mine.write_text("picked: 3", encoding="utf-8")
         ke.write_text(made, "made")
         code, said = self.command("keep", mine, made, self.d / "not there.md")
-        self.assertEqual((code, said.count("kept as")), (0, 1))
+        self.assertEqual((code, said.count("kept as"), "not there.md: no such file" in said), (2, 1, True), said)
         self.assertEqual(([p.read_text(encoding="utf-8") for p in self.d.glob("titles.before-*.md")], mine.exists(), made.exists()), (["picked: 3"], False, True))
 
     def test_the_size_of_what_is_kept_is_shown(self):
@@ -37294,6 +37617,268 @@ class HelperTests(Case):
         with redirect_stdout(io.StringIO()) as said, ke.keeping([b, c], self.d, self.d / "_prev"):
             pass
         self.assertEqual((said.getvalue(), (self.d / "_prev").exists()), ("", False))
+
+    def test_a_name_taken_a_moment_ago_is_not_written_over(self):
+        """Between looking for a free name and using it, another run may have kept its own file there (2027-01-02)."""
+        real, taken = ke.spare_name, []
+
+        def look(*a, **k):
+            spare = real(*a, **k)
+            if not taken:
+                spare.parent.mkdir(parents=True, exist_ok=True)
+                spare.write_text("kept by the other run", encoding="utf-8")
+                taken.append(spare)
+            return spare
+        for shelf in (False, True):
+            taken.clear()
+            f = self.d / f"report-{shelf}.md"
+            f.write_text("with my notes", encoding="utf-8")
+            with mock.patch.object(ke, "spare_name", look), redirect_stdout(io.StringIO()):
+                spare = ke.set_aside(f, shelf=shelf)
+            self.assertEqual(taken[0].read_text(encoding="utf-8"), "kept by the other run")
+            self.assertEqual(spare.read_text(encoding="utf-8"), "with my notes")
+
+    def test_runs_of_one_second_do_not_share_a_folder_of_copies(self):
+        """The first one to end took its copies away, and with them those of the other (2027-01-02)."""
+        f, store, real = self.d / "report.md", self.d / "_prev", Path.exists
+        f.write_text("with my notes", encoding="utf-8")
+        unseen = lambda p: p.parent.name != "_prev" and real(p)          # both looked before either had made the folder
+        with mock.patch.object(Path, "exists", unseen), mock.patch.object(ke.time, "strftime", return_value="20270102-041543"), \
+                redirect_stdout(io.StringIO()):
+            first, second = ke.keeping([f], self.d, store), ke.keeping([f], self.d, store)
+            first.__enter__()
+            second.__enter__()
+            first.__exit__(None, None, None)                              # its tool left the file as it was
+            f.write_text("new", encoding="utf-8")
+            second.__exit__(None, None, None)
+        self.assertEqual([p.read_text(encoding="utf-8") for p in store.rglob("*.md")], ["with my notes"])
+
+    def test_a_folder_or_a_name_that_is_not_there_is_no_keep(self):
+        (self.d / "scenes").mkdir()
+        (self.d / "scenes" / "a.html").write_text("mine", encoding="utf-8")
+        for name in ("scenes", "nothere.srt"):
+            code, said = self.command("keep", self.d / name)
+            self.assertEqual((code, name in said, "Traceback" in said), (2, True, False), said)
+
+    def test_a_folder_that_is_a_link_to_somewhere_else(self):
+        """Its files would be kept as ../shared/x.html, out of every <time>/ folder and always in the same place: the search for
+        a free name never ended, 2046 folders in ten seconds (2027-01-02)."""
+        project, shared = self.d / "proj", self.d / "shared"
+        project.mkdir()
+        shared.mkdir()
+        (project / "compositions").symlink_to("../shared")
+        f = project / "compositions" / "x.html"
+        with redirect_stdout(io.StringIO()):
+            for n in range(3):
+                f.write_text(f"mine {n}", encoding="utf-8")
+                ke.write_text(f, "made", book=project, into=ke.pages(project))
+            for n in range(3, 5):
+                f.write_text(f"mine {n}", encoding="utf-8")
+                with ke.keeping([f], project, ke.pages(project)):
+                    f.write_text("tool", encoding="utf-8")
+        kept = list(ke.pages(project).rglob("x.html"))
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in kept), [f"mine {n}" for n in range(5)])
+        self.assertEqual({p.relative_to(ke.pages(project)).parts[1:] for p in kept}, {("compositions", "x.html")})
+        self.assertEqual([p.name for p in shared.iterdir()], ["x.html"], "nothing goes into the shared folder")
+        self.assertEqual(ke.below(project, self.d / "other" / "y.html"), Path("outside") / "y.html")
+
+    def test_a_dot_and_a_sentence_is_no_suffix(self):
+        f = self.d / ("1." + "字" * 75)
+        f.write_text("mine", encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            ke.write_text(f, "made")
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in self.files()), ["made", "mine"])
+        self.assertEqual([p.name[:5] for p in self.d.iterdir() if p.name != ke.RECORD], ["1.字字字"] * 2, "not a hidden file")
+
+    def test_an_output_that_cannot_show_chinese_does_not_stop_the_work(self):
+        f = self.d / "字幕.srt"
+        f.write_text("mine", encoding="utf-8")
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import keep_edits as k; from pathlib import Path; k.write_text(Path(sys.argv[2]), 'made')"
+        for env in ({"PYTHONIOENCODING": "ascii"}, {}):
+            r = subprocess.run([sys.executable, "-B", "-c", code, str(SCRIPTS), str(f)], capture_output=True, text=True, env={**os.environ, "PYTHONUTF8": "0", **env})
+            self.assertEqual((r.returncode, f.read_text(encoding="utf-8"), "kept as" in r.stdout), (0, "made", True), r.stdout + r.stderr)
+            f.write_text("mine again", encoding="utf-8")
+        self.assertIn("mine", {p.read_text(encoding="utf-8") for p in self.files()})
+        with mock.patch("builtins.print", side_effect=BrokenPipeError):       # nobody is listening any more
+            ke.write_text(f, "made")
+        self.assertEqual(f.read_text(encoding="utf-8"), "made")
+
+    def test_an_edit_saved_right_after_the_new_file_came_in_stays_an_edit(self):
+        """The record said what was on the disk by then, so that edit counted as made by the script."""
+        f, real = self.d / "a.srt", os.replace
+
+        def saved_meanwhile(source, target, **more):
+            real(source, target, **more)
+            if Path(target) == f:
+                f.write_text("mine", encoding="utf-8")
+        (self.d / "fresh").write_text("made", encoding="utf-8")
+        for write in (lambda: ke.write_text(f, "made"), lambda: ke.put(self.d / "fresh", f), lambda: ke.update(f, "made")):
+            f.unlink(missing_ok=True)
+            if not (self.d / "fresh").exists():
+                ke.write_text(f, "as made")                              # so that update() counts it as its own
+            with mock.patch.object(ke.os, "replace", saved_meanwhile):
+                write()
+            self.assertFalse(ke.untouched(f))
+
+    def test_what_killed_runs_left_goes_and_nothing_else(self):
+        nobody, here = 2 ** 22 + 1, ke.platform.node()
+
+        def leave(name, text, age=0.0):
+            p = self.d / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            os.utime(p, (ke.time.time() - age,) * 2)
+        held = lambda pid, host=here: f"{ke.HELD}{pid} {host}\n"
+        day = 2 * ke.DAY
+        leave("a.before-20270101-000000.srt", held(nobody))
+        leave("b.before-20270101-000000.srt", held(os.getpid()))
+        leave("c.before-20270101-000000.srt", held(5, "another"))
+        leave("d.before-20270101-000000.srt", held(5, "another"), day)
+        leave("e.before-20270101-000000.srt", "")
+        leave("f.before-20270101-000000.srt", "somebody's words", day)
+        leave("g.srt", held(nobody), day)
+        leave(f".keep_edits.{nobody}-1.new", "half", day)
+        leave(f".keep_edits.{nobody}-2.new", "half")
+        leave(f".keep_edits.{os.getpid()}-9999.new", "half", day)
+        leave("_prev/20270101-000000/h.srt", held(nobody))
+        leave("_prev/20270101-000001/i.srt", "kept", day)
+        ke._swept.clear()
+        with redirect_stdout(io.StringIO()):
+            leave("mine.srt", "mine")
+            self.assertIsNotNone(ke.set_aside(self.d / "mine.srt", shelf=True))
+            ke.write_text(self.d / "new.srt", "new")
+        left = {p.relative_to(self.d).as_posix() for p in self.d.rglob("*") if p.is_file() and "mine.srt" != p.name}
+        self.assertEqual(left, {"b.before-20270101-000000.srt", "c.before-20270101-000000.srt", "e.before-20270101-000000.srt", "f.before-20270101-000000.srt",
+                                "g.srt", f".keep_edits.{nobody}-2.new", f".keep_edits.{os.getpid()}-9999.new", "_prev/20270101-000001/i.srt", "new.srt", ke.RECORD})
+        self.assertFalse((self.d / "_prev" / "20270101-000000").exists())
+
+    def test_a_disk_that_cannot_rename_without_replacing(self):
+        """exFAT and some network disks: the name is held by a small file first; no failure leaves it behind."""
+        def cannot(*_a):
+            raise NotImplementedError
+        with mock.patch.object(ke, "rename_new", cannot), redirect_stdout(io.StringIO()):
+            self.test_a_name_taken_a_moment_ago_is_not_written_over()
+            f = self.d / "a.srt"
+            f.write_text("mine", encoding="utf-8")
+            with mock.patch.object(ke.os, "rename", side_effect=PermissionError(1, "Operation not permitted")), self.assertRaises(PermissionError):
+                ke.write_text(f, "made")                                 # locked in the Finder
+            self.assertEqual([p.name for p in self.d.glob("a*")], ["a.srt"])
+            real = os.rename
+
+            def stopped_right_after(old, new):
+                real(old, new)
+                raise KeyboardInterrupt
+            with mock.patch.object(ke.os, "rename", stopped_right_after), self.assertRaises(KeyboardInterrupt):
+                ke.set_aside(f)
+            self.assertEqual([p.read_text(encoding="utf-8") for p in self.d.glob("a*")], ["mine"], "by then it is the old file, no mark")
+            next(self.d.glob("a*")).rename(f)
+            spare = ke.set_aside(f)
+            self.assertEqual(spare.read_text(encoding="utf-8"), "mine")
+            ke.give_back(spare, f)
+            self.assertEqual((f.read_text(encoding="utf-8"), list(self.d.glob("a.before*"))), ("mine", []))
+            spare = ke.set_aside(f)
+            f.write_text("somebody else's new one", encoding="utf-8")
+            with mock.patch.object(ke, "there", lambda p: p != f and (p.is_file() or p.is_symlink())):      # it came after we had looked
+                ke.give_back(spare, f)
+            self.assertEqual((f.read_text(encoding="utf-8"), spare.read_text(encoding="utf-8")), ("somebody else's new one", "mine"))
+
+    def test_a_disk_that_is_full_while_the_copies_are_made(self):
+        a, b, real = self.d / "a.png", self.d / "b.png", shutil.copyfile
+        a.write_text("mine a", encoding="utf-8")
+        b.write_text("mine b", encoding="utf-8")
+
+        def full(source, target, **more):
+            if Path(source).name == "b.png":
+                Path(target).write_text("ha", encoding="utf-8")
+                raise OSError(28, "No space left on device")
+            return real(source, target, **more)
+        with mock.patch.object(ke.shutil, "copyfile", full), self.assertRaises(OSError), ke.keeping([a, b], self.d, self.d / "_prev"):
+            self.fail("nothing may run when the old files could not be kept")
+        self.assertEqual(sorted(p.name for p in self.d.rglob("*")), ["a.png", "b.png"])
+
+    def test_keeping_and_putting_aside_side_by_side(self):
+        """Both use the same _prev/. The two ways in which a file went for good, one by one (2027-01-02)."""
+        store, real_open, real_folder = ke.pages(self.d), ke.rename_new, ke.own_folder
+        # the other run clears its empty folder away just when this one is about to move the file into it
+        f, done = self.d / "index.html", []
+
+        def clears_first(old, new):
+            if not done and ".hyperframes" in str(new):
+                done.append(1)
+                os.rmdir(Path(new).parent)
+                os.rmdir(Path(new).parent.parent)
+            return real_open(old, new)
+        f.write_text("mine", encoding="utf-8")
+        with mock.patch.object(ke, "rename_new", clears_first), redirect_stdout(io.StringIO()) as said:
+            ke.write_text(f, "made", into=store)
+        self.assertEqual([p.read_text(encoding="utf-8") for p in store.rglob("index.html")], ["mine"])
+        self.assertIn("kept as", said.getvalue())
+        # the other run puts the file aside, into the very folder this one has just made, before it is copied
+        g, moved = self.d / "review-1.png", []
+        g.write_text("mine", encoding="utf-8")
+
+        def moves_first(where):
+            folder = real_folder(where)
+            moved.append(ke.set_aside(g, shelf=True))
+            return folder
+        with mock.patch.object(ke, "own_folder", moves_first), redirect_stdout(io.StringIO()), ke.keeping([g], self.d, self.d / "_prev"):
+            pass
+        self.assertEqual([p.read_text(encoding="utf-8") for p in (self.d / "_prev").rglob("*.png")], ["mine"])
+        # and when the file is there again by then, the copy takes another name
+        g.write_text("mine, later", encoding="utf-8")
+        (self.d / "_prev" / "x").mkdir()
+        (self.d / "_prev" / "x" / g.name).write_text("kept by the other run", encoding="utf-8")
+        first = [self.d / "_prev" / "x"]
+        with mock.patch.object(ke, "own_folder", lambda where: first.pop() if first else real_folder(where)), redirect_stdout(io.StringIO()), \
+                ke.keeping([g], self.d, self.d / "_prev"):
+            g.write_text("new", encoding="utf-8")
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in (self.d / "_prev").rglob("*.png")), ["kept by the other run", "mine", "mine, later"])
+
+    @unittest.skipUnless("fork" in multiprocessing.get_all_start_methods() and ke and ke.fcntl, "starts its runs with fork")
+    def test_six_files_written_at_once_are_all_in_the_record(self):
+        start = multiprocessing.get_context("fork")
+
+        def run(f, together):
+            together.wait(30)
+            ke.write_text(f, "made")
+        for turn in range(10):
+            folder = self.d / str(turn)
+            folder.mkdir()
+            together = start.Barrier(6)
+            runs = [start.Process(target=run, args=(folder / f"{n}.srt", together)) for n in range(6)]
+            for p in runs:
+                p.start()
+            for p in runs:
+                p.join(60)
+            self.assertEqual(len(ke.recorded(folder)), 6)
+
+    @unittest.skipUnless("fork" in multiprocessing.get_all_start_methods(), "starts its runs with fork")
+    def test_forty_times_four_runs_at_once_lose_nothing(self):
+        mine, start = "the report somebody wrote notes into " * 200, multiprocessing.get_context("fork")
+
+        def run(f, number, together, told):
+            try:
+                together.wait(30)
+                with redirect_stdout(io.StringIO()):
+                    if number % 2:
+                        with ke.keeping([f], f.parent, ke.pages(f.parent)):
+                            pass                                          # a tool that changed nothing
+                    ke.write_text(f, f"new {number}", into=ke.pages(f.parent) if turn % 2 else None)      # the same store, or beside it
+                told.put("")
+            except BaseException as error:
+                told.put(repr(error))
+        for turn in range(40):
+            f = self.d / str(turn) / "report.md"
+            f.parent.mkdir()
+            f.write_text(mine, encoding="utf-8")
+            together, told = start.Barrier(4), start.Queue()
+            runs = [start.Process(target=run, args=(f, n, together, told)) for n in range(4)]
+            for p in runs:
+                p.start()
+            self.assertEqual([told.get(timeout=60) for _ in runs], [""] * 4)
+            for p in runs:
+                p.join()
+            self.assertTrue([p for p in f.parent.rglob("*.md") if p.read_text(encoding="utf-8") == mine], f"turn {turn}: the old file is gone")
 
 
 if __name__ == "__main__":
@@ -44445,7 +45030,6 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "minimax_cloud | command with an output": [3, "clip.mp4 與雲端紀錄", "已有片就不送；要重做先移到 _prev/", "test_a_remade_clip_comes_back_when_minimax_made_nothing"],
   "minimax_cloud | tempfile.TemporaryDirectory": [2, "這次執行自己建的暫存資料夾", "剛建好的空資料夾，用完整個刪", ""],
   "put_back | shutil.move": [1, "剛移走的舊片", "原位置空著才放回去", "test_a_remade_clip_comes_back_when_nothing_was_sent"],
-  "remake | Path.rename": [1, "要重做的那段片（可能是付費的）", "不管有沒有改過一律改名成 clip.before-<時間>.mp4 並印大小；沒送出就改回來", "test_remaking_a_clip_always_keeps_the_old_one"],
   "settle | Path.rename": [1, "失敗的 runner 留下的片", "改名成 clip.failed-<時間>.mp4，不蓋同名", "test_failed_run_with_a_clip_and_stale_clips"],
   "shelve | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "shelve | shutil.move": [1, "使用者或 runner 的檔", "移到新的 _prev/<時間>/，不蓋同名", "test_prompt_keeps_hand_edits_unless_forced_and_backs_up_before_overwriting"],
@@ -44454,7 +45038,6 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "write_prompt | Path.write_text": [1, "prompt.txt（會手改）", "手改過就不寫；--force 先移到 _prev/", "test_prompt_keeps_hand_edits_unless_forced_and_backs_up_before_overwriting"],
   "write_record | Path.write_text": [1, "自己的紀錄 prompt.meta.json", "只有它寫，直接換", "test_keep_edits_only_adopts_hand_edits"]},
  "apply_shots.py": {
-  "main | keep_edits.swap_in": [1, "分鏡的備份", "新檔名，不蓋同名", "test_shot_lines_written_by_hand_are_kept"],
   "main | keep_edits.update": [1, "STORYBOARD.md（使用者的）", "只換 shots.json 管的那幾行；那幾行是手寫的就先存一份", "test_shot_lines_written_by_hand_are_kept"]},
  "audio_probe.py": {
   "main | keep_edits.write_text": [1, "--out 的量測報告", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_measurement_with_notes_in_it_is_kept"]},
@@ -44504,8 +45087,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "cmd_packets | shutil.copyfile": [1, "_dispatch_context.md（會手填）", "已存在就不動", "test_packets_changed_by_hand_are_kept"],
   "cmd_preset | keep_edits.write_bytes": [2, "frame.md、字幕皮膚（會手改）", "沒有 --force 就停；和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_filled_in_frame_md_is_kept_when_forced"],
   "cmd_sync | keep_edits.update": [1, "STORYBOARD.md（使用者的）", "只換 duration 那一行（文件寫明由旁白決定）", "test_sync_durations_updates_and_inserts"],
-  "extend_frame | keep_edits.update": [1, "格檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"],
-  "skip_captions | Path.rename": [1, "captions.html", "改名成 .stale；已有就換新名字", "test_captions_that_are_skipped_twice"]},
+  "extend_frame | keep_edits.update": [1, "格檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_pages_changed_by_hand_are_kept_out_of_the_films_way"]},
  "fetch_fonts.py": {
   "genseki | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "genseki | Path.write_bytes": [2, "本機快取", "已有就不寫", ""],
@@ -44520,7 +45102,6 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "noto | shutil.copy": [1, "專案的 assets/fonts/", "已有同名檔就不動", "test_fonts_that_are_there_already_are_left_alone"]},
  "find_images.py": {
   "get | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "get | keep_edits.swap_in": [1, "CREDITS.md 的備份", "新檔名，不蓋同名", "test_a_credit_line_written_by_hand_is_kept"],
   "get | keep_edits.update": [1, "CREDITS.md（會手寫）", "只換這張圖那一行；手寫的先存一份", "test_a_credit_line_written_by_hand_is_kept"],
   "get | keep_edits.write_bytes": [1, "下載的照片（會裁切修圖）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_cropped_web_picture_is_kept"]},
  "fix_voice.py": {
@@ -44541,8 +45122,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "main | keep_edits.write_bytes": [1, "clip.mp4（會剪）", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_trimmed_clip_is_kept"],
   "main | keep_edits.write_text": [3, "workflow_api.json、comfy_meta.json", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_a_trimmed_clip_is_kept"]},
  "hf_cli.py": {
-  "guard_media | command with an output": [1, "去背的輸出（-o、-b；可能是使用者修過的素材）", "已經在的檔或資料夾一律拒絕（結束碼 2），要給新檔名；只能寫在這支片自己的資料夾底下、不進成品資料夾", "test_outputs_stay_in_the_film_folder_out_of_delivery_and_never_replace"],
   "guard_capture | command with an output": [1, "（只是組出 capture 的參數）", "不寫檔；-o 指到的資料夾已存在就拒絕，所以擷取不會寫進已有東西的資料夾", "test_output_has_to_be_a_new_capture_folder_inside_planning"],
+  "guard_media | command with an output": [1, "去背的輸出（-o、-b；可能是使用者修過的素材）", "已經在的檔或資料夾一律拒絕（結束碼 2），要給新檔名；只能寫在這支片自己的資料夾底下、不進成品資料夾", "test_outputs_stay_in_the_film_folder_out_of_delivery_and_never_replace"],
   "in_reach | keep_edits.keeping": [3, "snapshot -o、keyframes --shot、add --force 會清掉或蓋掉的檔", "先各留一份，跑完只留真的被動到的", "test_captures_that_are_cleared_away_are_kept"],
   "main | keep_edits.set_aside": [1, "render -o 的成片", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著；-o 是有東西的資料夾就停", "test_a_film_changed_since_it_was_rendered_is_kept"],
   "render_output | command with an output": [1, "（只是比對參數名稱）", "不寫檔", ""],
@@ -44556,33 +45137,37 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "main | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "main | keep_edits.write_text": [1, "planning/ideas-used.json（抽過的點子紀錄）", "和上次做的一樣才換；手改過先改名留著", "test_same_seed_same_draw_and_nothing_twice"]},
  "keep_edits.py": {
+  "alone | os.open": [1, "資料夾本身（只上鎖）", "不寫東西", "test_six_files_written_at_once_are_all_in_the_record"],
   "clear_scratch | shutil.rmtree": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "標記寫的是這個資料夾、這台電腦、程式已經不在（別台電腦的要過一天）才刪", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
   "copy | Path.unlink": [1, "move 的來源檔", "新位置寫好、核對過才刪", "test_copy_and_move_in_place_of_cp_and_mv"],
   "copy | shutil.copyfile": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "核對大小後才換上", "test_copy_and_move_in_place_of_cp_and_mv"],
-  "give_back | os.rename": [1, "剛移開的舊檔", "新檔換不上時改回原名", "test_a_full_disk_leaves_the_old_file_in_its_place"],
+  "hold | os.open": [1, "佔名字的小檔（磁碟不支援不蓋檔的改名時才用）", "已有同名檔就不建", "test_a_disk_that_cannot_rename_without_replacing"],
+  "into_new | os.rename": [1, "舊檔、備份的暫名檔", "名字已經用佔位檔佔住才改名，不蓋別人的", "test_a_disk_that_cannot_rename_without_replacing"],
+  "keep_as | Path.unlink": [1, "自己的暫名檔", "沒有變成備份才刪", "test_a_disk_that_is_full_while_the_copies_are_made"],
+  "keep_as | shutil.copyfile": [1, "備份", "先寫暫名檔，再換成沒有人用的名字", "test_times_typed_into_the_json_survive_align"],
   "keep_block | own set_aside": [1, "頁面裡被手改過的自動區塊", "整頁先留到 .hyperframes/kept/", "test_a_block_changed_inside_a_page_is_kept_when_only_that_step_runs_again"],
-  "keeping | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "keeping | Path.rmdir": [2, "自己剛建的資料夾", "空的才刪", "test_what_another_program_takes_away_is_kept"],
-  "keeping | Path.unlink": [1, "自己剛留的備份", "原檔沒變才刪備份", "test_what_another_program_takes_away_is_kept"],
-  "keeping | shutil.copyfile": [1, "備份", "新的時間資料夾", "test_what_another_program_takes_away_is_kept"],
+  "keeping | Path.unlink": [2, "自己剛留的備份", "原檔沒變，或備份還沒做齊就出錯才刪", "test_what_another_program_takes_away_is_kept"],
+  "keeping.clear | Path.rmdir": [2, "自己剛建的資料夾", "空的才刪", "test_what_another_program_takes_away_is_kept"],
+  "let_go | Path.unlink": [1, "自己佔名字的小檔", "內容是自己寫的那一行（或空的）才刪", "test_a_disk_that_cannot_rename_without_replacing"],
   "main | own set_aside": [1, "Agent 要自己改寫的檔", "和上次做的一樣就不動；其他先留一份", "test_keep_before_writing_over_a_file_oneself"],
-  "note_override | open": [1, "未過關卡放行紀錄.md", "只往後加一行，不改前面的", "test_the_override_note_is_only_ever_added_to"],
-  "move_link | os.rename": [1, "被移開的捷徑", "這台不能建捷徑時，原地改名", "test_a_link_put_aside_still_leads_to_its_file"],
-  "move_link | os.symlink": [1, "被移開的捷徑", "換到收藏資料夾，仍指到原來那個檔", "test_a_link_put_aside_still_leads_to_its_file"],
-  "move_link | os.unlink": [1, "被移開的捷徑", "新位置的捷徑做好才拿掉舊的；只拿掉捷徑，不動它指到的檔", "test_a_link_put_aside_still_leads_to_its_file"],
   "note | own swap_in": [1, "自己的紀錄 .generated.json", "寫不進去也不影響工作", "test_a_record_that_cannot_be_written_does_not_stop_the_work"],
+  "note_override | open": [1, "未過關卡放行紀錄.md", "只往後加一行，不改前面的", "test_the_override_note_is_only_ever_added_to"],
+  "own_folder | Path.mkdir": [1, "這次執行自己的時間資料夾", "已經有人用就換下一個名字，不共用", "test_runs_of_one_second_do_not_share_a_folder_of_copies"],
   "put | os.replace": [1, "舊檔", "上一列先留過才換", "test_nothing_is_written_through_a_link"],
   "put | own set_aside": [1, "舊檔", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_nothing_is_written_through_a_link"],
+  "ready | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", "test_keeping_and_putting_aside_side_by_side"],
+  "relink | os.replace": [1, "被移開的捷徑", "改好方向的捷徑換掉剛移過去的那一個；不動它指到的檔", "test_a_link_put_aside_still_leads_to_its_file"],
+  "relink | os.symlink": [1, "被移開的捷徑", "換到收藏資料夾，仍指到原來那個檔", "test_a_link_put_aside_still_leads_to_its_file"],
+  "rename_new | os.rename": [1, "舊檔、備份的暫名檔", "只在 Windows 走這裡；已有同名檔時系統會拒絕", ""],
   "scratch | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "scratch | Path.write_text": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
   "scratch | shutil.rmtree": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
   "scratch | tempfile.mkdtemp": [1, "旁邊的 .new-…／_new-…（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_a_killed_run_is_cleaned_up_only_when_it_is_ours"],
-  "set_aside | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "set_aside | os.rename": [1, "改過的檔", "新檔名，不蓋同名", "test_two_edits_in_one_second_get_two_names"],
-  "set_aside | shutil.copyfile": [1, "備份", "新檔名，不蓋同名", "test_times_typed_into_the_json_survive_align"],
   "swap_in | Path.unlink": [1, "自己的暫名檔", "失敗時清掉", "test_a_run_that_is_cut_off_leaves_the_old_file_whole"],
   "swap_in | Path.write_bytes": [1, "暫名檔", "寫完才換上", "test_a_run_that_is_cut_off_leaves_the_old_file_whole"],
   "swap_in | os.replace": [1, "由呼叫的函式決定", "呼叫前已經留過", "test_nothing_is_written_through_a_link"],
+  "sweep | Path.rmdir": [1, "收藏資料夾裡的時間資料夾", "清掉佔名檔之後是空的才刪", "test_what_killed_runs_left_goes_and_nothing_else"],
+  "sweep | Path.unlink": [1, "被強制結束的程式留下的佔名檔、暫名檔", "認得出是這支程式寫的、那個程式已經不在（暫名檔和別台電腦的要過一天）才刪", "test_what_killed_runs_left_goes_and_nothing_else"],
   "update | own set_aside": [1, "捷徑或唯讀的檔", "先移開留著，改好的內容另外寫成新檔", "test_part_of_a_link_or_a_read_only_file_is_changed_in_a_copy"],
   "update | own swap_in": [2, "使用者或腳本的檔", "只改其中一部分，其他照舊；手改過的仍算手改過；捷徑和唯讀的已先移開", "test_changing_part_of_an_edited_file_does_not_make_it_ours"],
   "write_bytes | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
@@ -44590,7 +45175,6 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/write_sites.json" <<'AGEN
   "write_bytes | own swap_in": [1, "舊檔", "上一列先留過才換", "test_a_second_name_of_the_same_file_keeps_its_contents"]},
  "lyrics_timeline.py": {
   "cmd_align | keep_edits.set_aside": [1, "timeline.json（會手改）", "手打過時間就先存一份", "test_times_typed_into_the_json_survive_align"],
-  "cmd_init | Path.rename": [1, "timeline.json（會手改）", "空白又沒動過才換，否則先改名", "test_init_does_not_throw_an_aligned_timeline_away"],
   "write_file | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "write_file | keep_edits.update": [1, "timeline.json（會手改）", "align 前已留過；捷徑和唯讀的先移開，改好的另外寫成新檔", "test_a_timeline_that_is_a_link_or_read_only"],
   "write_file | keep_edits.write_text": [1, "SRT、timeline.js", "和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先改名留著", "test_exports_changed_by_hand_are_kept"]},

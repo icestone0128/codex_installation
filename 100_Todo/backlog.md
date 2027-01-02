@@ -13,10 +13,12 @@
 
 ## 進行中與等時間或條件的（Agent 屆時做，不用本人現在動手）
 
-- [ ] 五個排程的執行紀錄：01-02 週六清晨的技能自我檢查跑完後看 `~/.local/share/agent-tools/schedule-runs/`，五個都跑過要到 01-08 週五。01-01 23:30 只有 `daily-diary` 一筆（22:16 開始、22:17 結束，已有日記所以沒有寫入）。
-- [ ] 今晚修正組的修改做完後，由沒參與修改的 Agent 獨立複驗，再跑安裝包同步、比對與版本寫死檢查後提交。23:20 時還在改的技能：`code-animation-video`、`video-creation-automation`、`video-processing-automation`、`video-spec-builder`、`video-tool-evaluation`、`local-ai-short-film`、`deid`、`cross-device-sync`、`motion-craft`、`muse-video`、`google-flow-video`、`hyperframes-cli`。
-- [ ] 影片規劃時一併問個人風格檔裡還沒決定的事（旁白人選、品牌標、自己的角色能不能上短片）：01-01 查過，製作技能的共用題組只問配樂、音效、B-roll 的來源，沒有任何一句叫 Agent 去看那張待定清單。要加的文字已寫好交給修正組套用（技能正在被修改，不能同時改）；套用後勾掉。
-- [ ] 這一輪改了但還沒同步進安裝包的：`tool-integration-workflow` 0.4.2（Item 12 內嵌）、`voice-reply` 0.9.1。
+- [ ] 五個排程的執行紀錄：01-02 週六技能自我檢查有開始與結束兩筆；五個都跑過要到 01-08 週五。位置 `~/.local/share/agent-tools/schedule-runs/`。
+- [ ] 01-02 03:23 提交的第四批（`8685cf3`：防護 hook、`deid`、影片臉框等 14 個技能）還沒有獨立複驗：派沒參與修改的 Agent 做。前三批的複驗已做完，找到的六條高風險缺口就是第四批修的。同一批留下「禁字跨兩條字幕漏判」未修。
+- [x] 影片規劃時一併問個人風格檔裡還沒決定的事：已套用在 `video-creation-automation/references/quick-intake.md`〈個人風格檔裡還沒決定的事〉，`video-tool-evaluation` 有指標（01-02 查到）。
+- [x] `tool-integration-workflow` 0.4.2、`voice-reply` 已同步進安裝包（01-02 逐檔相同）。
+- [ ] Kie.ai 兩支的重複付費修正等 Arry 執行套用腳本（見 `HANDOFF.md`〈Next action〉）；套用後跑 `media-asset-kit` 全套測試（複本上是 853 項）、同步第 53 項、把核對紀錄的未修 A 4、B 2 改成 0。今天以前的 `tasks.json` 沒存內容，鏡的資料夾改名後認不出來，會再送一次。
+- [ ] `project-init-sync`：推送前檢查也查個人資料（現在只有 `upstream-refresh` 的閘門查）；commit 訊息剪刀線（`# --- >8 ---`）之後的內容也掃（閘門這邊已補）。週六自我檢查下一輪接著做。
 - [ ] 推送前檢查的兩週紀錄約 01-15 看、紅旗詞計數四週約 01-29 看（都看每週報告）。
 - [ ] MacBook Air：下次在那台開對話時，由那台的 Agent 跑 `snapshot-data-layer.sh --verify`（12-27 那份快照跑超過 300 秒被停，是否完整沒確認），並把 01-01 的讀金鑰防護套到那台的 Claude 設定。
 - [ ] 錯題網站下一次自動產生觀念頁與遊戲時，看是否照個人風格：01-01 查過，12-07 之後沒有新建的頁（現有 5 頁都是 11-28 的題，12-30 改過色），要等有新考卷上傳。

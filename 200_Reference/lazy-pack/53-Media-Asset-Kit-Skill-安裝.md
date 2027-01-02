@@ -206,7 +206,9 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 
 ## 踩坑修正
 
-- **`minimax_h3.py`（付費）0.36.2 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）；送出途中改了 `prompt.txt`，改的字會留著。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。
+- **`minimax_h3.py`（付費）0.36.2 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）；送出途中改了 `prompt.txt`，改的字會留著。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。2027-01-02 起，同一個指令做好後再跑會停下（結束碼 3），要重抽加 `--again`。
+- **Kie.ai 兩支（`kie_video.py`、`kie_suno.py`）送出後沒收到回應**：不要重跑同一個指令，會再付一次；先到 kie.ai 的紀錄頁看有沒有任務（2027-01-02 用假伺服器重現，修正還沒放進這一版）。
+- **更新套件後顯示已安裝、其實不能用**：numpy 升到 2.6 時 uv 會把 numba 降到舊版，`vcswap` 的 librosa 就載不起來。安裝器 2027-01-02 起裝完會真的算一次，不過就停下並標成壞掉。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
 - **GitHub release 下載極慢**：作者網路實測約 40KB/s（Hugging Face 同時段約 2–8MB/s）。同一個模型檔在三個 Hugging Face 倉庫的大小與 SHA-256 都一致；安裝器在 GitHub 一分鐘低於 100KB/s 時自動換鏡像續傳，並在安裝當下讀取鏡像公布的大小與 SHA-256 驗證（不寫死雜湊，符合 LazyPack 不鎖版本的規則）。
@@ -1409,6 +1411,7 @@ scripts/ming_tts.py
 scripts/minimax_h3.py
 scripts/music3_song.py
 scripts/music_library.py
+scripts/paid_tasks.py
 scripts/placing.py
 scripts/pron_rules.json
 scripts/pron_rules.py
@@ -1438,6 +1441,8 @@ tests/test_kie_video.py
 tests/test_minimax_paid_clips.py
 tests/test_minimax_submit_unknown.py
 tests/test_music_library.py
+tests/test_number_compare.py
+tests/test_paid_tasks.py
 tests/test_pron_rules.py
 tests/test_ref_music_profile.py
 tests/test_review2_fixes_20261219.py
@@ -1446,6 +1451,7 @@ tests/test_review_fixes_20261219.py
 tests/test_review_fixes_20261226.py
 tests/test_selfcheck_20261219.py
 tests/test_selfcheck_20261226.py
+tests/test_selfcheck_20270102.py
 tests/test_selfcheck_followups.py
 tests/test_sfx_library.py
 tests/test_small_fixes.py
@@ -1538,8 +1544,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.40.1"
-  last-updated: "2027-01-01"
+  version: "0.42.1"
+  last-updated: "2027-01-02"
 ---
 
 # 影音素材工具箱
@@ -1707,7 +1713,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 ## 判斷與規則
 
-- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。任務已建立（已計費）、片子還沒到手是 exit 5（不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
+- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；同一個指令已經做好片子又再跑，也以 3 停下，真的要重抽才加 `--again`（會再付一次）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。任務已建立（已計費）、片子還沒到手是 exit 5（不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
 - **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
 - **讀音換字**：`ming_tts.py`、`breezyvoice_tts.py`、`drama3_tts.py` 合成前套用 `pron_rules.json` 裡這個引擎的 `auto` 規則（只改送進模型的文字，參考音逐字稿不換，`MEDIA_KIT_PRON_RULES=0`／`false`／`off`／`no` 關掉）；`auto: false` 的只列成建議，由人看語境。**行為改變（0.25.0）**：使用者自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json` 以前只用在 `film_mac` 的讀音自審，現在標 `auto: true` 的條目也會在這三個引擎合成前自動換字。內建規則表壞掉時合成停下（不會沒換字就念）。`film_mac` 把同一份規則（只取短片會用到的引擎、一律不自動換）併進上游 `pron_guard` 的自審。
 - **工具評估**：MiniMax 與 Kie.ai 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。程式會擋（`tool_eval_gate.py`）：`minimax_h3.py run／regen` 與 `kie_suno.py submit／replace` 加 `--yes` 時，從 `--out`（與 `--shot`、歌詞檔、任務檔）往上找這份檔案（找到專案根，也就是有 `AGENTS.md`、`.git` 或 `HANDOFF.md` 的那層就停，不撿上層別專案的），或用 `--tool-evaluation <檔案或資料夾>` 指定，跑共用驗證腳本，並要求 `gen-minimax-h3-cloud`（MiniMax）或 `audio-song-generation`（Kie.ai）那一列是 `selected` 或 `fallback`；不通過就 `STOP：` 並以 6 結束，不送出。用過的評估記在 `meta.json`／任務檔，`regen`、`replace` 自動沿用。不是影片工作的單首歌，`kie_suno.py` 加 `--not-for-video`。
@@ -1738,10 +1744,11 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先跑 `kie_suno.py key-check`，`KEY_OK` 就走 Kie.ai（不必有 Suno 方案；送出前報點數、拿到同意才 `--yes`）。公開與營利都可以，但授權未確認、風險由使用者承擔，交付時註明；平台或客戶要求授權證明時改走下面的路線。沒有 key 時問有沒有付費 Suno 方案，有就由 Agent 代操作 Suno 網頁並從網頁下載（使用者先登入；免費方案下載數是 0，當作沒有 Suno）。都沒有或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
 - Breeze TTS 2 只用在短劇的角色參考音（照上游 `voices` 階段：句子是角色的 `voice_sample`、描述是 `voice_design`、seed 用 `voice_<角色>`、預設 7，cfg 4）。`voice_design` 要寫明性別與年齡，沒寫就停下來問（`voice-design` 與 `film_mac.py` 的參考音階段都會以 `STOP：` 擋下）。設計出來的聲音由使用者試聽決定，不替使用者挑；不拿它當 Ming、Drama 3 或 `voice-reply` 旁白的參考音（2026-11-26 決定）。這段錄音之後若要當 BreezyVoice 的參考，內容要和 `voice_sample` 一字不差，聽寫念歪就換 seed（film.json `seeds` 加 `voice_<角色>`）刪檔重做。授權：權重與產出都只限研究與非商業使用，也不能拿產出訓練其他模型；營利作品改用本人同意、自己有權利的錄音。
-- MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞）；比需要的短時由後製循環接上。使用者這支片的配樂選了「AI 生成」時用它（來源先問，不設預設）；這台跑不了（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）就回報並再問一次，他改選程式合成才用 `code-animation-video` 的 `bgm_synth.py`（舊名 `synth_score.py` 是它的相容入口，舊指令仍可用）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
+- MiniMax Music 3 只做純器樂配樂（照上游 `music_scenes.py`）：`media_kit.py score` 的歌詞欄放約 14 個 `[Instrumental]` 標籤、caption 寫明不要人聲，做 3 版後用人聲分離挑人聲殘留最低的那版（夾著像人聲的長音會蓋過台詞；長度夠的先挑；有幾版沒量到會講，全部沒量到就不挑、以 1 結束）；比需要的短時由後製循環接上。使用者這支片的配樂選了「AI 生成」時用它（來源先問，不設預設）；這台跑不了（不是 Apple Silicon Mac 又沒有上游 runtime、沒裝且使用者不同意下載、記憶體不夠）就回報並再問一次，他改選程式合成才用 `code-animation-video` 的 `bgm_synth.py`（舊名 `synth_score.py` 是它的相容入口，舊指令仍可用）；其他場合照 `knowledge/music-generation-options.md` 的方案表讓使用者選。授權：公開發布要清楚標示是 AI 生成，不論營利與否；營利作品另要在畫面或片尾標示「MiniMax-Music3」。
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。要角色長相穩定時照上游練角色 LoRA（`lora-dataset`＋`lora-train`，生圖加 `--lora`，不烘進模型），見 [references/components.md](references/components.md)〈角色 LoRA 訓練〉。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
+- `--lyrics`、`--style`、`--prompt` 這類可以給文字或檔案的參數：寫成路徑或檔名（中間有空格也算）而找不到那個檔，以 2 停下；是一句話、只是裡面或結尾帶檔名的（「請看 README.md」「海報上寫著readme.md」），印 `注意：` 並當成文字用，看到就先確認。
 - 輸出檔已經存在時不拿舊檔交差：`edit`、`image`、`voice-design --out` 做成功才把舊檔移到旁邊的 `_prev/` 換上新的，失敗就不動舊檔並以非 0 結束（mflux 本身不覆蓋，會另存 `_1`）。`tts --out` 只收 `.wav`；`tts --text` 遇到同名舊檔，只有紀錄證明就是這個檔、台詞與參考聲音內容都相同才沿用，否則做成功後舊檔移到 `_prev/`。`--jobs` 批次續跑：只有檔案仍是紀錄的那一份、而台詞或參考聲音內容改了才重做；沒有紀錄、舊格式紀錄、事後被換過的檔一律保留（內容不符時印「注意」，要重做先把檔移走）。`voice-design --film` 照上游沿用既有的角色參考音，要重做先刪檔。
 - 重跑不會弄丟人改過的成品：歌、配樂、分離檔、放大後的片、本機 H3 的片段、`ming`／`drama3` 的聲音、報告與並排圖，和上次做的一模一樣就直接換、不堆檔；改過、別人放的、捷徑、唯讀或沒有紀錄的，先移到旁邊的 `_prev/<時間>/`（文字檔是 `<檔名>.before-<時間>`），印一行 `note:` 與檔案大小（要告訴使用者）。新檔做完才換上，失敗或中斷不動舊檔（被強制結束留下的 `.new-*/` 下次自動清掉，只清自己標記的）。三個素材庫的 `sync` 也一樣：本機剪過、調過音量的檔先移到那一類的 `_prev/<時間>/`，再放回清單上的原檔。自己要複製、搬移檔案時不用 `cp`、`mv`，用 `scripts/keep_edits.py copy <檔> <新位置>`、`move`，規則相同；片段、配樂、字幕放進專案底下的 `out/`、`assets/`、`scenes/` 都照常（帶不帶 `--book` 都一樣）。它只拒絕一件事：把影片或字幕放進成品位置（任何一層叫 `01_Final_Output`，或直接放在 `100_Todo/projects/<片名>/` 這一層）會以 2 停下，因為成片要先過量測與字幕關卡，改用 `video-processing-automation/scripts/outputs.py copy` 或 `code-animation-video/scripts/deliver.py`（這個技能沒有這兩支）。`upscale` 的 `--out` 和輸入是同一個檔會停。
 - **花錢做的一律留**（2026-12-29 起）：`kie_video.py`、`minimax_h3.py` 的片段與 `kie_suno.py` 的歌，重做時不管有沒有改過，舊的都改名成旁邊的 `<檔名>.before-<時間>`，印 `note:` 與大小；取回同一個檔不會多留。不要的由使用者自己刪。
@@ -1751,7 +1758,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py`、`ref_music_profile.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
-- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`music` 要連到 api.openverse.org 與 `get` 印出的來源主機；三個素材庫要能寫 `{{SYNC_ROOT}}/knowledge/` 的 `sfx-library`、`bgm-library`、`broll-library`、`media-imports`，並連到 freesound.org、cdn.freesound.org、api.openverse.org、api.pexels.com、videos.pexels.com、images.pexels.com 與計畫列出的主機；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai、kieai.redpandaai.co（Kie.ai 收首幀與參考音的主機）；`music` 要連到 api.openverse.org 與 `get` 印出的來源主機；三個素材庫要能寫 `{{SYNC_ROOT}}/knowledge/` 的 `sfx-library`、`bgm-library`、`broll-library`、`media-imports`，並連到 freesound.org、cdn.freesound.org、api.openverse.org、api.pexels.com、videos.pexels.com、images.pexels.com 與計畫列出的主機；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
@@ -1816,7 +1823,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/components.md" <<'AGENT_L
 ```
 media-asset-kit/
   install-state.json        每個元件的安裝紀錄（版本、commit、時間）；讀不出來時安裝程式會把它改名成 install-state.json.broken-<時間> 再重新記錄
-  locks/                    三個素材庫寫清單、`minimax_h3.py` 送出與取回時的鎖檔（只在這台有效）
+  locks/                    三個素材庫寫清單、付費影片（`paid_tasks.py`）送出與取回時的鎖檔（只在這台有效）
   pycache/                  Python 編譯出來的 .pyc（各支程式都不寫進放在雲端硬碟的技能資料夾；可以整個刪掉）
   sfx/                      音效庫＋manifest.json
   sfx-library/              常用音效庫的檔案（照 knowledge/sfx-library/manifest.json 下載；index.html 是試聽頁）
@@ -1839,7 +1846,7 @@ media-asset-kit/
   flashvsr/vpipe（含 build/）, models-root/, data.mdb   FlashVSR+（vpipe 與它的模型登記，只限 Apple Silicon Mac）
 ```
 
-版本策略：一律裝當下最新版，不鎖版本；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
+版本策略：一律裝當下最新版，不鎖版本；裝完沒有試做的元件（`separator`、`vcswap`、`loratrain`、`h3facerefine`）會在自己的環境跑幾秒功能檢查（載入套件，前兩個另外用 librosa 量一段音高），試做或檢查沒過就 `STOP`，`status` 列成未安裝並寫原因，修好重跑 `install` 才恢復（和別的元件共用環境時，會列出哪幾個也要重驗）。還沒有完成紀錄的元件，安裝中途停下來（例如套件那一步失敗）一樣列成未安裝；檔案都在、只是沒有紀錄的，列成「已安裝，沒有安裝紀錄」，重跑 `install` 會補上。連不到顯示卡（在沙盒裡跑）或 ACE-Step 伺服器還開著時不試做，以非 0 結束但原本的狀態不變，照訊息換個地方或關掉伺服器再跑一次；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
 
 ## CC0 音效庫
 
@@ -1940,7 +1947,7 @@ media-asset-kit/
 
 - 來源：社群轉成 MLX 的 `mlx-community/MiniMax-Music3-mxfp8`（約 14GB，不是 MiniMax 官方發布），由 `mlx-audio` 執行，和 Drama 3 共用 `mlx-audio/venv`。官方模型卡寫要 CUDA；ComfyUI＋MPS 有文字編碼器卡在 CPU 的問題，所以 Mac 走 mlx-audio。
 - **只做純器樂配樂，不用來唱詞歌**（2026-11-26 作者決定照上游）：上游 `docs/01_總覽與架構.md` 寫配樂用 Music 3，因為 YuE2 會夾人聲又不能商用；有人聲的歌照 `song-vocals.md`。同日試過拿它唱詞歌（8 句都唱到，但兩版結尾都多唱一小段歌詞以外的聲音），之後不採用。
-- `media_kit.py score` 照上游 `pipeline/example_D-7/music_scenes.py`：歌詞欄只放約 14 個 `[Instrumental]` 標籤（太少會太短：只放 1 個時，10 秒上限只做出 5.6 秒），caption 寫明不要人聲、不要哼唱、不要像人聲的長音；上限設成需要秒數＋8（至少 40、最多 300）；做 3 版（seed 61–63），每版用 BS-RoFormer 分離（`--mdxc_overlap 2`，只用來排名），人聲殘留（人聲軌對伴奏軌的音量比）最低的勝出，太短的扣分。比需要的短時，由後製循環接上（上游用 3 秒交叉淡化）。
+- `media_kit.py score` 照上游 `pipeline/example_D-7/music_scenes.py`：歌詞欄只放約 14 個 `[Instrumental]` 標籤（太少會太短：只放 1 個時，10 秒上限只做出 5.6 秒），caption 寫明不要人聲、不要哼唱、不要像人聲的長音；上限設成需要秒數＋8（至少 40、最多 300）；做 3 版（seed 61–63），每版用 BS-RoFormer 分離（`--mdxc_overlap 2`，只用來排名），人聲殘留（人聲軌對伴奏軌的音量比）最低的勝出；比需要短的版本不會贏過夠長的，有一版比較短但乾淨很多時會另外提醒，挑到的聽得出人聲再改用它。比需要的短時，由後製循環接上（上游用 3 秒交叉淡化）。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：需要 60 秒、3 版，68 秒的一版約 4.5 分鐘，有一版只做出 35 秒；連分離挑版共約 13 分鐘，峰值 16.3GB。人聲殘留 1.10／0.50／1.11（大於 1 表示分離器把旋律樂器分到人聲軌，只拿來排名），挑第 2 版；最後要人聽過。
 - 每版一個 seed、模型只載入一次（`music3_song.py`）；執行時離線；ACE-Step 伺服器開著時會停下來。
 - 授權：mlx-audio MIT；Music 3 權重是 MiniMax-Music3 Community License。第 11 條：公開發布的內容要清楚、明顯地標示是機器生成，不論營利與否。商用：商業產品或服務的介面要明顯標示「MiniMax-Music3」（影片就是畫面或片尾）；年營收 2,000 萬美元以上要先取得 MiniMax 書面授權；提供給第三方生成時要有防濫用措施。
@@ -2027,7 +2034,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install vcsw
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # job.json 照上游 vc_swap.py 開頭說明；參數不是剛好一個 job.json 時以 2 結束，-h 印說明
 ```
 
-- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，聽寫挑最準的；照上游 `make_ming.py`／`asr_pick.py` 的標準，台詞與聽寫先照上游 `breezyvoice_pick.norm` 正規化（拿掉 `[:ㄅㄆ]` 注音標記、阿拉伯數字轉中文數字、只留中文與英文字母），再比拼音含聲調要逐字相同才算念對（有英文字母時要完全相同），每次用 `--seed 1`～`8`，8 次都沒念對就 `STOP：` 停下、結束碼非 0，不拿念錯的換進去。候選檔名帶台詞、參考逐字稿與參考音內容的 md5；讀音規則有換到這句的字時，換字後實際送給 Ming 的文字也算進去。改了台詞、參考音，或改了會換到這句的讀音規則（`pron_rules.json`、本機 `pron_guard_rules.local.json`、`MEDIA_KIT_PRON_RULES=0`），都會重做，不沿用舊候選；沒有任何規則換到字的句子，檔名和以前一樣，舊候選照用）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）。挑 Ming 版本與報告的聽寫從 2026-12-15 起先用 WhisperX（`video-processing-automation/scripts/whisperx_client.py`），WhisperX 不能用時改本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）；`whisperx_client.py` 讀不進來（雲端硬碟還沒下載完、語法錯）也改用 faster-whisper 並寫明原因，不會當掉。每次選擇都在 stderr 印一行 `[asr] …`（有 `FILM_MAC_ASR_LOG` 時也照 film_mac 的格式寫進那份 asr.log），交付時照那行回報實際引擎，有 `fallback=` 就連原因一起回報。`FILM_MAC_ASR`、`FILM_MAC_WHISPER`、`FILM_MAC_WHISPER_DEVICE` 三個開關和 `film_mac` 相同（見 [film-mac.md](film-mac.md)〈聽寫：WhisperX 與 faster-whisper〉）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
+- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，聽寫挑最準的；照上游 `make_ming.py`／`asr_pick.py` 的標準，台詞與聽寫先用同一套正規化（`breezyvoice_tts.comparable()`：拿掉 `[:ㄅㄆ]` 注音標記、數字照送給 Ming 的念法寫成國字、量詞前的「兩」和「二」算同一個字、只留中文與英文字母；對決 DJ 口白的上游 `asr_pick.py` 也改用它），再比拼音含聲調要逐字相同才算念對（有英文字母時要完全相同），每次用 `--seed 1`～`8`，8 次都沒念對就 `STOP：` 停下、結束碼非 0，不拿念錯的換進去。候選檔名帶台詞、參考逐字稿與參考音內容的 md5；讀音規則或數字的念法有改到這句的字時，實際送給 Ming 的文字也算進去。改了台詞、參考音，或改了會換到這句的讀音規則（`pron_rules.json`、本機 `pron_guard_rules.local.json`、`MEDIA_KIT_PRON_RULES=0`），都會重做，不沿用舊候選；沒有數字、也沒有任何規則換到字的句子，檔名和以前一樣，舊候選照用）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）。挑 Ming 版本與報告的聽寫從 2026-12-15 起先用 WhisperX（`video-processing-automation/scripts/whisperx_client.py`），WhisperX 不能用時改本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）；`whisperx_client.py` 讀不進來（雲端硬碟還沒下載完、語法錯）也改用 faster-whisper 並寫明原因，不會當掉。每次選擇都在 stderr 印一行 `[asr] …`（有 `FILM_MAC_ASR_LOG` 時也照 film_mac 的格式寫進那份 asr.log），交付時照那行回報實際引擎，有 `fallback=` 就連原因一起回報。`FILM_MAC_ASR`、`FILM_MAC_WHISPER`、`FILM_MAC_WHISPER_DEVICE` 三個開關和 `film_mac` 相同（見 [film-mac.md](film-mac.md)〈聽寫：WhisperX 與 faster-whisper〉）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
 - 實測（2026-11-26）：1344×768、3 秒的 H3 片段換掉一個字，全程 29 秒，長度不變、換的字聲調檢查通過；換完 Whisper 把「交上來」聽成「叫上來」、像角色從 0.87 降到 0.81，所以一定要人聽接縫。
 - 踩坑：
   - 參考音的逐字稿和要念的句子一樣時，Ming 會以為已經念完、只吐 0.3 秒；`vc_swap_mac.py` 遇到會提醒。角色參考音用別句話（上游的角色 `voice_ref.wav` 本來就是別句），或在 `swaps` 裡用 `tts` 寫另一句含這個字的話（例如換「交」就念「請把作業交給老師。」，加 `tts_at`、`tts_char`）。
@@ -2561,7 +2568,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 
 1. `run` 或 `regen` 先印計畫：模型、解析度、長度、每個輸入檔、估計費用、注意事項。
 2. 沒有 `--yes`：寫好 `prompt.txt`，exit 3，不送出。把估價告訴使用者。這個資料夾已經送過時，`prompt.txt` 屬於那支片（`regen` 要用），新的提示詞改寫到 `prompt.next.txt`。
-3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
+3. 使用者同意後加 `--yes`。資料夾裡的片子就是同一個指令做好的（提示詞、設定、素材內容都相同；專案搬家或改名不算改）時，不送出並以 3 結束，避免手滑或沒看到結果又付一次；**真的要重抽一版，告訴使用者費用、同意後加 `--again`**（舊片會留著）。改了提示詞、設定或首幀，或先把舊片移走，就不用加。`regen` 也一樣。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
 4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量，提示詞（`run` 記在 `prompt`，`regen` 記在 `regen_prompt`）與片子的雜湊值也會記。同一個 `--out` 再送一次時，舊的片、`meta.json`、`prompt.txt` 先複製到 `_prev/<時間>/`；新片取回來時，舊片一律改名成旁邊的 `clip.before-<時間>.mp4` 並印出大小（不管有沒有改過；`_prev/` 裡內容相同的那份就不重複留，紀錄與提示詞還在那裡）；MiniMax 拒收時資料夾恢復原樣（原因與這次的提示詞記在 `last_send_error`；舊片沒有紀錄時記在 `error`）；任務失敗或取消、而資料夾裡還有上一次的片子時，`prompt.txt` 與 `meta.json` 換回送出前的（失敗的任務與這次的提示詞記在 `last_failed_task`，提示詞也會放一份在 `prompt.next.txt`，那裡已有別的就不蓋；舊片本來沒有 `prompt.txt` 就拿掉這次寫的，舊片沒有紀錄時 `meta.json` 留著失敗的那份）。`prompt.txt` 只要有人改過就不動它，上傳素材時、送出途中、送出之後都一樣：改的字留在 `prompt.txt`，這次送出的記在 `meta.json`，送出前的那一份在 `_prev/<時間>/`。換回途中被打斷時，下一次 `run --yes` 或 `regen`（不加 `--yes` 也會）先補完，補不完就停下、不送出。`regen` 給的是影片旁邊的 `prompt.txt`，而紀錄查得到這支片（用雜湊值認）當初的提示詞、兩者又不同時，以 2 結束並印出當初提示詞的開頭與完整內容在哪份 `meta.json`；真的要用別的，用 `--prompt` 直接給文字。下載回來的檔要是完整的 MP4 才算完成；不完整的另存成 `clip.unchecked.mp4`：再用 `status` 取一次；還是一樣、而它打開能正常播放時，可以直接用那個檔，這個資料夾會一直當成沒取回，要重抽就換新的 `--out`。
 5. exit 5 表示任務已建立（已計費）、片子還沒到手：等太久（預設 30 分鐘）、查詢一直失敗、下載不完整或失敗都算。不要重送，用 `status <task_id> --download --out <資料夾>` 接回來；**MiniMax 只查得到最近 7 天的任務**，過期就拿不回來。資料夾記的是別的任務時，`status --download` 會拒絕，換一個 `--out`；`meta.json` 寫不進去時照樣先把片子抓下來，但仍以 5 結束，能寫入後再跑一次同一個指令。排隊中的任務可以 `cancel <task_id>`（不扣款）：程式先查狀態，只取消還在排隊的；在跑的不能取消。MiniMax 用同一個動作刪除已做完任務的紀錄，刪了片子就拿不回來，所以做完的會先叫你取回，確定不要才加 `--delete-record`。
    送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（這時不知道有沒有任務；exit 5 是確定有），不重試。錯誤碼是伺服器端問題（1000、1001、1024、1033、2064 等），或 HTTP 200 帶著明確拒收（1002、1004、1008、1026、2013、2049）以外的錯誤碼，也算不明；回應裡有 task_id 就一律當成已建立。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1），`meta.json` 讀不出內容時也一樣；兩個程序同時送同一個資料夾，只有一個會送出（鎖在這台電腦，擋不住另一台）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。型號、解析度、秒數或建立時間和這次送出對不上的任務會被拒絕，不能拿來抵；拿不準時換一個 `--out` 先取回來看，不要移走原資料夾的 `meta.json`。後台確定沒有任務時照訊息做：資料夾裡有上一次的片子，就先把現在的 `meta.json` 移到別處，再把 `_prev/<時間>/` 的 `meta.json` 與 `prompt.txt` 複製回來。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
@@ -2628,12 +2635,12 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/music-feedback.md" <<'AGE
 | 單調 | 是一小段一直循環，還是整首沒有變化 | 片長超過曲長時，在段落交界換下一段，不在講話中間硬接 | 換成有段落的完整曲（一到五分鐘那一類），不用短循環 | 把走向寫出來：從單一樂器開始、中段加入第二層、結尾收回 | 換 `--seed` 或 `--style`；用 `--hits` 在段落點加重音 |
 | 沒高潮 | 片子的揭曉點在第幾秒 | 把曲子往前或往後挪，讓它最滿的地方落在揭曉點（`code-animation-video/scripts/audio_probe.py` 量強拍與能量拉高的位置） | 找有鋪陳再推上去的（build、uplifting、cinematic） | 寫明第幾秒左右推到最滿 | `--hits`、`--whoosh` 放在揭曉點 |
 | 想睡 | 是太慢，還是太軟 | — | 找比較快、比較亮的（upbeat、energetic、bright） | 提高 `--bpm`，加 rhythmic、bright | `--style bright` 或 `playful`，`--bpm` 加 15–20 |
-| 太趕 | 和旁白語速比，是不是快太多 | — | 找慢一點的（laid back、gentle） | 降低 `--bpm`，加 relaxed | `--style calm` 或 `warm`，`--bpm` 降 15–20 |
+| 太趕 | 和旁白語速比，是不是快太多 | — | 找慢一點的（relax、gentle） | 降低 `--bpm`，加 relaxed | `--style calm` 或 `warm`，`--bpm` 降 15–20 |
 | 太悲 | 是小調，還是太慢太空 | — | 找溫暖、有希望感的（warm、hopeful） | `--key` 換成大調，加 warm、hopeful | `--scale major`，`--style warm` |
-| 太歡樂、太可愛 | 內容是不是比較嚴肅 | — | 找中性的墊底（underscore、neutral、documentary） | 拿掉木琴、撥弦、口哨這類音色，改鋼琴加低音 | `--style calm` 或 `warm`，不用 `playful` |
+| 太歡樂、太可愛 | 內容是不是比較嚴肅 | — | 找中性的墊底（background、neutral、documentary） | 拿掉木琴、撥弦、口哨這類音色，改鋼琴加低音 | `--style calm` 或 `warm`，不用 `playful` |
 | 像電梯音樂 | 是不是太平、沒有一樣樂器站出來 | — | 找有一樣主奏樂器、聽得出是人彈的（piano solo、acoustic guitar） | 指定一樣主奏樂器與演奏的質感 | 合成的本來就偏這個味道，改用庫裡的曲或生成的 |
-| 像電玩 | 是不是合成音色太亮、太方 | — | 找真樂器錄的（acoustic、organic） | 加 acoustic、organic instruments，拿掉 synth、chiptune 類的字 | 同上，改用庫裡的曲或生成的 |
-| 旋律很煩 | 是旋律一直重複，還是和人聲搶 | 和人聲搶時先 `--below-voice` 加大 | 找沒有明顯主旋律的墊底（pad、ambient、underscore） | 加 no lead melody、background underscore | `--style calm`；仍搶話就換庫裡的墊底 |
+| 像電玩 | 是不是合成音色太亮、太方 | — | 找真樂器錄的（acoustic、guitar） | 加 acoustic、organic instruments，拿掉 synth、chiptune 類的字 | 同上，改用庫裡的曲或生成的 |
+| 旋律很煩 | 是旋律一直重複，還是和人聲搶 | 和人聲搶時先 `--below-voice` 加大 | 找沒有明顯主旋律的墊底（pad、ambient、background） | 加 no lead melody、background underscore | `--style calm`；仍搶話就換庫裡的墊底 |
 
 - 配樂庫的搜尋字用英文比較找得到；類別怎麼分在 `{{SYNC_ROOT}}/knowledge/bgm-library/CATALOG.md` 開頭與 `keywords.json`。
 - 表裡的 dB 與 BPM 是起手的幅度；改完用同一段 10–15 秒讓使用者比新舊兩版。
@@ -2698,6 +2705,7 @@ python3 "$K" poll --out out/sd25                                  # 不用 --yes
 - 加 `--yes` 時依序擋下：沒有 key（`NO_KEY`，exit 2）、`TOOL_EVALUATION.md` 沒過，或 `paid-seedance-kie` 這一列沒寫、寫成 `excluded`／`fallback`，只有 `selected` 放行（exit 6，訊息會印出要加的那一列）、Kie.ai 點數不夠整批（exit 1）。三關都在第一次上傳之前，擋下就是沒送出、沒扣款。
 - 送件模式：有台詞而且 spec 有 `audio.voice_ref`（或 `audio.fixed`）→ 參考模式（首幀當參考圖、角色參考音只當音色）；有台詞但沒有參考音 → 擋下，角色真的沒有參考音才在 spec 寫 `"self_voice": true`；沒有台詞 → 首幀模式。Kie.ai 規定首幀與參考素材不能混用，所以參考模式的首幀不會被釘成第 0 格，提示詞改成要求照首幀構圖開場。
 - 送過的鏡記在 `<out>/tasks.json`，重跑會跳過；失敗的鏡也不會自動重送，要重送先刪掉那一鏡的紀錄。
+- **送出後沒收到回應（逾時、斷線、HTTP 5xx）時，不要重跑同一個指令**：任務可能已經建立並扣點，再跑會再付一次。先到 kie.ai 後台的任務紀錄看有沒有這個任務。
 
 ## 拍好之後
 
@@ -2928,6 +2936,7 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3；�
 ```
 
 - 每次送出生 2 版。不滿意先改曲風再抽，換 `--tag a2`，每次送出前都再報一次點數。
+- **送出後沒收到回應（逾時、斷線、HTTP 5xx）時，不要重跑同一個指令**（`submit`、`replace` 都一樣）：任務可能已經建立並扣點，再跑會再付一次。先到 kie.ai 後台的任務紀錄看有沒有這個任務。
 - 金鑰由使用者本人存：在 kie.ai 建立 API key 並複製後，執行 `kie_suno.py save-key --from-clipboard`，再 `key-check`。Agent 不經手金鑰內容。
 
 **局部重唱（只限 1a 生出來的歌）**
@@ -3602,7 +3611,7 @@ def cmd_page(a, home: Path) -> int:
     page = ("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><title>常用配樂庫</title>"
             "<style>body{font-family:sans-serif;max-width:960px;margin:2em auto;padding:0 1em}"
             ".r{display:flex;gap:1em;align-items:center;margin:.6em 0}audio{width:300px;flex:none}</style>"
-            f"<h1>常用配樂庫（{len(items)} 首）</h1><p>授權只收 CC0、公眾領域標示、CC BY；標「要署名」的曲子，"
+            f"<h1>常用配樂庫（{len(items)} 首）</h1><p>從網路抓的只收 CC0、公眾領域標示、CC BY；自己下載匯入的與自己用程式做的，授權標在每一首後面。標「要署名」的曲子，"
             "用在影片時把 <code>media_kit.py bgmlib credits &lt;id&gt;</code> 印出的署名句放進片尾或說明欄。</p>"
             + "".join(rows) + "</html>")
     out = r / "index.html"
@@ -4533,7 +4542,7 @@ def said_spelling():
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             module.spoken_numbers("1")
-            _SAID["f"] = module.spoken_numbers
+            _SAID["f"], _SAID["order"] = module.spoken_numbers, getattr(module, "ORDER_AFTER", None)
         except Exception:  # not installed, unreadable, or changed past recognition: the local spelling still works
             _SAID["f"] = None
             print("note: voice-reply 的 spoken_text.py 載不到，數字只照本地規則展開整數；小數、百分比、千分位、"
@@ -4551,6 +4560,44 @@ def say_numbers(text: str) -> str:
         except Exception:
             pass
     return re.sub(r"\[:[^\]]*\]|\d+", lambda m: m.group() if m.group().startswith("[") else spell_int(int(m.group())), text)
+
+
+# 二 and 兩 are one and the same before a counted thing (二個人, 兩個人; 二百, 兩百). Not where only one of them is right: after
+# 第, 十, 點, 零, 初 (第二次, 十二個, 一百零二個, 初二道別), in a year of the Republic (民國二年), and before what voice-reply's own list names
+# (ORDER_AFTER: 二次函數, 二年級, 二代健保, 二部曲), 新二代, 富二代; _ORDER stands in for that list only when voice-reply is not there.
+_COUNTED = ("[個位天週周種倍張支本臺台部件項條篇頁段句組名人隻塊點場堂節步輪層顆片杯碗成代格行列欄題科"
+            "門家間首集季類款套批筆回道雙對歲秒里年次元]|小時|分鐘|公[里尺斤分]")
+_TWO = re.compile(rf"(?<!十)兩(?=[百千萬億兆])|(?<![第十點零初])(?<![新富官星](?=兩代))兩(?=[、,，]?三?(?:{_COUNTED})|[、,，]?三[百千萬]|[到至][三四五六七八九十]|送)")
+_ORDER = re.compile(r"次(?:[元函方曲根式]|項(?!目)|不等|多項|世界大戰|大戰|加工|感染)|年級|元[一二三]次|項(?:式|分)|部曲|代(?!人|同堂)")
+_PART_OF_MANY = re.compile(r"([一二三四五六七八九十百]+)點([一二三四五六七八九])([一二三四五六七八九]?)([億萬])")   # 2.3億 is 兩億三千萬
+# A transcriber may write simplified characters, and voice-reply's rules look at the traditional ones around a number.
+# These are all the ones it looks at (test_number_compare.py compares them with its file); both sides go through this.
+_TRADITIONAL = str.maketrans(
+    "来个传伤亿儿内两创单国圆场块学专对层师帐币几张后庆战拨摄数于时会条楼机栏欧岁历气温满热当发码礼种笔节约级组统线编圣万号亲订计话诞课请证议负轮连过达镑钟门开间只双电页项预颗题类余验点务标减测叠给习举华论变资选腾体",
+    "來個傳傷億兒內兩創單國圓場塊學專對層師帳幣幾張後慶戰撥攝數於時會條樓機欄歐歲歷氣溫滿熱當發碼禮種筆節約級組統線編聖萬號親訂計話誕課請證議負輪連過達鎊鐘門開間隻雙電頁項預顆題類餘驗點務標減測疊給習舉華論變資選騰體")
+
+
+def comparable(text: str) -> str:
+    """A line, or what a transcriber wrote down for it, in the one form in which the two are compared: numbers as they
+    are said (the spelling the engine was given, so 「2個人」 and 「5.1%」 match 兩個人 and 百分之五點一, and so do the
+    digits a transcriber likes to write), 兩 as 二 where they mean the same, bopomofo tags out, only Chinese characters
+    and Latin letters, upper case. Used for both sides; a word that was misread stays different. The characters become
+    traditional ones first: 「110个人」 and 「110個人」 have to be spelled alike."""
+    text = re.sub(r"\[:[^\]]*\]", "", text).translate(_TRADITIONAL)
+    text = say_numbers(text).replace("〇", "零").replace("零下", "負")
+    order = _SAID.get("order") or _ORDER
+
+    def two(m: re.Match) -> str:
+        roc = m.string.startswith("年", m.end()) and m.string.endswith("民國", 0, m.start())
+        return m.group() if roc or order.match(m.string, m.end()) else "二"
+    text = _TWO.sub(two, text)
+    text = re.sub(r"(月[一二三四五六七八九十]+)號", r"\1日", text)             # written either way for the same day
+    text = _PART_OF_MANY.sub(lambda m: m[1] + m[4] + m[2] + "千" + (m[3] + "百" if m[3] else "") + ("萬" if m[4] == "億" else ""), text)
+    return re.sub(r"[^\u4e00-\u9fffA-Za-z]", "", text).upper()
+
+
+def something_to_say(text) -> bool:
+    return bool(re.sub(r"[\s\u200b-\u200f\u2060\ufeff]", "", str(text or "")))
 
 
 def spell_int(n: int) -> str:
@@ -4571,7 +4618,11 @@ def spell_int(n: int) -> str:
 
 def prepare(text: str) -> str:
     # words BreezyVoice misreads become same-sound characters first (pron_rules.py; MEDIA_KIT_PRON_RULES=0 skips it)
-    text = pron_rules.engine_input(text, "breezyvoice")
+    return written_out(pron_rules.engine_input(text, "breezyvoice"))
+
+
+def written_out(text: str) -> str:
+    """What is done to a line after the same-sound swaps, before the model gets it."""
     # numbers the way they are said (5.1% -> 百分之五點一); tone digits inside [:...] tags stay
     text = say_numbers(text)
     for word, tagged in TW_READINGS.items():
@@ -4657,21 +4708,9 @@ def existing_take(dest: Path, job: dict, log: Path, single: bool) -> tuple[str, 
     return "keep", f"注意：{dest.name} {why}，而台詞或參考聲音和紀錄不同；保留現有的檔。要重做就先把它移走再跑。"
 
 
-def keep_previous(dest: Path) -> Path:
+def keep_previous(dest: Path, _new: Path | None = None) -> Path | None:
     """Move an existing take into _prev/ beside it (never deleted)."""
-    folder = dest.parent / "_prev"
-    folder.mkdir(exist_ok=True)
-    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 0
-    while True:
-        old = folder / f"{dest.stem}.{stamp}{f'-{n}' if n else ''}{dest.suffix}"
-        if not old.exists():
-            break
-        n += 1
-    if dest.is_symlink():
-        keep_edits.move_link(dest, old)
-    else:
-        dest.rename(old)
-    return old
+    return placing.previous(dest)
 
 
 def main() -> int:
@@ -4705,6 +4744,11 @@ def main() -> int:
         out_dir = out_path.parent
         default_seeds = args.seeds
         jobs = [{"name": out_path.stem, "text": args.text, "ref_audio": args.ref_audio, "ref_text": args.ref_text}]
+
+    blank = [str(job.get("name") or n) for n, job in enumerate(jobs, 1) if not something_to_say(job.get("text"))]
+    if blank:                          # before the model loads: of a blank line an engine makes a second of noise
+        print(f"STOP：{'、'.join(blank)} 的台詞是空白，沒有要念的句子；一句都還沒做。")
+        return 2
 
     def resolve(p: str) -> str:
         return str(Path(p).expanduser() if Path(p).expanduser().is_absolute() else (base / p).resolve())
@@ -4762,9 +4806,9 @@ def main() -> int:
                 new = aside / dest.name
                 save_wav(new, result["tts_speech"])
                 digest = sha256_of(new)
-                if dest.exists():
-                    print(f"[old] {dest.name} {why or '已經有檔'}，移到 {keep_previous(dest)}", flush=True)
-                new.replace(dest)
+                old = placing.swap(new, dest, keep_previous)
+                if old:
+                    print(f"[old] {dest.name} {why or '已經有檔'}，移到 {old}", flush=True)
             seconds = result["tts_speech"].shape[1] / SAMPLE_RATE
             record = {"name": name, "seed": seed, "file": str(dest), "text": job["text"], "tts_input": tagged,
                       "ref_audio": str(ref_audio), "ref_text": ref_text,
@@ -9589,7 +9633,8 @@ The other scripts in this folder import it. For what an agent copies or writes i
 
   keep_edits.py copy <file> <new place or folder> [--book <folder>]     in place of cp: what is there already is kept as below
   keep_edits.py move <file> <new place or folder> [--book <folder>]     in place of mv
-  keep_edits.py keep <file> ...                                         just before writing over a file oneself
+  keep_edits.py keep <file> ...                                         just before writing over a file oneself (exit 2: one of
+                                                                        them is not a file that is there; the others are kept)
 
 A film or a subtitle file does not go into a delivery folder this way (copy / move stop with exit 2): that road is
 deliver.py (code-animation-video) or outputs.py (video-processing-automation), which ask the checks first. A delivery
@@ -9609,16 +9654,24 @@ has no record (made by hand, or older than this check), that is a link or that w
 
 `book` is the folder that holds the record (default: the file's own folder), so a delivery folder can stay clean.
 New contents always come in under a temporary name and are renamed into place, and only then does the old file move: a run
-that is cut off, or a full disk, leaves the old file where it was, and nothing is ever written through a link into a file somewhere else. A script that only changes part of a file
-(theme, subset, transitions) uses update(): an edited file then still counts as edited; of a link or a read-only file the
-original is moved away first, as above, and the changed text gets a file of its own.
+that is cut off before that, or a full disk, leaves the old file where it was; one killed in the instant between the two
+renames leaves it under its kept name. Nothing is ever written through a link into a file somewhere else.
+Every old file that is kept goes through keep_as(), here and in the scripts that name their kept files themselves: no two runs
+side by side ever get the same name (they may share a _prev/<time>/ folder), and a run removes only what it made itself.
+What a killed run left behind (a name it held, a temporary file) goes when a later one works in that folder.
+A script that only changes part of a file (theme, subset, transitions) uses update(): an edited file then still counts as
+edited; of a link or a read-only file the original is moved away first, as above, and the changed text gets a file of its own.
 tests/write_sites.json lists every place in these scripts that writes, replaces, moves or deletes.
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
+import ctypes
+import errno
+import functools
 import hashlib
+import itertools
 import json
 import os
 import platform
@@ -9627,14 +9680,23 @@ import shutil
 import stat
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:      # Windows
+    fcntl = None
 
 RECORD = ".generated.json"
 KEPT_NAME = re.compile(r"\.(?:before|prev)-\d{8}-\d{6}")
 LONGEST = 240            # bytes in a file name; most disks stop at 255
 OWNER = ".scratch.json"  # in every scratch() folder: whose it is
 DAY = 86400.0
+TRIES = 1000             # names keep_as() tries before it gives up
+HELD = "keep_edits.py holds this name for an older file: "       # what a name that is taken but not used yet holds
+_numbers, _mine, _swept = itertools.count(1), threading.local(), set()
 # What counts as a film and as subtitles, for every script that guards a delivery folder (one list, shared by the skills
 # that carry this file). An extension not listed here is no proof of anything: deliver.py and outputs.py also probe.
 FILM_SUFFIXES = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts",
@@ -9747,6 +9809,14 @@ def digest(path: Path) -> str:
     return h.hexdigest()
 
 
+def digest_of(path: Path) -> str | None:
+    """None when the file is not there: another run may be moving it this very moment."""
+    try:
+        return digest(path)
+    except FileNotFoundError:
+        return None
+
+
 def value_digest(value) -> str:
     """The same for one part of a JSON file, whatever its layout."""
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
@@ -9761,9 +9831,52 @@ def recorded(book: Path) -> dict[str, str]:
         return {}
 
 
+def say(text: str) -> None:
+    """A note is never worth the work it tells about: letters this output cannot show are spelled out (PYTHONIOENCODING=ascii
+    used to end the run after the old file had moved and before the new one was there), and nobody listening is no error."""
+    try:
+        try:
+            print(text)
+        except UnicodeEncodeError:
+            print(text.encode("ascii", "backslashreplace").decode("ascii"))
+    except (OSError, ValueError):
+        pass
+
+
+@contextlib.contextmanager
+def alone(folder: Path, wait: float = 10.0):
+    """One run at a time in this folder, around something that is read, changed and written back. It locks the folder itself,
+    so nothing is left in it and a killed run holds nothing. Where that cannot be done (Windows, some network disks), or
+    when it takes longer than `wait` seconds, the work goes on without."""
+    held, key, fd = _mine.__dict__.setdefault("folders", set()), os.path.realpath(folder), None
+    if fcntl is None or key in held:
+        yield
+        return
+    try:
+        fd = os.open(key, os.O_RDONLY)
+        until = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > until:
+                    break
+                time.sleep(0.005)
+    except OSError:
+        pass
+    held.add(key)
+    try:
+        yield
+    finally:
+        held.discard(key)
+        if fd is not None:
+            os.close(fd)
+
+
 def note(book: Path, entries: dict[str, str]) -> None:
     """Add entries to the record. Failing to write it must not fail the work: the next run only keeps one file more."""
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError), alone(book):      # two runs at once: neither loses what the other wrote down
         swap_in(Path(book) / RECORD, (json.dumps({"by": "code-animation-video", "files": {**recorded(book), **entries}},
                                                  ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
 
@@ -9783,7 +9896,11 @@ def there(path: Path) -> bool:
 
 def guarded(path: Path) -> bool:
     """A link, or a file somebody made read-only: never changed where it is."""
-    return path.is_symlink() or path.is_file() and not path.stat().st_mode & stat.S_IWUSR
+    try:
+        mode = os.lstat(path).st_mode    # asked once: another run may be moving it this very moment
+    except OSError:
+        return False
+    return stat.S_ISLNK(mode) or stat.S_ISREG(mode) and not mode & stat.S_IWUSR
 
 
 def untouched(path: Path, book: Path | None = None) -> bool:
@@ -9792,13 +9909,14 @@ def untouched(path: Path, book: Path | None = None) -> bool:
     book = book or path.parent
     if guarded(path) or not path.is_file():
         return False
-    return recorded(book).get(name_in(book, path)) == digest(path)
+    return recorded(book).get(name_in(book, path)) == digest_of(path)
 
 
 def remember(*paths: Path, book: Path | None = None) -> None:
     for path in map(Path, paths):
-        if path.is_file():
-            note(book or path.parent, {name_in(book or path.parent, path): digest(path)})
+        made = digest_of(path) if path.is_file() else None
+        if made:
+            note(book or path.parent, {name_in(book or path.parent, path): made})
 
 
 def is_kept(path: Path, root: Path) -> bool:
@@ -9817,17 +9935,28 @@ def pages(project: Path) -> Path:
     return Path(project) / ".hyperframes" / "kept"
 
 
+def below(root: Path, path: Path) -> Path:
+    """Where a kept file lies inside its <time>/ folder: as it lies in the project. Through a folder that is a link to
+    somewhere else that would be ../…, out of <time>/ again and the same place every time: then as the path is written,
+    or else by its name alone."""
+    ways = [name_in(root, path)]
+    with contextlib.suppress(ValueError):
+        ways.append(os.path.relpath(os.path.abspath(path), os.path.abspath(root)))
+    return next((Path(way) for way in ways if not os.path.isabs(way) and ".." not in Path(way).parts), Path("outside") / path.name)
+
+
 def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Path:
     stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
     while True:
         when = stamp if n == 1 else f"{stamp}-{n}"
         if into:
-            spare = into / when / name_in(into.parent.parent, path)
+            spare = into / when / below(into.parent.parent, path)
         elif shelf:
             spare = path.parent / "_prev" / when / path.name
         else:
-            tail, stem = f".before-{when}{path.suffix}", path.stem
-            while len((stem + tail).encode("utf-8")) > LONGEST:
+            stem, suffix = (path.stem, path.suffix) if len(path.suffix.encode("utf-8")) <= 32 else (path.name, "")
+            tail = f".before-{when}{suffix}"     # `1.` and a whole sentence: what follows that dot is no suffix
+            while stem and len((stem + tail).encode("utf-8")) > LONGEST:
                 stem = stem[:-1]
             spare = path.with_name(stem + tail)
         if not there(spare) and not spare.exists():
@@ -9835,25 +9964,218 @@ def spare_name(path: Path, shelf: bool = False, into: Path | None = None) -> Pat
         n += 1
 
 
+def went_away(error: OSError) -> bool:
+    """A folder another run was clearing away (keeping() takes its empty ones back) at the moment something was to go into it:
+    macOS says EINVAL then, others "no such file"."""
+    return isinstance(error, FileNotFoundError) or error.errno == errno.EINVAL
+
+
+def blocks(p: Path) -> bool:
+    """Something that is no folder lies where one is needed."""
+    try:
+        mode = os.lstat(p).st_mode       # asked once: it may be gone the moment after
+    except OSError:
+        return False
+    return not stat.S_ISDIR(mode) and not (stat.S_ISLNK(mode) and os.path.isdir(p))
+
+
+def ready(folder: Path) -> None:
+    """mkdir -p, also when another run takes the same folders away at this very moment. A file or a link to nowhere in the
+    way stays an error."""
+    for left in range(200, -1, -1):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            return
+        except OSError as error:
+            if isinstance(error, FileExistsError):
+                passing = not any(blocks(p) for p in (folder, *folder.parents))
+            else:
+                passing = went_away(error)
+            if not passing or not left:
+                raise
+            time.sleep(0.001)
+
+
+def fresh_name(folder: Path) -> Path:
+    """A temporary name of this run's own in that folder."""
+    return Path(folder) / f".keep_edits.{os.getpid()}-{next(_numbers)}.new"
+
+
+@functools.lru_cache(maxsize=1)
+def _renamer():
+    """The system's own rename that refuses a name somebody has, in one step; None where there is none."""
+    with contextlib.suppress(OSError, AttributeError, ValueError, TypeError):
+        library = ctypes.CDLL(None, use_errno=True)
+        if sys.platform == "darwin":
+            call = library.renamex_np
+            call.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+            return lambda old, new: call(old, new, 4)                      # RENAME_EXCL
+        if sys.platform.startswith("linux"):
+            call = library.renameat2
+            call.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+            return lambda old, new: call(-100, old, -100, new, 1)          # AT_FDCWD, RENAME_NOREPLACE
+    return None
+
+
+def rename_new(old: Path, new: Path) -> None:
+    """Rename, but never over a file that is there: FileExistsError then. NotImplementedError: this disk cannot do that."""
+    if os.name == "nt":
+        os.rename(old, new)              # refuses by itself
+        return
+    call = _renamer()
+    if not call:
+        raise NotImplementedError
+    if call(os.fsencode(old), os.fsencode(new)):
+        number = ctypes.get_errno()
+        if number in (errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS) or number == errno.EINVAL and sys.platform != "darwin":
+            raise NotImplementedError
+        raise OSError(number, os.strerror(number), str(old), None, str(new))
+
+
+def into_new(old: Path, new: Path) -> None:
+    """`old` gets a name nobody has; FileExistsError when somebody does. Where rename_new() cannot be had (exFAT, some network
+    disks) the name is taken with a small file first; only what was made here goes again when the move fails."""
+    try:
+        rename_new(old, new)
+    except NotImplementedError:
+        hold(new)
+        try:
+            os.rename(old, new)
+        except BaseException:
+            let_go(new)
+            raise
+
+
+def hold(spare: Path) -> None:
+    """Take a name for a file to come: FileExistsError when anybody else has it. Until that file is there it holds a line
+    that says whose it is, so that let_go() and sweep() never take a file for it."""
+    handle = os.open(spare, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+    try:
+        with contextlib.suppress(OSError):       # a full disk: an empty one does as well
+            os.write(handle, f"{HELD}{os.getpid()} {platform.node()}\n".encode("utf-8", "replace"))
+    finally:
+        os.close(handle)
+
+
+def holder(path: Path) -> tuple[int, str] | None:
+    """Whose name this is, when no old file has come to it yet."""
+    with contextlib.suppress(OSError, ValueError):
+        if not path.is_symlink() and path.is_file() and path.stat().st_size < 400:
+            told = path.read_text(encoding="utf-8")
+            if told.startswith(HELD):
+                pid, _, host = told[len(HELD):].strip().partition(" ")
+                return int(pid), host
+    return None
+
+
+def let_go(spare: Path) -> None:
+    """The name is not needed after all. Only what hold() wrote goes, or the empty file of a full disk."""
+    with contextlib.suppress(OSError):
+        if holder(spare) or not spare.is_symlink() and not spare.stat().st_size:
+            spare.unlink()
+
+
+def gone(pid: int, host: str, since: float) -> bool:
+    """Has the program ended that left this? Of another computer (a synced folder) nobody can tell: after a day."""
+    return not running(pid) if host == platform.node() and os.name != "nt" else time.time() - since > DAY
+
+
+def sweep(folder: Path) -> None:
+    """Once per run and folder: what killed runs left there, or in its <time>/ folders when it is a store: names that were
+    held, temporary files of this module. Never anything else."""
+    folder = Path(folder)
+    if str(folder) in _swept:
+        return
+    _swept.add(str(folder))
+    with contextlib.suppress(OSError):
+        store = folder.name in ("_prev", "kept")
+        for p in list(folder.iterdir()):
+            with contextlib.suppress(OSError, ValueError):
+                inside = list(p.iterdir()) if store and p.is_dir() and not p.is_symlink() else []
+                for f in [p, *inside]:
+                    whose = holder(f) if KEPT_NAME.search(f.name) or f in inside else None
+                    left = re.fullmatch(r"\.keep_edits\.(\d+)(?:-\d+)?\.new", f.name)
+                    since = f.lstat().st_mtime
+                    if whose and gone(*whose, since) or left and f.is_file() and not running(int(left[1])) and time.time() - since > DAY:
+                        f.unlink()
+                if inside and not any(p.iterdir()):
+                    p.rmdir()
+
+
+def keep_as(path: Path, name=None, copy: bool = False) -> Path | None:
+    """The one way an old file is kept (set_aside(), keeping(), and every script that names its kept files itself): moved, or
+    with copy=True copied, to a name nobody else can get. name() gives a free one, each time it is asked; default: beside it,
+    .before-<time>. None: it is not there any more; another run has moved it, and keeps it itself.
+
+    Until 2027-01-02 runs side by side could be given the same name, and then, when a name was taken with a folder that
+    another run was just clearing away, "the folder is gone" was read as "the file is gone" and the file was written over."""
+    path, name, last = Path(path), name or (lambda: spare_name(Path(path))), None
+    for _ in range(TRIES):
+        if not there(path):
+            return None
+        spare = Path(name())
+        sweep(spare.parent.parent if spare.parent.parent.name in ("_prev", "kept") else spare.parent)
+        ready(spare.parent)
+        fresh = fresh_name(spare.parent) if copy else None
+        try:
+            if fresh:
+                shutil.copyfile(path, fresh)
+            into_new(fresh or path, spare)
+        except OSError as error:
+            last = error
+            if isinstance(error, FileExistsError) or went_away(error):     # taken since name() looked; or the file went, or
+                continue                                                   # the folder: look again
+            raise
+        finally:
+            if fresh:
+                with contextlib.suppress(OSError):
+                    fresh.unlink()       # only when it did not become the copy
+        return relink(spare, path) if spare.is_symlink() else spare
+    raise last or OSError(f"no free name to keep {path} under")
+
+
+def own_folder(store: Path) -> Path:
+    """A new folder store/<time>/ for this run alone."""
+    stamp, n, last = time.strftime("%Y%m%d-%H%M%S"), 1, None
+    for _ in range(TRIES):
+        folder = Path(store) / (stamp if n == 1 else f"{stamp}-{n}")
+        ready(Path(store))
+        try:
+            folder.mkdir()
+            return folder
+        except OSError as error:
+            last = error
+            if isinstance(error, FileExistsError):
+                n += 1
+            elif not went_away(error):   # else another run has just taken the empty store away: once more
+                raise
+    raise last
+
+
 def size(path: Path) -> str:
     n = path.stat().st_size
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
 
 
-def move_link(link: Path, spare: Path) -> Path:
-    """A link moved into another folder still has to lead to the same file."""
+def relink(link: Path, was: Path) -> Path:
+    """A link that was moved here from the place `was` still has to lead to the same file."""
     target = os.readlink(link)
-    if not os.path.isabs(target):
-        with contextlib.suppress(ValueError):       # another drive on Windows: the full path then
-            target = os.path.relpath(link.parent.resolve() / target, spare.parent.resolve())
+    if os.path.isabs(target) or link.parent.resolve() == was.parent.resolve():
+        return link
+    with contextlib.suppress(ValueError):           # another drive on Windows: the full path then
+        target = os.path.relpath(was.parent.resolve() / target, link.parent.resolve())
+    fresh = fresh_name(link.parent)
     try:
-        os.symlink(target, spare)
-    except OSError:                                 # no right to make links here: keep it where it is, under the other name
-        spare = spare_name(link)
-        os.rename(link, spare)
-        return spare
-    os.unlink(link)
-    return spare
+        os.symlink(target, fresh)
+        os.replace(fresh, link)
+        return link
+    except OSError:                                 # no right to make links here: back where it was, under another name
+        for _ in range(TRIES):
+            spare = spare_name(was)
+            with contextlib.suppress(FileExistsError):
+                into_new(link, spare)
+                return spare
+        raise
 
 
 def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: bool = False, into: Path | None = None,
@@ -9864,19 +10186,11 @@ def set_aside(path: Path, book: Path | None = None, shelf: bool = False, copy: b
     ours = there(path) and untouched(path, book)
     if not there(path) or ours and not always or copy and guarded(path):
         return None
-    spare = spare_name(path, shelf, into)
-    spare.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        if copy:
-            shutil.copyfile(path, spare)
-        elif path.is_symlink() and spare.parent != path.parent:
-            spare = move_link(path, spare)
-        else:
-            os.rename(path, spare)
-    except FileNotFoundError:            # another run of the same script moved it a moment ago
+    spare = keep_as(path, lambda: spare_name(path, shelf, into), copy)
+    if not spare:
         return None
     why = "is the file that was read" if ours else "was edited, or was not made by this script"
-    print(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
+    say(f"note: {path.name} {why}; kept as {spare}" + ("" if spare.is_symlink() else f" ({size(spare)})"))
     return spare
 
 
@@ -9884,10 +10198,9 @@ def give_back(spare: Path | None, path: Path) -> None:
     """The new file did not make it into its place: the one that had been moved for it goes back."""
     if spare and there(spare) and not there(path):
         with contextlib.suppress(OSError):
-            if spare.is_symlink() and spare.parent != path.parent:
-                move_link(spare, path)
-            else:
-                os.rename(spare, path)
+            into_new(spare, path)        # somebody else's new file may just have come: then both stay
+            if path.is_symlink():
+                relink(path, spare)
 
 
 def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path, into: Path, more: bool = False) -> None:
@@ -9904,12 +10217,14 @@ def keep_block(path: Path, key: str, old: list[str], new: list[str], book: Path,
 def swap_in(path: Path, data: bytes, first=None) -> None:
     """The new contents under the old name, all or nothing. first(): what has to happen to the old file, once the new one is
     written and nothing but a rename is left to go wrong; it returns where it put it, or None."""
-    fresh, spare = path.with_name(f".keep_edits.{os.getpid()}.new"), None
+    sweep(path.parent)
+    fresh, spare = fresh_name(path.parent), None
     try:
         fresh.write_bytes(data)
         spare = first() if first else None
-        if path.is_file():
-            shutil.copymode(path, fresh)
+        with contextlib.suppress(FileNotFoundError):     # no old file, or another run is moving it
+            if path.is_file():
+                shutil.copymode(path, fresh)
         os.replace(fresh, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -9921,22 +10236,23 @@ def swap_in(path: Path, data: bytes, first=None) -> None:
 def put(fresh: Path, path: Path, book: Path | None = None, shelf: bool = False) -> None:
     """Move a finished file into its place."""
     fresh, path, spare = Path(fresh), Path(path), None
-    if path.is_symlink() or path.is_file() and digest(path) != digest(fresh):
+    made = digest(fresh)
+    if path.is_symlink() or path.is_file() and digest_of(path) != made:
         spare = set_aside(path, book, shelf)
     try:
         os.replace(fresh, path)
     except BaseException:
         give_back(spare, path)
         raise
-    remember(path, book=book)
+    note(book or path.parent, {name_in(book or path.parent, path): made})      # what came in, not what may be there by now
 
 
 def write_bytes(path: Path, data: bytes, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
-    path = Path(path)
+    path, made = Path(path), hashlib.sha256(data).hexdigest()
     path.parent.mkdir(parents=True, exist_ok=True)
-    differs = path.is_symlink() or path.is_file() and path.read_bytes() != data
+    differs = path.is_symlink() or path.is_file() and digest_of(path) != made
     swap_in(path, data, (lambda: set_aside(path, book, into=into, always=always)) if differs else None)
-    remember(path, book=book)
+    note(book or path.parent, {name_in(book or path.parent, path): made})      # an edit made since then stays an edit
 
 
 def write_text(path: Path, text: str, book: Path | None = None, into: Path | None = None, always: bool = False) -> None:
@@ -9956,41 +10272,51 @@ def update(path: Path, text: str, book: Path | None = None, into: Path | None = 
     else:
         swap_in(path, data)
     if ours:
-        remember(path, book=book)
+        note(book or path.parent, {name_in(book or path.parent, path): hashlib.sha256(data).hexdigest()})
 
 
 @contextlib.contextmanager
 def keeping(files, root: Path, store: Path):
     """Around another program that may replace or delete some of these files: copies of all of them first, in store/<time>/,
     and afterwards only the copies of those that are gone or different stay."""
-    root, copies = Path(root), {}
-    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
-    folder = Path(store) / stamp
-    while folder.exists():
-        n += 1
-        folder = Path(store) / f"{stamp}-{n}"
-    for f in map(Path, files):
-        if f.is_file():
-            copies[f] = folder / name_in(root, f)
-            copies[f].parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(f, copies[f])
+    root, copies, folders = Path(root), {}, []
+
+    def spot(f: Path) -> Path:
+        """In this run's own folder; when another run has put the same file aside into that one, in a new one."""
+        if not folders or there(folders[-1] / below(root, f)):
+            folders.append(own_folder(store))
+        return folders[-1] / below(root, f)
+
+    def clear() -> None:                 # only folders that are empty
+        for d in sorted({p for k in copies.values() for p in k.parents if any(own in [p, *p.parents] for own in folders)} | set(folders),
+                        key=lambda p: -len(p.parts)):
+            with contextlib.suppress(OSError):
+                d.rmdir()
+        with contextlib.suppress(OSError):
+            Path(store).rmdir()
+    try:
+        for f in map(Path, files):
+            kept = keep_as(f, lambda f=f: spot(f), copy=True) if f.is_file() else None
+            if kept:                     # None: another run is putting it aside this very moment, and keeps it itself
+                copies[f] = kept
+    except BaseException:                # a full disk: nothing has happened yet, so no copy is needed
+        for kept in copies.values():
+            kept.unlink(missing_ok=True)
+        clear()
+        raise
     try:
         yield
     finally:
         lost = []
-        for f, kept in copies.items():
-            if f.is_file() and digest(f) == digest(kept):
+        for f, kept in list(copies.items()):
+            if f.is_file() and digest_of(f) == digest(kept):
                 kept.unlink()
             else:
                 lost.append(f"{f.name} {size(kept)}")
-        for d in sorted({p for k in copies.values() for p in k.parents if folder in [p, *p.parents]}, key=lambda p: -len(p.parts)):
-            with contextlib.suppress(OSError):
-                d.rmdir()                # only when empty
-        with contextlib.suppress(OSError):
-            Path(store).rmdir()
+        clear()
         if lost:
-            print(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
-                  f"kept in {folder}")
+            say(f"note: {len(lost)} earlier file(s) were replaced or cleared away ({', '.join(lost[:4])}{' ...' if len(lost) > 4 else ''}); "
+                f"kept in {', '.join(str(d) for d in folders if d.is_dir())}")
 
 
 def running(pid: int) -> bool:
@@ -10013,8 +10339,7 @@ def clear_scratch(beside: Path, prefix: str = ".new-") -> None:
             note = json.loads((folder / OWNER).read_text(encoding="utf-8"))
             if folder.is_symlink() or note["by"] != "keep_edits.scratch" or note["folder"] != str(folder.resolve()):
                 continue
-            here, old = note["host"] == platform.node(), time.time() - float(note["started"]) > DAY
-            if not running(int(note["pid"])) if here and os.name != "nt" else old:
+            if gone(int(note["pid"]), note["host"], float(note["started"])):
                 shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -10066,8 +10391,13 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "keep":
+            missing = [str(f) for f in a.files if not there(f)]
             for f in a.files:
-                set_aside(f)
+                if there(f) and not set_aside(f):
+                    say(f"note: {f} is what a script here made last time; it can be made again, so no copy is kept")
+            if missing:
+                print(f"STOP: {', '.join(missing)}: no such file (a folder is not kept; name its files), so nothing was kept of it", file=sys.stderr)
+                return 2
         else:
             if a.book and not a.book.is_dir():
                 raise FileNotFoundError(2, "--book is not a folder", str(a.book))
@@ -12227,6 +12557,41 @@ def save_state(home: Path, component: str, info: dict) -> None:
     change_state(home, change)
 
 
+def mark_unfinished(home: Path, component: str) -> bool:
+    """Before an install that has no finished one on record: until save_state() the component is not installed, whatever files
+    are there already. One that stopped at its packages used to be called installed from then on. (With a record it stays
+    as it is: a download that fails says nothing about what is there.) True when it was marked."""
+    if load_state(home).get(component, {}).get("installed_at"):
+        return False
+
+    def change(state: dict) -> bool:
+        state.setdefault(component, {})["unfinished"] = f"{dt.datetime.now():%Y-%m-%d %H:%M} 開始安裝，還沒有做完；再跑一次 install {component}"
+        return True
+
+    change_state(home, change)
+    return True
+
+
+def take_mark_back(home: Path, component: str) -> None:
+    """Nothing could be tried: the component counts as what it was before this install."""
+    def change(state: dict) -> bool:
+        state.get(component, {}).pop("unfinished", None)
+        if not state.get(component):
+            state.pop(component, None)
+        return True
+
+    change_state(home, change)
+
+
+def mark_broken(home: Path, component: str, why: str) -> None:
+    """The record of the last good install stays; until the next good one the component counts as not installed."""
+    def change(state: dict) -> bool:
+        state.setdefault(component, {})["broken"] = f"{dt.datetime.now():%Y-%m-%d %H:%M} {why}"
+        return True
+
+    change_state(home, change)
+
+
 def sha256_of(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -12343,8 +12708,9 @@ def blender_version() -> str | None:
 
 
 def component_status(home: Path) -> dict:
-    """Live checks; separator and BreezyVoice also need a finished install record, so a
-    half-downloaded model or an interrupted package install never counts as installed."""
+    """Live checks, and the record of a trial run for most, so a half-downloaded model never counts as installed; an install
+    that was begun and never ended counts as none (mark_unfinished()). Files that are all there without any record stay
+    installed, and it is said that there is none."""
     state = load_state(home)
     sep_venv, bv, ming, ace = home / "separator" / "venv", home / "breezyvoice", home / "ming", home / "ace-step"
     sep_model = home / "separator" / "models" / SEP_MODEL
@@ -12405,6 +12771,12 @@ def component_status(home: Path) -> dict:
                       and bool(state.get("qwenimage", {}).get("smoke")),
                       "path": str(qwen_image_dir(home)), "apple_silicon": apple_silicon()},
     }
+    for name, info in out.items():      # its last install ended with a failed trial run or function check, or never ended
+        for mark in ("broken", "unfinished"):
+            if state.get(name, {}).get(mark):
+                info.update({"installed": False, mark: state[name][mark]})
+        if info["installed"] and name in ("h3motion", "h3facerefine", "vcswap", "loratrain") and not state.get(name, {}).get("installed_at"):
+            info["record"] = "沒有安裝紀錄（檔案都在；重跑 install 會補上）"
     # the upstream copy is shared: installing vcswap or h3facerefine pulls it too, so show what is on disk now,
     # not what the install record said when that component was installed
     up = home / "h3" / "upstream"
@@ -12436,24 +12808,83 @@ def cmd_detect(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------- outputs
 
-def keep_previous(dst: Path) -> Path | None:
-    """Move an existing output into _prev/ beside it (never deleted); a subfolder, so *.png / *.wav globs skip it."""
-    if not dst.exists():
-        return None
-    folder = dst.parent / "_prev"
-    folder.mkdir(exist_ok=True)
-    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 0
-    while True:
-        old = folder / f"{dst.stem}.{stamp}{f'-{n}' if n else ''}{dst.suffix}"
-        if not old.exists():
-            break
-        n += 1
-    if dst.is_symlink():
-        keep_edits.move_link(dst, old)   # in _prev/ it still leads to its file, which stays as it is
-    else:
-        os.replace(dst, old)
-    print(f"原本的 {dst.name} 移到 {old}", flush=True)
+def keep_previous(dst: Path, _new: Path | None = None) -> Path | None:
+    """Move an existing output into _prev/ beside it (placing.previous()), and say so."""
+    old = placing.previous(dst)
+    if old:
+        print(f"原本的 {dst.name} 移到 {old}", flush=True)
     return old
+
+
+class NotWorking(SystemExit):
+    """Installed, but the trial run or the function check failed: cmd_install() writes that down, and status says so."""
+
+
+class NotTried(SystemExit):
+    """Installed, but nothing could be tried just now: that says nothing about the component, so what status says stays."""
+
+
+# The components that run in one environment: when the check of one fails, the others may not work either.
+SHARED_ENVIRONMENTS = (("drama3", "breezetts", "music3"), ("qwenedit", "qwenimage"), ("h3local", "h3motion", "h3facerefine"))
+
+
+def no_metal() -> bool:
+    """True when this process cannot reach the Mac's GPU at all, as in a sandbox. Asked of the system itself, so a broken
+    package is not taken for it, nor it for a broken package."""
+    if not apple_silicon():
+        return False
+    try:
+        import ctypes
+        device = ctypes.CDLL("/System/Library/Frameworks/Metal.framework/Metal").MTLCreateSystemDefaultDevice
+        device.restype = ctypes.c_void_p
+        return not device()
+    except (OSError, AttributeError):
+        return False
+
+
+def can_be_tried(component: str, alone: bool = False) -> None:
+    """Right before a trial run. alone: a big model that does not run beside an ACE-Step server."""
+    why = ("這個環境連不到顯示卡（Metal），多半是在沙盒裡跑；到一般的終端機再跑" if no_metal() else
+           "ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop 再跑" if alone and ace_health() else
+           f"{ACE_HOST}:{ACE_PORT} 被別的程式佔用；關掉它再跑" if component == "acestep" and ace_health() is None and port_busy() else "")
+    if why:
+        raise NotTried(f"沒有試做 {component}：{why}一次 install {component}。套件已經裝好；這不代表它壞了，status 照原本的紀錄。")
+
+
+# One pitch measured with librosa (numba compiles that code, so a numba that does not fit numpy shows here) and every
+# package imported: a few seconds, in the component's own venv. For the components whose install ends without a trial run.
+PITCH_CHECK = """import numpy as np
+import librosa
+tone = np.sin(2 * np.pi * 220 * np.arange(22050) / 22050).astype("float32")
+hz = float(np.nanmedian(librosa.pyin(tone, fmin=80, fmax=500, sr=22050)[0]))
+assert 210 < hz < 230, f"librosa measured {hz} Hz for a 220 Hz tone"
+"""
+FUNCTION_CHECKS = {
+    "separator": PITCH_CHECK + "import audioread\nfrom audio_separator.separator import Separator\n",
+    "vcswap": PITCH_CHECK + "import soundfile, parselmouth, pypinyin, torch, torchaudio, faster_whisper, opencc, onnxruntime\n"
+                            "import PIL.Image, stable_whisper, whisper, cv2\n",
+    "loratrain": "import torch, torchvision, torchaudio, diffusers, transformers, safetensors, accelerate, peft\n"
+                 "assert torch.backends.mps.is_built(), 'this PyTorch was built without MPS'\n"
+                 "assert float(torch.ones(3, device='mps').sum()) == 3, 'PyTorch counts wrong on MPS'\n",
+    "h3facerefine": "import torch, scipy, cv2\nfrom ultralytics import YOLO\n",
+}
+
+
+def prove(component: str, py: Path) -> None:
+    """Does what was just installed really work? It used to be called installed without anybody asking."""
+    if "device='mps'" in FUNCTION_CHECKS[component]:
+        can_be_tried(component)
+    print(f"功能檢查：{component} 的環境真的載入套件{'、量一段 220 Hz 的音高' if PITCH_CHECK in FUNCTION_CHECKS[component] else ''}…", flush=True)
+    try:
+        done = subprocess.run([str(py), "-I", "-B", "-c", FUNCTION_CHECKS[component]], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=600)
+        why = "" if done.returncode == 0 else (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+    except (OSError, subprocess.SubprocessError) as err:
+        why = f"{type(err).__name__}: {err}"
+    if why:
+        raise NotWorking(f"STOP：{component} 裝完了，但環境是壞的（{why[:300]}）。不算裝好；看上面 uv 換了哪些套件"
+                         "（常見原因是某個套件退回和新版不合的舊版），修好後再跑一次 install。")
+    print("  通過。", flush=True)
 
 
 def begin_smoke(home: Path, component: str, sample: Path) -> None:
@@ -12524,6 +12955,7 @@ def install_separator(home: Path, dry: bool) -> dict:
         print(f"  查不到 Hugging Face 公布的雜湊，只用 GitHub 回報的大小（{size} bytes）驗證。")
     fetch(SEP_MODEL_URLS, models / SEP_MODEL, size, digest)
     fetch(SEP_YAML_URLS, models / SEP_YAML, rounds=2)
+    prove("separator", venv_python(venv))
     version = run([venv_python(venv), "-c", "from importlib.metadata import version as v; print(v('audio-separator'))"])
     return {"version": version, "model": SEP_MODEL, "model_bytes": (models / SEP_MODEL).stat().st_size, "extra": extra}
 
@@ -12596,7 +13028,7 @@ def install_breezyvoice(home: Path, dry: bool) -> dict:
     rc = tts(home, text="今天天氣真好，我們去公園散步。", ref_audio=str(code / "data" / "example.wav"),
              ref_text=EXAMPLE_REF_TEXT, out=str(sample), seeds=1)
     if rc != 0 or not sample.exists():
-        raise SystemExit("STOP：BreezyVoice 試念失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：BreezyVoice 試念失敗；看上面的錯誤訊息。")
     info["smoke"] = str(sample)
     return info
 
@@ -12620,10 +13052,11 @@ def install_ming(home: Path, dry: bool) -> dict:
     step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({MING_MODEL!r}, local_dir={str(model)!r})"])
     info = {"model": MING_MODEL, "python": MING_PYTHON,
             "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    can_be_tried("ming")
     print("Ming 試念一句（內建聲音 灵小柔）…", flush=True)
     sample = root / "smoke" / "smoke.wav"
     if ming(home, text="今天天氣真好，我們去公園散步。", out=str(sample), voice="灵小柔") != 0 or not sample.exists():
-        raise SystemExit("STOP：Ming 試念失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：Ming 試念失敗；看上面的錯誤訊息。")
     info["smoke"] = str(sample)
     return info
 
@@ -12656,10 +13089,11 @@ def install_drama3(home: Path, dry: bool) -> dict:
     step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({DRAMA3_MODEL!r}, local_dir={str(model)!r})"])
     info = {"model": DRAMA3_MODEL, "python": DRAMA3_PYTHON, "venv": str(venv), "memory_gb": round(ram),
             "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    can_be_tried("drama3", alone=True)
     print("Drama 3 試念一句（沒有參考音，聲音每次都不同）…", flush=True)
     sample = root / "smoke" / "smoke.wav"
     if drama3(home, text="今天天氣真好，我們去公園散步。", out=str(sample)) != 0 or not sample.exists():
-        raise SystemExit("STOP：Drama 3 試念失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：Drama 3 試念失敗；看上面的錯誤訊息。")
     info["smoke"] = str(sample)
     return info
 
@@ -12689,12 +13123,13 @@ def install_breezetts(home: Path, dry: bool) -> dict:
     step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({BREEZE_TTS_MODEL!r}, local_dir={str(model)!r})"])
     info = {"model": BREEZE_TTS_MODEL, "venv": str(venv), "memory_gb": round(ram),
             "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    can_be_tried("breezetts", alone=True)
     print("Breeze TTS 2 試做一句（用文字描述設計聲音）…", flush=True)
     sample = root / "smoke" / "smoke.wav"
     begin_smoke(home, "breezetts", sample)
     if voice_design(home, description="A friendly young Taiwanese woman speaking Taiwanese Mandarin, warm and clear.",
                     text="大家好，今天天氣真好。", out=str(sample)) != 0 or not sample.exists():
-        raise SystemExit("STOP：Breeze TTS 2 試做失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：Breeze TTS 2 試做失敗；看上面的錯誤訊息。")
     info["smoke"] = str(sample)
     return info
 
@@ -12726,12 +13161,13 @@ def install_music3(home: Path, dry: bool) -> dict:
     step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({MUSIC3_MODEL!r}, local_dir={str(model)!r})"])
     info = {"model": MUSIC3_MODEL, "venv": str(venv), "memory_gb": round(ram),
             "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
+    can_be_tried("music3", alone=True)
     print("Music 3 試做 10 秒純器樂（第一次要載入模型）…", flush=True)
     smoke = root / "smoke"
     takes = music3_run(home, caption="Genre: short cheerful piano jingle, purely instrumental film score.\n" + SCORE_NO_VOCALS,
                        lyrics=SCORE_LYRICS, secs=10, seeds=[1], out=smoke, name="smoke")
     if not any(t.get("ok") for t in takes) or not (smoke / "smoke_s1.wav").exists():
-        raise SystemExit("STOP：Music 3 試做失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：Music 3 試做失敗；看上面的錯誤訊息。")
     info["smoke"] = str(smoke / "smoke_s1.wav")
     return info
 
@@ -12786,13 +13222,14 @@ def install_yue2(home: Path, dry: bool) -> dict:
     step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({YUE2_MODEL!r}, local_dir={str(model)!r})"])
     linked = yue2_link(model, conv)
     info = {"commit": git_head(code), "model": YUE2_MODEL, "linked_files": linked, "memory_gb": round(ram)}
+    can_be_tried("yue2", alone=True)
     print("YuE2 試唱 15 秒（melody 規劃，約 1 分鐘）…", flush=True)
     smoke = root / "smoke"
     rc = yue2_song(home, lyrics="[Verse]\n今天天氣真好\n我們一起去散步", style="Mandarin, pop, acoustic guitar, warm female vocal, 100 BPM",
                    secs=15, out=str(smoke), name="smoke", seeds=1, seed=42)
     sample = smoke / "smoke_s42.flac"
     if rc != 0 or not sample.exists():
-        raise SystemExit("STOP：YuE2 試唱失敗；看上面的錯誤與 yue2/smoke/.yue2-runs 裡的 log。")
+        raise NotWorking("STOP：YuE2 試唱失敗；看上面的錯誤與 yue2/smoke/.yue2-runs 裡的 log。")
     info["smoke"] = str(sample)
     return info
 
@@ -12831,13 +13268,14 @@ def install_acestep(home: Path, dry: bool) -> dict:
     for repo, dest, _marker in repos:
         step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({repo!r}, local_dir={str(dest)!r})"])
     info = {"commit": git_head(code), "dit": ACE_DIT, "lm": lm, "memory_gb": round(ram)}
+    can_be_tried("acestep")
     print("ACE-Step 試唱 15 秒（第一次要載入模型，約 1–2 分鐘）…", flush=True)
     smoke = root / "smoke"
     rc = ace_song(home, lyrics="[verse]\n今天天氣真好\n我們一起去散步", style="Mandarin pop, female vocal, acoustic guitar",
                   secs=15, out=str(smoke), name="smoke", seeds=1, seed=42)
     sample = smoke / "smoke_s42.wav"
     if rc != 0 or not sample.exists():
-        raise SystemExit("STOP：ACE-Step 試唱失敗；看上面的錯誤與 ace-step/server.log。")
+        raise NotWorking("STOP：ACE-Step 試唱失敗；看上面的錯誤與 ace-step/server.log。")
     info["smoke"] = str(sample)
     return info
 
@@ -12879,6 +13317,7 @@ def install_qwenedit(home: Path, dry: bool) -> dict:
                      f"d({QWEN_LIGHTNING_REPO!r}, {QWEN_LIGHTNING_FILE!r}, local_dir={str(qwen_lightning(home).parent)!r})")])
     info = {"model": QWEN_EDIT_MODEL, "base_model": QWEN_EDIT_BASE, "lightning": QWEN_LIGHTNING_FILE,
             "mflux": run([py, "-c", "import importlib.metadata as m; print(m.version('mflux'))"]), "memory_gb": round(ram)}
+    can_be_tried("qwenedit", alone=True)
     print("本機改圖試做一張 512×512（4 步）…", flush=True)
     smoke = root / "smoke"
     smoke.mkdir(parents=True, exist_ok=True)
@@ -12888,7 +13327,7 @@ def install_qwenedit(home: Path, dry: bool) -> dict:
     rc = edit(home, images=[str(src)], prompt="在畫面正中央畫一個紅色的圓形", out=str(smoke / "smoke_edit.png"),
               fast=True, seed=42)
     if rc != 0 or not (smoke / "smoke_edit.png").exists():
-        raise SystemExit("STOP：本機改圖試做失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：本機改圖試做失敗；看上面的錯誤訊息。")
     info["smoke"] = str(smoke / "smoke_edit.png")
     return info
 
@@ -12921,12 +13360,13 @@ def install_qwenimage(home: Path, dry: bool) -> dict:
     step([py, "-c", f"from huggingface_hub import snapshot_download as s; s({QWEN_IMAGE_MODEL!r}, local_dir={str(model)!r})"])
     info = {"model": QWEN_IMAGE_MODEL, "base_model": QWEN_IMAGE_BASE, "memory_gb": round(ram),
             "mflux": run([py, "-c", "import importlib.metadata as m; print(m.version('mflux'))"])}
+    can_be_tried("qwenimage", alone=True)
     print("本機生圖試做一張 512×512（20 步）…", flush=True)
     smoke = root / "smoke" / "smoke_image.png"
     rc = image(home, prompt="A single red apple on a plain light grey table, soft studio light, realistic photo. No text.",
                out=str(smoke), width=512, height=512, steps=20, seed=42)
     if rc != 0 or not smoke.exists():
-        raise SystemExit("STOP：本機生圖試做失敗；看上面的錯誤訊息。")
+        raise NotWorking("STOP：本機生圖試做失敗；看上面的錯誤訊息。")
     info["smoke"] = str(smoke)
     return info
 
@@ -13013,15 +13453,19 @@ def install_h3local(home: Path, dry: bool) -> dict:
         step([py, "-I", up / "tools" / "dmad_lora_convert.py", models / H3_FILES[-1][1], dst])
     info = {"comfyui": git_head(comfy), "comfyui_gguf": git_head(gguf), "upstream": git_head(up), "memory_gb": round(ram),
             "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
+    can_be_tried("h3local")
     print("H3 試做：256×160、1 秒、DMAD 4 步（第一次要載入約 40GB 模型，約 3–5 分鐘）…", flush=True)
     smoke = root / "smoke"
     smoke.mkdir(parents=True, exist_ok=True)
     write_test_png(smoke / "first.png", 256, 160)
-    step([sys.executable, HERE / "h3_local.py", "--home", home, "--first-frame", smoke / "first.png", "--prompt",
-          "A calm pale blue wall. The camera stays still. Quiet room tone.", "--secs", "1", "--size", "256", "160",
-          "--out", smoke], timeout=3600)
+    try:
+        step([sys.executable, HERE / "h3_local.py", "--home", home, "--first-frame", smoke / "first.png", "--prompt",
+              "A calm pale blue wall. The camera stays still. Quiet room tone.", "--secs", "1", "--size", "256", "160",
+              "--out", smoke], timeout=3600)
+    except SystemExit as err:
+        raise NotWorking(str(err)) from None
     if not (smoke / "clip.mp4").exists():
-        raise SystemExit("STOP：H3 試做失敗；看上面的訊息與 h3/comfy_server.log。")
+        raise NotWorking("STOP：H3 試做失敗；看上面的訊息與 h3/comfy_server.log。")
     info["smoke"] = str(smoke / "clip.mp4")
     return info
 
@@ -13124,6 +13568,7 @@ def install_h3extras(home: Path, dry: bool, comp: str) -> dict:
         fetch([f"https://raw.githubusercontent.com/{H3X_AUDIOLOCK[0]}/{H3X_AUDIOLOCK[1]}/{H3X_AUDIOLOCK[2]}"], lock,
               None, H3X_AUDIOLOCK[3])
         step(["uv", "pip", "install", "--python", py, "--upgrade"] + H3X_PIP)
+        prove("h3facerefine", py)
         info.update({"facerefine": commit, "audiolock": H3X_AUDIOLOCK[1]})
     return info
 
@@ -13134,7 +13579,10 @@ VCSWAP_PYTHON = "3.12"
 # also the "Voice venv" film_mac.py hands upstream's make_film.py / make_battle.py: the same packages as upstream's
 # setup/env/requirements_voice_venv.txt where they matter (stable-ts with openai-whisper, as upstream; the templates
 # import faster-whisper; film_mac hands the text-only checks to the shared WhisperX runtime). Latest versions, no pins.
-VCSWAP_PACKAGES = ["numpy", "soundfile", "librosa", "praat-parselmouth", "pypinyin", "torch", "torchaudio",
+# numba comes first on purpose: uv settles the packages in this order. With numpy ahead of it an update took the newest
+# numpy and then went back to the last numba that names no upper limit for it, years old: the install said "done" and
+# librosa could no longer be imported (2027-01-02). librosa needs numba; nothing here imports it by name.
+VCSWAP_PACKAGES = ["numba", "numpy", "soundfile", "librosa", "praat-parselmouth", "pypinyin", "torch", "torchaudio",
                    "faster-whisper", "opencc", "onnxruntime", "pillow", "stable-ts", "openai-whisper", "opencv-python-headless"]
 VCSWAP_NEEDS = ("breezyvoice", "separator", "ming")
 
@@ -13276,6 +13724,7 @@ def install_vcswap(home: Path, dry: bool) -> dict:
         step(["uv", "venv", "--python", VCSWAP_PYTHON, root / "venv"])
     py = venv_python(root / "venv")
     step(["uv", "pip", "install", "--python", py, "--upgrade"] + VCSWAP_PACKAGES)
+    prove("vcswap", py)
     return {"upstream": git_head(up), "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
 
 
@@ -13416,6 +13865,7 @@ def install_loratrain(home: Path, dry: bool) -> dict:
     if not merged.exists():
         merged.parent.mkdir(parents=True, exist_ok=True)
         step([py, "-I", "-c", MERGE_SHARDS, src, merged])
+    prove("loratrain", py)
     return {"commit": git_head(root), "torch": run([py, "-c", "import torch; print(torch.__version__, torch.backends.mps.is_available())"])}
 
 
@@ -13569,6 +14019,7 @@ def install_upscale(home: Path, dry: bool) -> dict:
         raise SystemExit("STOP：FlashVSR+ 權重下載或登記失敗；看上面的訊息。")
     info = {"vpipe_commit": git_head(vp), "model": FLASHVSR_MODEL, "variant": "turbo", "macos": macos_major(),
             "memory_gb": round(ram)}
+    can_be_tried("upscale", alone=True)
     print("放大試做：480×272、1 秒的測試片，近景與全景各一次（全景第一次要編譯 Metal，約 1–2 分鐘）…", flush=True)
     smoke = home / "upscale" / "smoke"
     smoke.mkdir(parents=True, exist_ok=True)
@@ -13578,7 +14029,7 @@ def install_upscale(home: Path, dry: bool) -> dict:
     for shot in ("near", "wide"):
         dst = smoke / f"smoke_{shot}.mp4"
         if upscale(home, src=str(src), out=str(dst), shot=shot, width=960, height=544) != 0 or not dst.exists():
-            raise SystemExit(f"STOP：{shot} 放大試做失敗；看上面的訊息。")
+            raise NotWorking(f"STOP：{shot} 放大試做失敗；看上面的訊息。")
     info["smoke"] = str(smoke)
     return info
 
@@ -13649,7 +14100,19 @@ def cmd_install(args: argparse.Namespace) -> int:
         if have < need and not args.dry_run:
             print(f"STOP：硬碟剩 {have:.1f}GB，不夠裝 {name}；先清出空間再重跑。")
             return 1
-        info = INSTALLERS[name](home, args.dry_run)
+        marked = not args.dry_run and component_status(home).get(name, {}).get("installed"), not args.dry_run and mark_unfinished(home, name)
+        try:
+            info = INSTALLERS[name](home, args.dry_run)
+        except NotTried:
+            if all(marked):      # it showed as installed until now
+                take_mark_back(home, name)
+            raise
+        except NotWorking as stop:
+            mark_broken(home, name, str(stop))
+            beside = [c for group in SHARED_ENVIRONMENTS if name in group for c in group if c != name and load_state(home).get(c)]
+            if beside:
+                print(f"注意：{'、'.join(beside)} 和 {name} 共用同一個環境，可能也受影響；各跑一次 media_kit.py install {' '.join(beside)} 重驗。")
+            raise
         if not args.dry_run:
             save_state(home, name, info)
             print(f"RESULT component={name} status=installed")
@@ -13662,7 +14125,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     for name, info in component_status(home).items():
         rec = state.get(name, {})
         size = dir_size_gb(Path(info["path"])) if info.get("path") and Path(info["path"]).exists() else 0
-        print(f"{name}：{'已安裝' if info['installed'] else '未安裝'}" + (f"，{size}GB" if size else "") +
+        print(f"{name}：{'已安裝' if info['installed'] else '未安裝'}" + ("，沒有安裝紀錄" if info.get("record") else "") + (f"，{size}GB" if size else "") +
               (f"，安裝於 {rec['installed_at']}" if rec.get("installed_at") else ""))
         detail = {k: v for k, v in {**rec, **info}.items() if k not in ("installed", "installed_at")}
         print("   " + json.dumps(detail, ensure_ascii=False))
@@ -13835,11 +14298,23 @@ def ming(home: Path, *, text: str, out: str, voice: str | None = None, ref_audio
     return subprocess.run([str(c) for c in cmd], env={**os.environ, "PYTHONUTF8": "1"}).returncode
 
 
+def nothing_to_say(text: str) -> bool:
+    """Blank (spaces, a full-width space, a line break, a zero-width space): an engine makes a second of noise of it and calls
+    it done."""
+    import breezyvoice_tts
+    if breezyvoice_tts.something_to_say(text):
+        return False
+    print("STOP：--text 是空白，沒有要念的句子。")
+    return True
+
+
 def cmd_ming(args: argparse.Namespace) -> int:
     picked = sum(bool(x) for x in (args.voice, args.ref_audio, args.instruct))
     if not (args.text and args.out) or picked != 1 or (bool(args.ref_audio) != bool(args.ref_text)):
         print("需要 --text、--out，再加下面其中一種：--voice <內建聲音>、--instruct <用文字描述聲音>、"
               "--ref-audio 與 --ref-text（逐字稿要一字不差）。")
+        return 2
+    if nothing_to_say(args.text):
         return 2
     return ming(args.home, text=args.text, out=args.out, voice=args.voice, ref_audio=args.ref_audio,
                 ref_text=args.ref_text, instruct=args.instruct, seed=args.seed)
@@ -13928,8 +14403,7 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
         if not (description and text and out):
             print("要給 --description、--text、--out，或 --film <片資料夾>。")
             return 2
-        if not text.strip():   # blank (spaces, a full-width space, a line break): nothing to say
-            print("STOP：--text 是空白，沒有要念的句子。")
+        if nothing_to_say(text):
             return 2
         dst = placing.place_of(out)
         if dst.suffix.lower() != ".wav":   # the runner writes WAV only; never touch a same-named .wav behind the caller's back
@@ -13958,8 +14432,9 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
         fresh = out_dir / f"{single.stem}.wav"   # breeze_tts.py names the file <job name>.wav
         if done.returncode == 0 and fresh.exists():
             single.parent.mkdir(parents=True, exist_ok=True)
-            keep_previous(single)
-            shutil.move(str(fresh), str(single))
+            with pending_path(single) as new:
+                shutil.move(str(fresh), str(new))
+                placing.swap(new, single, keep_previous)
             made = True
     shutil.rmtree(work, ignore_errors=True)
     ok = 0
@@ -13971,6 +14446,8 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
                 t["file"] = str(single)
             print((f"[ok] {t['file']}" + (" （已存在，略過）" if t.get("skipped") else f"  {t['seconds']}s  音長 {t['audio_seconds']}s"))
                   if t.get("ok") else f"[fail] {t['name']}：{t['error']}", flush=True)
+        elif line.startswith("note: "):   # where an earlier file the user changed was kept
+            print(line, flush=True)
     if done.returncode != 0 or ok < len(jobs) or (single and not made):
         print((done.stdout + done.stderr)[-1200:])
         print("STOP：Breeze TTS 2 有工作沒做完。")
@@ -13989,6 +14466,8 @@ def cmd_drama3(args: argparse.Namespace) -> int:
     if not (args.text and args.out) or bool(args.ref_audio) != bool(args.ref_text):
         print("需要 --text、--out；參考聲音要 --ref-audio 與 --ref-text 一起給（逐字稿要一字不差）。"
               "沒給參考音時聲音每次都不同，只拿來試裝。")
+        return 2
+    if nothing_to_say(args.text):
         return 2
     return drama3(args.home, text=args.text, out=args.out, ref_audio=args.ref_audio, ref_text=args.ref_text)
 
@@ -14136,6 +14615,8 @@ def music3_run(home: Path, *, caption: str, lyrics: str, secs: float, seeds: lis
                    if take["ok"] else f"[fail] seed {take['seed']}：{take['error']}"), flush=True)
         elif line.startswith("[load]"):
             print(f"Music 3 載入 {line.split()[1]}", flush=True)
+        elif line.startswith("note: "):   # where an earlier file the user changed was kept
+            print(line.rstrip(), flush=True)
         else:
             tail = (tail + [line.rstrip()])[-15:]
     if proc.wait() != 0 and not any(t.get("ok") for t in takes):
@@ -14179,7 +14660,7 @@ def score(home: Path, *, style: str, secs: float, out: str, name: str = "bed", s
     print(f"Music 3 配樂：{seeds} 版、需要 {secs:.0f} 秒（上限 {ceiling:.0f} 秒）…", flush=True)
     takes = music3_run(home, caption=caption, lyrics=SCORE_LYRICS, secs=ceiling,
                        seeds=list(range(seed, seed + seeds)), out=outdir, name=name)
-    ranked = []
+    ranked, why = [], ""
     for t in (t for t in takes if t.get("ok")):
         dur = t["audio_seconds"]
         resid = None
@@ -14189,29 +14670,46 @@ def score(home: Path, *, style: str, secs: float, out: str, name: str = "bed", s
             with pending_path(sep) as made:   # only this take's stems are measured, never what an earlier run left there
                 made.mkdir()
                 # --mdxc_overlap 2: about 4x faster; enough to rank takes (it is not the delivered audio)
-                subprocess.run([str(c) for c in [exe, t["file"], "--model_filename", SEP_MODEL, "--model_file_dir",
-                                home / "separator" / "models", "--output_dir", made, "--output_format", "WAV",
-                                "--mdxc_overlap", "2"]], capture_output=True)
+                done = subprocess.run([str(c) for c in [exe, t["file"], "--model_filename", SEP_MODEL, "--model_file_dir",
+                                       home / "separator" / "models", "--output_dir", made, "--output_format", "WAV",
+                                       "--mdxc_overlap", "2"]], capture_output=True, text=True, errors="replace")
                 split = placing.put_all(made, sep)
             voc = next((f for f in split if "Vocals" in f.name), None)
             inst = next((f for f in split if "Instrumental" in f.name), None)
             v, i = (mean_db(voc), mean_db(inst)) if voc and inst else (None, None)
             resid = round(10 ** ((v - i) / 20), 3) if v is not None and i is not None else None
+            if resid is None:
+                why = ((done.stderr or "").strip().splitlines() or [f"exit {done.returncode}，沒有輸出兩軌"])[-1][:200]
         rank = (resid if resid is not None else 0.5) + (1.0 if dur < secs * 0.6 else 0.0) + (0.03 if dur < secs else 0.0)
         ranked.append({**t, "vocal_residue": resid, "rank": round(rank, 3)})
         print(f"  seed {t['seed']}：音長 {dur}s（需要 {secs:.0f}s）"
-              + (f"、人聲殘留 {resid}" if resid is not None else ""), flush=True)
-    ranked.sort(key=lambda r: r["rank"])
+              + (f"、人聲殘留 {resid}" if resid is not None else "、人聲殘留沒量到" if check else ""), flush=True)
+    # long enough goes before too short (and a little short before far too short), then measured before not measured
+    ranked.sort(key=lambda r: (r["audio_seconds"] < secs, r["audio_seconds"] < secs * 0.6, check and r["vocal_residue"] is None, r["rank"]))
+    blind = [r for r in ranked if check and r["vocal_residue"] is None]
+    none_measured = bool(ranked) and len(blind) == len(ranked)
     meta = {"engine": "MiniMax Music 3（純器樂配樂，照上游 music_scenes.py）", "model": MUSIC3_MODEL,
             "license": "MiniMax-Music3 Community License",
             "obligations": MUSIC3_OBLIGATIONS, "style": style, "caption": caption, "lyrics": SCORE_LYRICS,
-            "need_seconds": secs, "ceiling_seconds": ceiling, "takes": ranked, "pick": ranked[0]["file"] if ranked else None,
+            "need_seconds": secs, "ceiling_seconds": ceiling, "takes": ranked, "pick": ranked[0]["file"] if ranked and not none_measured else None,
             "made_at": dt.datetime.now().isoformat(timespec="seconds")}
     keep_edits.write_text(outdir / f"{name}_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
     if not ranked:
         return 1
+    if blind:
+        print(f"注意：{'、'.join('seed ' + str(r['seed']) for r in blind)} 的人聲分離沒有成功，沒量到人聲殘留（{why}）。")
+    if none_measured:
+        print(f"STOP：{len(ranked)} 版都沒量到人聲殘留，挑不出來。做好的檔還在 {outdir}（{'、'.join(Path(r['file']).name for r in ranked)}）；"
+              "排除分離失敗的原因後重跑，或逐版聽過再自己選（加 --no-check 就不量）。")
+        return 1
     best = ranked[0]
     print(f"PICK {best['file']}（seed {best['seed']}）" + ("；比需要的短，後製時循環接上（交叉淡化）" if best["audio_seconds"] < secs else ""))
+    shorter = [r for r in ranked if r["audio_seconds"] < secs and r["vocal_residue"] is not None
+               and (best["vocal_residue"] is None or r["vocal_residue"] < best["vocal_residue"] - 0.1)]
+    if shorter and best["audio_seconds"] >= secs:
+        s = min(shorter, key=lambda r: r["vocal_residue"])
+        print(f"注意：seed {s['seed']} 比較乾淨（人聲殘留 {s['vocal_residue']}，挑到的是 "
+              f"{'沒量到' if best['vocal_residue'] is None else best['vocal_residue']}），但只有 {s['audio_seconds']} 秒；挑到的聽得出人聲時改用它再循環接上。")
     print("提醒：" + MUSIC3_OBLIGATIONS)
     return 0
 
@@ -14370,13 +14868,49 @@ def yue2_song(home: Path, *, lyrics: str, style: str, secs: float = 150, out: st
     return rc
 
 
+TEXT_FILE = re.compile(r"\.(?:txt|text|md|markdown|json|csv|lrc|srt|vtt|docx?|rtf|odt|pages|pdf|html?|ya?ml)$", re.I)
+
+
+def file_name_in(value: str) -> str:
+    """Is this meant as a file? "file": it is written like one, so when there is none of that name it stops. "maybe": it could be
+    one (a sentence that ends in a file name, 歌詞.txt.bak, songs/第一首.lyrics): said, and taken as the text. "": no."""
+    value = value.strip()
+    if not value or "\n" in value:
+        return ""
+    sentence = re.search(r"[，。！？；：?!;]|[,:]\s|[a-z]{2,}\.\s+[a-z]", re.sub(r"^[A-Za-z]:", "", value))
+    if re.fullmatch(r"/[^/\\]*\s[^/\\]*", value) and not TEXT_FILE.search(value):       # /me 揮手說再見
+        return "maybe"
+    if re.match(r"(?:\.{0,2}|~[\w.-]*)[/\\](?=[^\s/\\])|[A-Za-z]:[/\\](?=[^\s/\\])", value):       # /…, ~/…, ./…, C:\\…: with spaces in it too
+        return "maybe" if sentence else "file"
+    if TEXT_FILE.search(value):
+        # 海報上寫著readme.md, 請看 README.md: Chinese words and then an English name; 歌詞v2.txt and 歌詞 final.txt are names
+        words = re.search(r"(?:[\u4e00-\u9fff]|[\u4e00-\u9fff]{4,}\s|[看見讀寫打開改成到在是的著把照用叫存]\s|\b(?:see|says|called|named)\s)"
+                          r"(?!v\d+\.)[A-Za-z][\w-]{2,}\.\w+$", value)
+        return "maybe" if sentence or words or len(value) > 120 else "file"
+    ending = re.fullmatch(r"\S+\.[A-Za-z][A-Za-z0-9]{0,9}", value)
+    if ending and ("/" in value and "://" not in value or TEXT_FILE.search(value.rsplit(".", 1)[0])):
+        return "maybe"
+    folder = re.fullmatch(r"(\S+)[/\\]\S+", value)       # song/lyrics, where there is a folder song/; not pop/rock
+    return "maybe" if folder and Path(folder[1]).is_dir() else ""
+
+
 def read_text_arg(value: str) -> str:
-    p = Path(value).expanduser()
-    try:   # a long text is not a path: the OS refuses names over 255 bytes ("File name too long")
+    """The text of the file it names, or the value itself. A file name that is not there stops: taken as the text, a
+    mistyped 歌詞.txt was sung for minutes."""
+    try:   # a long text is not a path: the OS refuses names over 255 bytes ("File name too long"); nor is 「~5 秒/輕快」
+        p = Path(value).expanduser()
         is_file = p.is_file()
-    except OSError:
+    except (OSError, RuntimeError, ValueError):
         is_file = False
-    return p.read_text(encoding="utf-8").strip() if is_file else value
+    if is_file:
+        return p.read_text(encoding="utf-8").strip()
+    meant = file_name_in(value)
+    if meant == "file":
+        print(f"STOP：找不到檔案「{value}」（從 {Path.cwd()} 找起）；檢查路徑。要直接給文字的話，不要寫成檔名的樣子。")
+        raise SystemExit(2)
+    if meant:
+        print(f"注意：「{value}」當成文字用。如果指的是檔案：找不到它（從 {Path.cwd()} 找起），先停下來檢查路徑。", flush=True)
+    return value
 
 
 def cmd_song(args: argparse.Namespace) -> int:
@@ -14482,8 +15016,7 @@ def edit(home: Path, *, images: list[str], prompt: str, out: str, fast: bool = F
             print((done.stdout + done.stderr)[-1500:])
             print(f"STOP：改圖失敗（exit {done.returncode}）。")
             return done.returncode or 1
-        keep_previous(dst)
-        os.replace(new, dst)
+        placing.swap(new, dst, keep_previous)
         print(f"[ok] {dst}  {time.time() - t0:.0f}s")
         return 0
 
@@ -14523,8 +15056,7 @@ def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int =
             print((done.stdout + done.stderr)[-1500:])
             print(f"STOP：生圖失敗（exit {done.returncode}）。")
             return done.returncode or 1
-        keep_previous(dst)
-        os.replace(new, dst)
+        placing.swap(new, dst, keep_previous)
         print(f"[ok] {dst}  {time.time() - t0:.0f}s  （{QWEN_IMAGE_LICENSE}）")
         return 0
 
@@ -14644,6 +15176,8 @@ def cmd_tts(args: argparse.Namespace) -> int:
         return tts(args.home, jobs=args.jobs)
     if not (args.text and args.ref_audio and args.ref_text and args.out):
         print("需要 --text、--ref-audio、--ref-text、--out（或用 --jobs）。參考音的逐字稿要一字不差。")
+        return 2
+    if nothing_to_say(args.text):
         return 2
     return tts(args.home, text=args.text, ref_audio=args.ref_audio, ref_text=args.ref_text,
                out=args.out, seeds=args.seeds)
@@ -14899,10 +15433,14 @@ def prepare(text: str, swap: bool = True) -> str:
     does, it has to match its audio."""
     if swap:
         text = pron_rules.engine_input(text, "ming")
+    return to_simplified(written_out(text))
+
+
+def written_out(text: str) -> str:
+    """What is done to a line after the same-sound swaps; only the change to simplified characters is left."""
     text = re.sub(r"\[:[^\]]*\]", "", text)
     text = say_numbers(text)   # the same spelling as BreezyVoice and voice-reply's clone route
-    text = text.replace("……", "，").replace("——", "，").replace("～", "！").strip()
-    return to_simplified(text)
+    return text.replace("……", "，").replace("——", "，").replace("～", "！").strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -15025,8 +15563,6 @@ import platform
 import re
 import shlex
 import shutil
-import socket
-import ssl
 import subprocess
 import sys
 import time
@@ -15037,10 +15573,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
-import placing  # noqa: E402
+import keep_edits  # noqa: E402
+import paid_tasks  # noqa: E402
 import shared_files  # noqa: E402
 import tool_eval_gate  # noqa: E402
 sys.dont_write_bytecode = _bytecode
+from paid_tasks import (BadDownload, EXIT_PENDING, NET_ERRORS, SUBMIT_UNKNOWN, SUBMITTING, UNSETTLED,  # noqa: E402,F401
+                        outcome_unknown, put, shown, whole_mp4)
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -15073,8 +15612,7 @@ INLINE_MAX_MB = 8          # larger local files go through /v1/files/upload inst
 DEFAULT_MAX_USD = 2.0
 EXIT_NEEDS_CONFIRM = 3
 EXIT_OVER_BUDGET = 4
-EXIT_PENDING = 5          # a task exists (paid for) and its clip is not here yet: fetch it later with `status`
-EXIT_SUBMIT_UNKNOWN = 7   # a send whose answer never came: a task may exist; meta.json says submit-unknown
+EXIT_SUBMIT_UNKNOWN = paid_tasks.EXIT_UNKNOWN   # 7: meta.json says submit-unknown (EXIT_PENDING, 5: fetch it with `status`)
 EXIT_NO_EVALUATION = tool_eval_gate.EXIT_NO_EVALUATION
 ROUTE = "gen-minimax-h3-cloud"
 
@@ -15092,21 +15630,12 @@ def key_path() -> Path:
 
 
 def load_key() -> str | None:
-    value = os.environ.get("MINIMAX_API_KEY", "").strip()
-    if value:
-        return value
-    path = key_path()
-    if path.is_file():
-        return path.read_text(encoding="utf-8").strip() or None
-    return None
+    return paid_tasks.read_key("MINIMAX_API_KEY", key_path())
 
 
 def key_trouble(key: str) -> str:
-    """Empty when the key can go into a header. http.client quotes a header it refuses in its error, key and all."""
-    if re.fullmatch(r"[\x21-\x7e]+", key):
-        return ""
-    return (f"MiniMax API key 裡有空白、換行或英數符號以外的字（檔案裡多了備註？），沒有連線。{key_path()}"
-            "（或環境變數 MINIMAX_API_KEY）只能有金鑰本身；可以重跑 minimax_h3.py save-key --from-clipboard。")
+    """Empty when the key can go into a header (paid_tasks.key_trouble())."""
+    return paid_tasks.key_trouble(key, "MiniMax", key_path(), "MINIMAX_API_KEY", "minimax_h3.py save-key --from-clipboard")
 
 
 def read_clipboard() -> str:
@@ -15188,11 +15717,6 @@ def hint(error: ApiError, about_task: bool = False) -> str:
     return f"\n提示：{text}" if text else ""
 
 
-def shown(path: Path) -> str:
-    """A path the way it has to be typed in a command."""
-    return f'"{path}"' if os.name == "nt" else shlex.quote(str(path))
-
-
 # MiniMax's own codes (docs: api-reference/errorcode) for trouble on its side: the job may have been taken all the same
 UNSURE_CODES = {"1000", "1001", "1013", "1024", "1033", "2064", "2066", "2160"}
 # and its codes for a plain no: rate limit, not authorized, no balance, sensitive input, invalid request, invalid key
@@ -15207,7 +15731,7 @@ def own_code(error: ApiError) -> str:
 def surely_refused(error: ApiError) -> bool:
     """An answer that says no. HTTP 408 / 5xx, a code that blames the server, or HTTP 200 with a code that is not a
     known refusal may hide a paid task."""
-    if error.status == 408 or error.status >= 500:
+    if error.status == 408 or error.status >= 500 or 300 <= error.status < 400:   # 3xx: it was there, and sent us on
         return False
     if error.status == 429:
         return True
@@ -15224,12 +15748,13 @@ def api(method: str, path: str, payload: dict | None = None, *, key: str, timeou
         req.add_header("Content-Type", content_type)
     req.add_header("User-Agent", "media-asset-kit/minimax_h3")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        ask = paid_tasks.open_send if method == "POST" else urllib.request.urlopen
+        with ask(req, timeout=timeout) as resp:
             text = resp.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        raw = e.read().decode("utf-8", "replace")
+        raw = paid_tasks.masked(e.read().decode("utf-8", "replace"), key)
         try:
-            err = json.loads(raw)
+            err = paid_tasks.masked(json.loads(raw), key)      # once more: in JSON it may have been written with escapes
             detail = err.get("error") or {}
             detail = detail if isinstance(detail, dict) else {"message": detail}
             failed = ApiError(e.code, str(detail.get("type") or "error"), str(detail.get("message") or raw[:300]),
@@ -15238,7 +15763,7 @@ def api(method: str, path: str, payload: dict | None = None, *, key: str, timeou
             raise failed from None
         except (ValueError, AttributeError):
             raise ApiError(e.code, "error", raw[:300]) from None
-    result = json.loads(text) if text.strip() else {}
+    result = paid_tasks.masked(json.loads(text), key) if text.strip() else {}
     base = result.get("base_resp") if isinstance(result, dict) else None
     if isinstance(base, dict) and base.get("status_code") not in (None, 0):
         refused = ApiError(200, "base_resp", f"{base.get('status_msg')} ({base.get('status_code')})")
@@ -15368,7 +15893,7 @@ class Media:
 
     def describe(self) -> dict:
         return {"kind": self.kind, "role": self.role, "source": self.src if self.remote else str(self.path),
-                "seconds": self.seconds}
+                "seconds": self.seconds, "sha256": None if self.remote or not self.path.is_file() else file_hash(self.path)}
 
 
 def upload(path: Path, key: str) -> str:
@@ -15570,9 +16095,6 @@ def print_plan(kind: str, model: str, resolution: str, duration: int, ratio: str
 
 # ---------------------------------------------------------------- polling and output
 
-NET_ERRORS = (OSError, http.client.HTTPException, ValueError)   # URLError is an OSError; ValueError: not JSON
-
-
 def passing(error: Exception) -> bool:
     """A query that failed for a reason that may pass; the task itself goes on at MiniMax meanwhile."""
     if isinstance(error, ApiError):
@@ -15611,29 +16133,6 @@ def poll(task_id: str, key: str, interval: int, timeout: int) -> dict:
         time.sleep(max(0.05, min(interval, left + 0.05)))
 
 
-class BadDownload(OSError):
-    pass
-
-
-def whole_mp4(path: Path) -> bool:
-    """An MP4's boxes add up from the first byte to the last; those of a web page or of a file cut off do not."""
-    size, at, kinds = path.stat().st_size, 0, []
-    with open(path, "rb") as f:
-        while at < size:
-            f.seek(at)
-            head = f.read(16)
-            length = int.from_bytes(head[:4], "big")
-            if length == 1:
-                length = int.from_bytes(head[8:16], "big")
-            elif length == 0:   # the last box may run to the end
-                length = size - at
-            if len(head) < 8 or length < 8 or at + length > size:
-                return False
-            kinds.append(head[4:8])
-            at += length
-    return kinds[:1] == [b"ftyp"] and b"moov" in kinds and b"mdat" in kinds
-
-
 def keep(out: Path, names: tuple) -> Path:
     """Copy these files of <out> to a new _prev/<time>/. All of them or none: half a copy looks like a whole one."""
     root, stamp = out / "_prev", dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -15645,23 +16144,33 @@ def keep(out: Path, names: tuple) -> Path:
             break
     else:
         raise OSError(f"{root} 裡同一秒的資料夾太多")
+    copied = []
+
+    def place(name: str) -> Path:
+        if keep_edits.there(kept / name):        # another program put its own copy into this very folder
+            raise FileExistsError(17, "已經有人放了同名的檔", str(kept / name))
+        return kept / name
     try:
         for name in names:
-            if (out / name).exists():
-                shutil.copyfile(out / name, kept / name)   # not copy2: a clip locked in the Finder would give a locked copy
+            if (out / name).exists() and keep_edits.keep_as(out / name, lambda name=name: place(name), copy=True):
+                copied.append(kept / name)       # contents only: a clip locked in the Finder would give a locked copy
                 times = (out / name).stat()
                 os.utime(kept / name, ns=(times.st_atime_ns, times.st_mtime_ns))
     except BaseException:
-        drop_kept(kept)
+        drop_kept(kept, copied)
         raise
     return kept
 
 
-def drop_kept(kept: Path) -> None:
-    """Take back a folder keep() made a moment ago (copies only; the files themselves never left their place)."""
-    shutil.rmtree(kept, ignore_errors=True)
-    with contextlib.suppress(OSError):
-        kept.parent.rmdir()   # only when empty
+def drop_kept(kept: Path, copied: list | None = None) -> None:
+    """Take back what keep() copied a moment ago (the files themselves never left their place), and only that: another
+    program may have put a file of its own into the same folder."""
+    for copy in [kept / n for n in ("clip.mp4", "clip_2k.mp4", "meta.json", "prompt.txt")] if copied is None else copied:
+        with contextlib.suppress(OSError):
+            copy.unlink()
+    for folder in (kept, kept.parent):
+        with contextlib.suppress(OSError):
+            folder.rmdir()    # only when empty
 
 
 def drop_same_copies(clip: Path, name: str) -> None:
@@ -15673,50 +16182,12 @@ def drop_same_copies(clip: Path, name: str) -> None:
 
 
 def download(url: str, dest: Path) -> None:
-    """Fetch to a .part file of this run; only a whole MP4 takes the clip's place, and the clip it replaces is kept."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    for left in dest.parent.glob(f"{dest.name}.*.part"):
-        if shared_files.stale(left):   # over an hour old: its run was killed
-            left.unlink(missing_ok=True)
-    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.part")
-    req = urllib.request.Request(url, headers={"User-Agent": "media-asset-kit/minimax_h3"})
-    try:
-        with urllib.request.urlopen(req, timeout=600) as resp, open(tmp, "wb") as f:
-            shutil.copyfileobj(resp, f)
-            size, announced = f.tell(), (resp.headers.get("Content-Length") or "").strip()
-        if not size or (announced.isdigit() and size != int(announced)):
-            raise BadDownload(f"只收到 {size} bytes" + (f"，主機說有 {announced} bytes" if announced else ""))
-        if not whole_mp4(tmp):
-            aside, n = dest.with_name(f"{dest.stem}.unchecked{dest.suffix}"), 2
-            while aside.exists() and not filecmp.cmp(aside, tmp, shallow=False):
-                aside, n = dest.with_name(f"{dest.stem}.unchecked-{n}{dest.suffix}"), n + 1
-            tmp.replace(aside)
-            raise BadDownload(f"收到的檔案不是完整的 MP4，另存成 {aside} 供查看")
-        old = placing.keep_paid(dest, tmp)   # the clip it replaces always stays: <name>.before-<time>.mp4
-        try:
-            tmp.replace(dest)
-        except BaseException:
-            if old and not dest.exists():
-                os.rename(old, dest)
-            raise
-        if old:
-            drop_same_copies(old, dest.name)
-    finally:
-        tmp.unlink(missing_ok=True)
-
-
-def put(path: Path, data: str | bytes, last_resort: bool = False) -> None:
-    """In one step: a run killed while writing leaves the old text or the new one. A link stays a link. `last_resort`:
-    with no room (or no right) for a second file, write over the old bytes rather than not at all."""
-    path = path.resolve() if path.is_symlink() else path
-    try:
-        shared_files.write_shared(path, data)
-    except OSError:
-        if not last_resort:
-            raise
-        with open(path, "r+b") as f:
-            f.write(data.encode("utf-8") if isinstance(data, str) else data)
-            f.truncate()
+    """Only a whole MP4 takes the clip's place, and the clip it replaces is kept (paid_tasks.receive())."""
+    def problem(path: Path, _sized: bool) -> str | None:
+        return None if whole_mp4(path) else "收到的檔案不是完整的 MP4"
+    old = paid_tasks.receive(url, dest, "media-asset-kit/minimax_h3", problem)
+    if old:
+        drop_same_copies(old, dest.name)
 
 
 def write_meta(out: Path, meta: dict, last_resort: bool = False) -> None:
@@ -15879,19 +16350,6 @@ def finish(task: dict, out: Path, meta: dict, name: str, sent_here: bool = False
 
 
 NEXT_PROMPT = "prompt.next.txt"   # a prompt that was only priced, where prompt.txt belongs to a sent clip
-SUBMIT_UNKNOWN = "submit-unknown"
-SUBMITTING = "submitting"   # written just before the POST: a run killed while sending leaves it behind
-UNSETTLED = (SUBMIT_UNKNOWN, SUBMITTING)
-
-
-def outcome_unknown(error: BaseException) -> bool:
-    """False only when the request surely never left this machine: connection refused, name not resolved, or the
-    server's certificate not accepted. Anything else (time-outs, resets, a connection closed mid-request, TLS
-    errors after the handshake, HTTP protocol errors, an unreachable network) may have reached MiniMax and
-    created a paid task, so it counts as unknown (fifth review 2026-12-21: the other way round let new error
-    kinds pass as plain failures)."""
-    reason = error.reason if isinstance(error, urllib.error.URLError) else error
-    return not isinstance(reason, (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError))
 
 
 def read_meta(out: Path) -> dict | None:
@@ -15947,26 +16405,9 @@ def record_bytes(out: Path) -> bytes | None:
         return None
 
 
-@contextlib.contextmanager
 def one_send(out: Path):
-    """One run at a time decides whether this folder may be sent from: two at once both saw "not sent" and paid twice.
-    The lock is on this machine's disk; it cannot hold back another computer."""
-    out.mkdir(parents=True, exist_ok=True)
-    folder = out.stat()   # not its name: Shot and SHOT, or two ways to write é, are the same folder
-    name = f"minimax-{folder.st_dev:x}-{folder.st_ino:x}"
-    lock = shared_files.locked(shared_files.kit_home() / "locks" / name, what=f"資料夾 {out}")
-    try:
-        lock.__enter__()
-    except shared_files.LockBusy:
-        raise
-    except OSError as e:
-        print(f"注意：建不了鎖檔（{e}），不要同時從兩個地方送同一個資料夾。", file=sys.stderr)
-        yield
-        return
-    try:
-        yield
-    finally:
-        lock.__exit__(None, None, None)
+    """One run at a time sends from this folder (paid_tasks.one_send())."""
+    return paid_tasks.one_send(out, "minimax")
 
 
 def earlier_send(out: Path) -> str | None:
@@ -16075,6 +16516,34 @@ def send_failed(out: Path, meta: dict, message: str, detail: dict, kept: Path | 
     if kept and all_back:
         drop_kept(kept)
     return 1
+
+
+SAME = ("kind", "model", "resolution", "duration", "ratio", "media", "source_task", "prompt", "regen_prompt")
+
+
+def made_already(out: Path, name: str, meta: dict) -> bool:
+    """The clip that is here came from this very request (same prompt, settings and material): the command was most likely run
+    a second time by mistake, or because nobody saw how the first one ended. Another prompt, or a first frame drawn again
+    under the same name, is another request; where the files lie is not: a project that was moved or renamed, or opened
+    through a link, is still the same one."""
+    clip = out / name
+    if not clip.is_file():
+        return False      # taken away or deleted: whoever did that wants a new one
+    here, mine = read_meta(out) or {}, file_hash(clip)
+    records = [r for r in [here, *(read_meta(f) or {} for f in (out / "_prev").glob("*"))] if Path(str(r.get("output") or "")).name == name]
+    record = next((r for r in records if r.get("output_sha256") == mine), here if here in records else {})
+    known = all(isinstance(m, dict) and "sha256" in m for m in record.get("media") or [])      # written since 2027-01-02
+
+    def told(media: list) -> list:
+        return [{**{k: v for k, v in m.items() if k not in ("source", "sha256")},
+                 "what": m.get("sha256") if known and m.get("sha256") else re.split(r"[/\\]", str(m.get("source")))[-1]} for m in media or []]
+    return bool(record) and all(record.get(k) == meta.get(k) for k in SAME if k != "media") and told(record.get("media")) == told(meta["media"])
+
+
+def not_again(out: Path, name: str) -> int:
+    print(f"沒有送出、沒有扣款：{out / name} 就是用同樣的提示詞、設定與素材做好的。要用它就不用再跑；真的要重抽一版（會再付一次），"
+          "告訴使用者費用、同意後加 --again（舊片會留著）。改了提示詞或設定就不用加。")
+    return EXIT_NEEDS_CONFIRM
 
 
 def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Path, meta: dict,
@@ -16290,6 +16759,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     meta = {"kind": "generation", "model": args.model, "resolution": args.resolution, "duration": duration,
             "ratio": payload.get("ratio", "adaptive"), "media": [m.describe() for m in media],
             "estimate": cost, "notes": notes, "shot": args.shot, "tool_evaluation": str(evaluation)}
+    if not args.again and made_already(out, "clip.mp4", {**meta, "prompt": text}):
+        return not_again(out, "clip.mp4")
     return submit("影片生成", "/v2/video_generation", payload, media, out, meta, args, "clip.mp4", text, seen)
 
 
@@ -16427,6 +16898,8 @@ def cmd_regen(args: argparse.Namespace) -> int:
         meta["regen_prompt"] = text   # not "prompt": that one is what prompt.txt was changed to
     if measured:   # not what --duration says: that may be a guess
         meta["duration"] = measured
+    if not args.again and made_already(out, "clip_2k.mp4", meta):
+        return not_again(out, "clip_2k.mp4")
     return submit("768P→2K 重製", "/v2/video_regeneration", payload, media, out, meta, args, "clip_2k.mp4", None, seen)
 
 
@@ -16555,6 +17028,7 @@ def add_generation_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--out", required=True, help="輸出資料夾（clip.mp4、prompt.txt、meta.json）")
     p.add_argument("--duration", type=int, help="秒數，整數（H3 4–15，H3-Max 5–15；預設 5）")
     p.add_argument("--yes", action="store_true", help="確認費用後才加：真的送出並扣款")
+    p.add_argument("--again", action="store_true", help="這個資料夾的片子就是同一個指令做的，仍要再付一次、重抽一版")
     p.add_argument("--dry-run", action="store_true", help="只檢查與估價，不送出")
     p.add_argument("--tool-evaluation", help="專案的 TOOL_EVALUATION.md（或它所在的資料夾）；沒給就從 --out、--shot 往上找。"
                                              "只在 --yes 時檢查")
@@ -16617,6 +17091,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    paid_tasks.keep_talking()
 
     def unsent() -> str:   # submit() has its own answers once something may have been sent
         return "沒有送出、沒有扣款。" if args.cmd in ("run", "regen") and not getattr(args, "posted", False) else ""
@@ -18205,6 +18680,329 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC_LIBRARY_PY_11C1292DE4
 
+# media-asset-kit/scripts/paid_tasks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/paid_tasks.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/paid_tasks.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PAID_TASKS_PY_6723D64FB6'
+"""What the three paid cloud routes share, so that nothing is paid for twice, lost, or called done when it is not
+(media-asset-kit: minimax_h3.py, kie_video.py, kie_suno.py).
+
+A send goes like this: "submitting" is written down just before the request (a run killed while sending leaves it
+behind); an answer with a task id replaces it; no clear answer makes it "submit-unknown" and the run ends with
+EXIT_UNKNOWN. Either mark stops every later send until somebody has looked at the service's own task list. One folder is
+sent from by one run at a time (one_send()). A finished file takes its place only when it came whole and plays
+(receive()); the paid one it replaces stays beside it. Written for MiniMax on 2026-12-21 and 2026-12-26, and moved here
+on 2027-01-02, when the two Kie.ai routes still sent again after a lost answer. What is known is written down before it is
+printed, and nobody reading the output any more (`| head`) stops neither (keep_talking()). Standard library only, Python 3.9+.
+"""
+from __future__ import annotations
+
+import contextlib
+import filecmp
+import http.client
+import os
+import re
+import shlex
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import placing
+import shared_files
+
+VERSION = 3               # kie_video.py and kie_suno.py need at least this one
+EXIT_PENDING = 5          # a task exists (paid for) and its file is not here yet: fetch it, never send again
+EXIT_UNKNOWN = 7          # a send whose answer never came: a task may exist
+SUBMIT_UNKNOWN = "submit-unknown"
+SUBMITTING = "submitting"   # written just before the POST
+UNSETTLED = (SUBMIT_UNKNOWN, SUBMITTING)
+NET_ERRORS = (OSError, http.client.HTTPException, ValueError)   # URLError is an OSError; ValueError: not JSON
+
+
+class BadDownload(OSError):
+    pass
+
+
+# ---------------------------------------------------------------- the key
+
+def read_key(variable: str, path: Path) -> str | None:
+    """The API key from the environment or its file, blanks around it gone; None when there is none. Ask key_trouble()
+    before it goes anywhere."""
+    value = os.environ.get(variable, "").strip()
+    if value:
+        return value
+    if path.is_file():
+        return path.read_text(encoding="utf-8", errors="replace").strip() or None
+    return None
+
+
+def key_trouble(key: str, service: str, path: Path, variable: str, save: str) -> str:
+    """Empty when the key can go into a header: one run of visible ASCII. http.client quotes a header it refuses in its
+    error, key and all, so this has to be asked first; the answer never holds the key."""
+    if re.fullmatch(r"[\x21-\x7e]+", key):
+        return ""
+    return (f"{service} API key 裡有空白、換行或英數符號以外的字（檔案裡多了備註？），沒有連線。{path}"
+            f"（或環境變數 {variable}）只能有金鑰本身；可以重跑 {save}。")
+
+
+def masked(answer, key: str):
+    """What a service sent back, without the key: some quote it when they say no. Done where the answer comes in, so neither
+    the output nor a record ever holds it. Text, or anything json.loads() gives. (Under eight characters it is no key, and
+    taking it out would take "task_id" apart.)"""
+    if len(key) < 8:
+        return answer
+    if isinstance(answer, str):
+        for form in {key, urllib.parse.quote(key, safe="")}:
+            answer = answer.replace(form, "（金鑰）")
+        return answer
+    if isinstance(answer, dict):
+        return {masked(k, key): masked(v, key) for k, v in answer.items()}
+    return [masked(v, key) for v in answer] if isinstance(answer, list) else answer
+
+
+# ---------------------------------------------------------------- talking
+
+def shown(path: Path) -> str:
+    """A path the way it has to be typed in a command."""
+    return f'"{path}"' if os.name == "nt" else shlex.quote(str(path))
+
+
+class _Talk:
+    """An output stream that outlives its reader: what can no longer be said goes to stderr once, and then to nowhere."""
+    def __init__(self, stream):
+        self._stream = stream
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+    def _nobody(self, text: str = "") -> None:
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), self._stream.fileno())
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            sys.stderr.write(f"（標準輸出沒有人讀了，工作照做完、紀錄照寫）{text}\n")
+
+    def write(self, text: str) -> int:
+        try:
+            return self._stream.write(text)
+        except BrokenPipeError:
+            self._nobody(text.strip())
+            return len(text)
+
+    def flush(self) -> None:
+        try:
+            self._stream.flush()
+        except BrokenPipeError:
+            self._nobody()
+
+
+def keep_talking() -> None:
+    """Call first thing in main(). Output into `| head`, or to an Agent that went away, used to end the run in the middle of
+    a paid send: the task was made and its number lost."""
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name)
+        if stream is not None and not isinstance(stream, _Talk):
+            setattr(sys, name, _Talk(stream))
+
+
+# ---------------------------------------------------------------- asking
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_a, **_k):
+        return None
+
+
+def open_send(req: urllib.request.Request, timeout: float):
+    """urlopen() for a request that may cost money: an answer that points elsewhere comes back as the HTTPError it is. Followed,
+    it hid that the service had already had the request (the next address refused the connection: "nothing was sent")."""
+    return urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout)
+
+
+def answer_of(error: urllib.error.HTTPError) -> str | None:
+    """The text that came with an HTTP error; None when it broke off on the way."""
+    try:
+        return error.read().decode("utf-8", "replace")
+    except (OSError, http.client.HTTPException):
+        return None
+
+
+def outcome_unknown(error: BaseException) -> bool:
+    """False only when the request surely never left this machine: connection refused, name not resolved, or the
+    server's certificate not accepted. Anything else (time-outs, resets, a connection closed mid-request, TLS
+    errors after the handshake, HTTP protocol errors, an unreachable network) may have reached the service and
+    created a paid task, so it counts as unknown (fifth review 2026-12-21: the other way round let new error
+    kinds pass as plain failures)."""
+    reason = error.reason if isinstance(error, urllib.error.URLError) else error
+    return not isinstance(reason, (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError))
+
+
+@contextlib.contextmanager
+def one_send(out: Path, service: str):
+    """One run at a time decides whether this folder may be sent from: two at once both saw "not sent" and paid twice.
+    The lock is on this machine's disk; it cannot hold back another computer."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = out.stat()   # not its name: Shot and SHOT, or two ways to write é, are the same folder
+    name = f"{service}-{folder.st_dev:x}-{folder.st_ino:x}"
+    lock = shared_files.locked(shared_files.kit_home() / "locks" / name, what=f"資料夾 {out}")
+    try:
+        lock.__enter__()
+    except shared_files.LockBusy:
+        raise
+    except OSError as e:
+        print(f"注意：建不了鎖檔（{e}），不要同時從兩個地方送同一個資料夾。", file=sys.stderr)
+        yield
+        return
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def put(path: Path, data: str | bytes, last_resort: bool = False) -> None:
+    """In one step: a run killed while writing leaves the old text or the new one. A link stays a link. `last_resort`:
+    with no room (or no right) for a second file, write over the old bytes rather than not at all."""
+    path = path.resolve() if path.is_symlink() else path
+    try:
+        shared_files.write_shared(path, data)
+    except OSError:
+        if not last_resort:
+            raise
+        with open(path, "r+b") as f:
+            f.write(data.encode("utf-8") if isinstance(data, str) else data)
+            f.truncate()
+
+
+# ---------------------------------------------------------------- is it the whole file, and does it play?
+
+def whole_mp4(path: Path) -> bool:
+    """An MP4's boxes add up from the first byte to the last; those of a web page or of a file cut off do not."""
+    size, at, kinds = path.stat().st_size, 0, []
+    with open(path, "rb") as f:
+        while at < size:
+            f.seek(at)
+            head = f.read(16)
+            length = int.from_bytes(head[:4], "big")
+            if length == 1:
+                length = int.from_bytes(head[8:16], "big")
+            elif length == 0:   # the last box may run to the end
+                length = size - at
+            if len(head) < 8 or length < 8 or at + length > size:
+                return False
+            kinds.append(head[4:8])
+            at += length
+    return kinds[:1] == [b"ftyp"] and b"moov" in kinds and b"mdat" in kinds
+
+
+def has_picture(path: Path) -> bool | None:
+    """ffprobe finds a video track; None: no ffprobe here, or it did not run."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, "-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_type",
+                              "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return "video" in out
+
+
+def film_problem(path: Path, _sized: bool = True) -> str | None:
+    """Why this is no clip one can play, or None. MP4 / MOV: every box is there; other kinds, and all of them where there
+    is ffprobe: it finds a picture."""
+    with open(path, "rb") as f:
+        boxes = f.read(8)[4:8] == b"ftyp"
+    if boxes and not whole_mp4(path):
+        return "收到的檔案不是完整的 MP4"
+    picture = has_picture(path)
+    if picture is False or not boxes and picture is None:
+        return "收到的檔案不是影片（可能是網頁或錯誤訊息）"
+    return None
+
+
+def mp3_ends_whole(path: Path) -> bool | None:
+    """Follow an MP3 frame by frame: False when it stops in the middle of one, None when it cannot be followed."""
+    import music_library
+    data = path.read_bytes()
+    at = 0
+    if data[:3] == b"ID3" and len(data) > 10:
+        at = 10 + (data[6] << 21 | data[7] << 14 | data[8] << 7 | data[9]) + (10 if data[5] & 0x10 else 0)
+    while at < len(data) and not music_library.mp3_frame_length(data, at):      # padding before the first frame
+        at += 1
+    frames = 0
+    while at < len(data):
+        length = music_library.mp3_frame_length(data, at)
+        if not length:
+            rest = data[at:]
+            if frames >= 10 and (rest[:3] == b"TAG" or rest[:8] == b"APETAGEX" or not rest.strip(b"\0")):
+                return True                       # a tag, or padding, after the last frame
+            return False if frames >= 10 and len(rest) < 4 and rest[:1] == b"\xff" else None
+        at, frames = at + length, frames + 1
+    return at == len(data) if frames >= 10 else None
+
+
+def song_problem(seconds: float | None = None):
+    """The same for a song. `seconds`: how long the service says it is; only looked at when the host named no size (then
+    nothing else shows that the file was cut off). When even that cannot tell, it is said, not passed over."""
+    def problem(path: Path, sized: bool = True) -> str | None:
+        import library_common
+        import music_library
+        if not music_library.sniff(path):
+            return "收到的檔案不是聲音檔（可能是網頁或錯誤訊息）"
+        found = music_library.probe(path)
+        if found["ok"] is False:
+            return f"收到的檔案放不出來（{found['summary']}）"
+        if sized:
+            return None
+        whole = mp3_ends_whole(path)
+        if whole is False:
+            return "主機沒給大小，收到的歌在中間斷掉"
+        named = seconds if isinstance(seconds, (int, float)) and seconds > 0 else None
+        if named and named > 3600:      # milliseconds
+            named /= 1000
+        played = library_common.played_secs(path) if named else None
+        if played is not None and played < named - max(1.0, 0.01 * named):
+            return f"收到的歌只有 {played:.1f} 秒，Kie.ai 說有 {named:.1f} 秒，下載可能中途斷了"
+        if played is None and not whole:
+            print(f"注意：主機沒給大小，也沒有別的方法確認 {path.name.rsplit('.', 2)[0]} 是不是完整的：從頭聽到尾再用。", flush=True)
+        return None
+    return problem
+
+
+def receive(url: str, dest: Path, agent: str, problem, timeout: float = 600) -> Path | None:
+    """Fetch to a .part file of this run; only a whole file that `problem(path, sized)` has nothing against takes dest's
+    place. The paid one it replaces always stays as <name>.before-<time>; where, is returned (None: there was none, or it
+    was the same). What came and is no good stays as <name>.unchecked; BadDownload says so."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for left in dest.parent.glob(f"{dest.name}.*.part"):
+        if shared_files.stale(left):   # over an hour old: its run was killed
+            left.unlink(missing_ok=True)
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.part")
+    req = urllib.request.Request(url, headers={"User-Agent": agent})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp, open(tmp, "wb") as f:
+            shutil.copyfileobj(resp, f)
+            size, announced = f.tell(), str((getattr(resp, "headers", None) or {}).get("Content-Length") or "").strip()
+        if not size or (announced.isdigit() and size != int(announced)):
+            raise BadDownload(f"只收到 {size} bytes" + (f"，主機說有 {announced} bytes" if announced else ""))
+        why = problem(tmp, announced.isdigit())
+        if why:
+            aside, n = dest.with_name(f"{dest.stem}.unchecked{dest.suffix}"), 2
+            while aside.exists() and not filecmp.cmp(aside, tmp, shallow=False):
+                aside, n = dest.with_name(f"{dest.stem}.unchecked-{n}{dest.suffix}"), n + 1
+            tmp.replace(aside)
+            raise BadDownload(f"{why}，另存成 {aside} 供查看")
+        try:
+            return placing.swap(tmp, dest)   # the one it replaces always stays: <name>.before-<time>
+        except PermissionError as err:
+            raise BadDownload(f"換不掉原有的 {dest}（{err.strerror}）：它可能在 Finder 鎖住或唯讀，解開之後再取一次") from None
+    finally:
+        tmp.unlink(missing_ok=True)
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PAID_TASKS_PY_6723D64FB6
+
 # media-asset-kit/scripts/placing.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/placing.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/placing.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PLACING_PY_1BB961A779'
@@ -18221,6 +19019,7 @@ from __future__ import annotations
 import contextlib
 import filecmp
 import os
+import time
 from pathlib import Path
 
 import keep_edits
@@ -18246,12 +19045,43 @@ def keep_paid(old: Path, new: Path) -> Path | None:
     """Before `new`, which was paid for, takes the place of `old`: the old one always stays, changed since or not, as
     <name>.before-<time> beside it (since 2026-12-29: money made it, and no rerun brings it back). None when
     nothing is there or it holds the very same bytes."""
-    if not keep_edits.there(old) or not old.is_symlink() and filecmp.cmp(old, new, shallow=False):
-        return None
-    spare = keep_edits.spare_name(old)
-    os.rename(old, spare)
-    print(f"note: 付費做的舊檔 {old.name} 留成 {spare}" + ("（捷徑）" if spare.is_symlink() else f"（{keep_edits.size(spare)}）"), flush=True)
+    with contextlib.suppress(FileNotFoundError):         # it went this very moment: keep_as() looks again
+        if not keep_edits.there(old) or not old.is_symlink() and filecmp.cmp(old, new, shallow=False):
+            return None
+    spare = keep_edits.keep_as(old)
+    if spare:
+        keep_edits.say(f"note: 付費做的舊檔 {old.name} 留成 {spare}" + ("（捷徑）" if spare.is_symlink() else f"（{keep_edits.size(spare)}）"))
     return spare
+
+
+def previous(dst: Path) -> Path | None:
+    """An output that is made again moves to _prev/<name>.<time> beside it (never deleted; a subfolder, so *.png and *.wav
+    globs skip it). A link still leads to its file there, which stays as it is."""
+    dst = Path(dst)
+
+    def name() -> Path:
+        stamp, n = time.strftime("%Y%m%d-%H%M%S"), 0
+        while True:
+            old = dst.parent / "_prev" / f"{dst.stem}.{stamp}{f'-{n}' if n else ''}{dst.suffix}"
+            if not keep_edits.there(old) and not old.exists():
+                return old
+            n += 1
+    return keep_edits.keep_as(dst, name)
+
+
+def swap(new: Path, dst: Path, keep=keep_paid) -> Path | None:
+    """`new` takes dst's place; what was there is kept by keep(dst, new), which says where. One run at a time in that folder:
+    of two that finished together the second used to write over what the first had put there a moment before, and with
+    something paid for that was money."""
+    new, dst = Path(new), Path(dst)
+    with keep_edits.alone(dst.parent, wait=60):
+        old = keep(dst, new)
+        try:
+            os.replace(new, dst)
+        except BaseException:
+            keep_edits.give_back(old, dst)
+            raise
+    return old
 
 
 @contextlib.contextmanager
@@ -18261,8 +19091,7 @@ def making(dst: Path, paid: bool = False):
     with pending_path(dst) as new:
         yield new
         if new.is_file() and paid:
-            keep_paid(dst, new)
-            os.replace(new, dst)
+            swap(new, dst)
         elif new.is_file() and dst.name.startswith("."):
             os.replace(new, dst)      # a caller's temporary name (voice-reply): it moves the file on itself, so leave no record there
         elif new.is_file():
@@ -19307,13 +20136,20 @@ def main(argv: list[str] | None = None) -> int:
     if not a.text:
         ap.error("要 --text（或 --list）")
     out, swaps, advice = apply(a.text, a.engine, rules)
+    # the two runners of this skill also write numbers out (5.1% -> 百分之五點一); this shows what they really send
+    if a.engine == "breezyvoice":
+        import breezyvoice_tts
+        out = breezyvoice_tts.written_out(out)
+    elif a.engine == "ming":
+        import ming_tts
+        out = ming_tts.written_out(out)
     if a.json:
         print(json.dumps({"engine": a.engine, "text": a.text, "engine_input": out, "swaps": swaps, "advice": advice},
                          ensure_ascii=False, indent=1))
         return 0
     print(f"引擎：{a.engine}（只示範，不合成）")
     print(f"原文：{a.text}")
-    print(f"送進引擎：{out}")
+    print(f"送進引擎：{out}" + ("（Ming 送出前另外逐字轉成簡體）" if a.engine == "ming" else ""))
     for s in swaps:
         print(f"  換字 {s['word']} → {s['to']}：{s['why']}")
     for v in advice:
@@ -21085,6 +21921,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import shared_files  # noqa: E402
+import breezyvoice_tts  # noqa: E402  (stdlib only when it is imported; numbers as Ming's runner spells them)
 import placing  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 TURBO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
@@ -21286,29 +22123,12 @@ def local_whisper(real):
     return LocalWhisper
 
 
-DIG = "零一二三四五六七八九"
-
-
-def int_zh(n: int) -> str:
-    """Upstream's breezyvoice_pick.int_zh (2026-12-19 copy), rewritten here: importing that file loads faster-whisper,
-    stt.py and pron_compare at its top."""
-    if n < 10:
-        return DIG[n]
-    if n < 100:
-        t, o = divmod(n, 10)
-        return ("" if t == 1 else DIG[t]) + "十" + (DIG[o] if o else "")
-    if n < 1000:
-        h, r = divmod(n, 100)
-        return DIG[h] + "百" + ("" if r == 0 else ("零" + DIG[r] if r < 10 else ("一" + int_zh(r) if r < 20 else int_zh(r))))
-    return "".join(DIG[int(c)] for c in str(n))
-
-
 def norm(s: str) -> str:
-    """Upstream's breezyvoice_pick.norm, which asr_pick.py applies to the line and the transcript before comparing:
-    bopomofo tags [:…] out, numbers as Chinese numerals, only Chinese characters and Latin letters kept, upper-case."""
-    s = re.sub(r"\[:[^\]]*\]", "", s)
-    s = re.sub(r"\d+", lambda m: int_zh(int(m.group())), s)
-    return re.sub(r"[^\u4e00-\u9fffA-Za-z]", "", s).upper()
+    """What the line and the transcript go through before they are compared, as upstream's breezyvoice_pick.norm does it
+    (bopomofo tags out, numbers in Chinese, only Chinese characters and Latin letters), but with the numbers spelled the
+    way Ming is given them: since 2027-01-01 that is 兩個人 and 百分之五點一, and upstream's 二個人 and 五一 made every
+    right take of such a line count as misread."""
+    return breezyvoice_tts.comparable(s)
 
 
 def same_reading(want: str, heard: str) -> bool:
@@ -21351,11 +22171,11 @@ def ming_input(text: str) -> str:
 
 def take_key(text: str, ref: Path, ref_text: str) -> str:
     """md5 of the line, the reference transcript and the reference audio, plus what Ming is really given when the
-    pronunciation swaps change the line: a take made for another line or voice, or under other swaps for this line,
-    is never picked up again (the takes stay in ming/cand/). A line no swap touches keeps the key it always had, so
-    its takes made before swaps were counted are still used."""
+    pronunciation swaps or the spelling of its numbers change the line: a take made for another line or voice, or
+    under other swaps or another spelling for this line, is never picked up again (the takes stay in ming/cand/). A
+    line neither touches keeps the key it always had, so its takes made before are still used."""
     h = hashlib.md5()
-    spoken = ming_input(text)
+    spoken = breezyvoice_tts.say_numbers(ming_input(text))
     for part in (text.encode("utf-8"), ref_text.encode("utf-8"), Path(ref).read_bytes()):
         h.update(part)
         h.update(b"\0")
@@ -21817,7 +22637,13 @@ def build(args, report: dict) -> None:
     gain, plan = unduck_gain(inst, ev, speech, segs, n, rate, args.unduck, hop_s, ref_s=2.5,
                              max_db=args.max_db, attack_s=0.10, release_s=0.40)
     keep = np.zeros((n, 1), dtype=np.float32)
+    beyond = [f"{a:g}-{b:g}" for a, b in args.keep if a >= n / rate]
+    if beyond:   # nothing of it would be put back, and nobody would notice before listening
+        raise Stop(f"--keep {', '.join(beyond)} starts after the sound ends ({n / rate:.2f} s): no voice would be kept there; "
+                   "times are seconds from the start of this file")
     for a, b in args.keep:
+        if b > n / rate + 0.5:
+            print(f"note: --keep {a:g}-{b:g} runs past the end ({n / rate:.2f} s); the voice is kept up to there")
         keep = np.maximum(keep, window_gate(n, rate, a, b, args.fade))
     bed = inst * gain + vocals * keep
 
@@ -21998,6 +22824,7 @@ flag it does nothing. Upstream's code stays unchanged; only what it calls is red
   - torch without CUDA: a tensor asked for on "cuda" by name goes to the CPU (poly_check.py --audio).
   - glob: Windows "\\" separators in a pattern become "/" (voice_diff.py's campplus.onnx search).
   - edge_tts: refused unless FILM_MAC_ALLOW_EDGE_TTS=1 (film_mac --allow-edge-tts, the user's consent this time).
+  - breezyvoice_pick: norm(), which asr_pick.py and make_ming.py compare by, spells numbers the way Ming is given them.
   - ultralytics: a YOLO weights path written with "\\" becomes a real path (finger_sheet.py's pose model, which
     ultralytics then downloads by name on first use).
 The module patches run right after the module has first been imported and run (a lookup alone, such as
@@ -22426,6 +23253,23 @@ def _block_edge_tts():
     sys.meta_path.insert(0, NoEdgeTts())
 
 
+def _patch_numbers(module):
+    """breezyvoice_pick.norm is what asr_pick.py and make_ming.py put the line and the transcript through before they
+    compare them. Ming is given numbers as they are said (兩個人, 百分之五點一) since 2027-01-01, upstream's norm makes
+    二個人 and 五一 of them, and every right take of a line with such a number was marked NEEDS_REVIEW."""
+    import importlib.util
+    from pathlib import Path
+    scripts = Path(os.environ.get("MEDIA_KIT_SCRIPTS") or Path(__file__).resolve().parents[1]).resolve()
+    path_before = list(sys.path)
+    try:
+        spec = importlib.util.spec_from_file_location("media_kit_breezyvoice_tts", scripts / "breezyvoice_tts.py")
+        ours = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ours)
+    finally:
+        sys.path[:] = path_before        # the toolkit's folder stays off the tools' import path
+    module.norm = ours.comparable
+
+
 def _after_import(hooks):
     """hooks[name](module) runs right after `name` has been imported and its code has run. A hook is taken out of
     `hooks` only once it has patched the module: a lookup such as importlib.util.find_spec("torchaudio") before the
@@ -22486,7 +23330,7 @@ if os.environ.get("MEDIA_KIT_FILM_MAC") == "1" and __name__ == "sitecustomize":
     if os.environ.get("FILM_MAC_ALLOW_EDGE_TTS") != "1":
         _block_edge_tts()
     _after_import({"faster_whisper": _patch_faster_whisper, "torchaudio": _patch_torchaudio, "torch": _patch_torch,
-                   "ultralytics": _patch_ultralytics})
+                   "ultralytics": _patch_ultralytics, "breezyvoice_pick": _patch_numbers})
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_SITE_SITECUSTOMIZE_PY_BC5C46E91A
 
 # media-asset-kit/scripts/film_mac_tools/_film_mac_common.py
@@ -23863,7 +24707,11 @@ class Bgm(Base):
         self.assertTrue(local.exists())
         rc, out4 = self.m("page")
         self.assertEqual(rc, 0)
-        self.assertIn("Track cc0", (self.home / "bgm-library" / "index.html").read_text(encoding="utf-8"))
+        page = (self.home / "bgm-library" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Track cc0", page)
+        for licence in ("CC0", "公眾領域標示", "CC BY", "自己下載匯入的"):      # what the library really takes; the page once said "CC0 only"
+            self.assertIn(licence, page.split("</p>")[0])
+        self.assertNotIn("授權只收 CC0", page)
         rc, out5 = self.m("remove", items[0]["openverse_id"])
         self.assertEqual(rc, lc.EXIT_PLAN)
         rc, out6 = self.m("remove", items[0]["openverse_id"], "--yes")
@@ -28643,13 +29491,13 @@ class PaidClipTests(unittest.TestCase):
 
     def test_a_clip_that_cannot_take_its_place_leaves_the_old_one_there(self):
         self.earlier()
-        real = Path.replace
+        real = os.replace
 
-        def no_room(path, target):
+        def no_room(path, target, **more):
             if Path(target).name == "clip.mp4":
                 raise OSError(28, "No space left on device")
-            return real(path, target)
-        with mock.patch.object(Path, "replace", no_room):
+            return real(path, target, **more)
+        with mock.patch.object(os, "replace", no_room):
             self.assertEqual(self.run_cli("--yes")[0], 5)
         self.assertEqual(((self.out / "clip.mp4").read_bytes(), self.kept_clips()), (OLD, []))
 
@@ -29732,7 +30580,7 @@ class PaidClipTests(unittest.TestCase):
         self.assertEqual(self.cli("run", "--prompt-file", self.out / "prompt.txt", "--out", self.out, "--yes", "--poll", 0)[0], 1)
         self.server.queries = ["done"]
         (self.out / "prompt.txt").write_bytes("第一版\u3000\r".encode("utf-8"))
-        self.assertEqual((self.regen_clip("--yes")[0], self.sent_text()), (0, "第一版"))
+        self.assertEqual((self.regen_clip("--yes", "--again")[0], self.sent_text()), (0, "第一版"))
         (self.out / "clip.mp4").write_bytes(mp4(b"from elsewhere "))   # somebody else's clip with its own prompt
         (self.out / "prompt.txt").write_text("別處的", encoding="utf-8")
         self.assertEqual((self.regen_clip("--yes")[0], self.sent_text()), (0, "別處的"))
@@ -29840,7 +30688,7 @@ class PaidClipTests(unittest.TestCase):
                 self.cut_short(broken)
                 for _ in range(2):   # the file in the folder, sent twice: the same words both times
                     text = self.prompt_now()
-                    code, printed = self.cli("run", "--prompt-file", self.out / "prompt.txt", "--out", self.out, "--yes", "--poll", 0)
+                    code, printed = self.cli("run", "--prompt-file", self.out / "prompt.txt", "--out", self.out, "--yes", "--poll", 0, "--again")
                     self.assertEqual((code, self.sent_text(), self.prompt_now()), (0, text, text), printed)
 
     def test_a_change_during_the_uploads_right_after_putting_the_folder_right_stays(self):
@@ -31422,6 +32270,555 @@ class RegisteredClientTests(Base):
             self.assertIsNone(ml.bearer(self.base + "/files/track", 5))
         self.assertEqual(self.calls("POST", "/v1/auth_tokens/token/"), [])
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MUSIC_LIBRARY_PY_8949A67BA3
+
+# media-asset-kit/tests/test_number_compare.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_number_compare.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_number_compare.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_NUMBER_COMPARE_PY_FE927E4270'
+"""A take that reads a line's numbers right counts as right, one that misreads them does not (2027-01-02).
+
+Since 2027-01-01 Ming is given 兩個人 for 「2個人」 and 百分之五點一 for 「5.1%」. The check that picks its takes
+(vc_swap_mac.py; for a battle's DJ lines upstream's asr_pick.py) still compared with 二個人 and 五一, so eight right
+takes in a row were thrown away. Both sides now go through breezyvoice_tts.comparable(). Nothing is synthesized and
+nothing is transcribed here: what was said is written out."""
+from __future__ import annotations
+
+import importlib.util
+import io
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+SPOKEN = SCRIPTS.parents[1] / "voice-reply" / "scripts" / "spoken_text.py"
+sys.path.insert(0, str(SCRIPTS))
+sys.dont_write_bytecode = True
+import breezyvoice_tts as bv  # noqa: E402
+import vc_swap_mac as vc  # noqa: E402
+
+# (the line as it is written, what a right take may be transcribed as): simplified or not, in digits or in words
+RIGHT = [
+    ("我們有2個人", ["我们有两个人", "我們有兩個人", "我们有2个人", "我们有二个人"]),
+    ("第3點要記得", ["第三点要记得", "第3点要记得"]),
+    ("成長5.1%", ["成长百分之五点一", "成长5.1%", "成長百分之5.1"]),
+    ("共1200元", ["共一千两百元", "共一千二百元", "共1200元", "共1,200元"]),
+    ("1998年的事", ["一九九八年的事", "1998年的事"]),
+    ("下午3:45集合", ["下午三点四十五分集合", "下午3点45分集合", "下午3:45集合"]),
+    ("一共200分", ["一共两百分", "一共二百分", "一共200分"]),
+    ("30天後再說", ["三十天后再说", "30天后再说"]),
+    ("每天3-5次", ["每天三到五次", "每天3到5次", "每天3-5次"]),
+    ("滿意度有95%", ["满意度有百分之九十五", "满意度有95%"]),
+    ("通過率是百分之五", ["通过率是百分之五", "通过率是5%"]),      # written out already: the transcriber likes digits
+    ("二次函數的圖形", ["二次函数的图形", "2次函数的图形"]),
+    # the transcriber's simplified characters beside its digits (2027-01-02, second review)
+    ("這次有110個人報名", ["這次有110個人報名", "这次有110个人报名", "这次有一百一十个人报名"]), ("地址是中正路110號", ["地址是中正路110號", "地址是中正路110号"]),
+    ("剩下1999個", ["剩下1999個", "剩下1999个", "剩下一千九百九十九个"]), ("客服專線4128185", ["客服專線4128185", "客服专线4128185", "客服專線四一二八一八五"]),
+    ("統編12345678", ["統編12345678", "统编12345678"]), ("訂單編號20270102", ["訂單編號20270102", "订单编号20270102"]),
+    ("2000年後出生", ["2000年後出生", "2000年后出生", "两千年后出生"]), ("1000年來的變化", ["1000年來的變化", "1000年来的变化", "一千年来的变化"]),
+    ("12/25聖誕節", ["12月25日圣诞节", "十二月二十五日圣诞节", "12/25圣诞节"]), ("12/25開會", ["12月25日开会", "12/25开会"]),
+    # one thing, written in more than one way
+    ("兩三天就好", ["两三天就好", "2、3天就好", "2,3天就好"]), ("2、3天就好", ["两三天就好", "二三天就好", "两、三天就好"]), ("這學期修2科", ["这学期修两科", "这学期修二科", "这学期修2科"]), ("2~5個人", ["两到五个人", "2到5个人", "2~5个人", "二到五个人"]),
+    ("買2送1", ["买二送一", "买2送1", "買兩送一"]), ("2027年1月5日", ["2027年1月5日", "二零二七年一月五日", "2027年1月5號"]),
+    ("2億3千萬", ["两亿三千万", "2亿3千万", "二亿三千万", "2.3亿"]), ("2.3億", ["二点三亿", "2.3亿", "两亿三千万"]), ("1.25億", ["一亿两千五百万"]), ("2.5萬人", ["两万五千人", "二點五萬人"]),
+    ("民國2年", ["民國二年", "民国2年"]), ("2年後", ["两年后", "2年后", "二年後"]), ("兩代人的差異", ["二代人的差异", "2代人的差异"]), ("有102個", ["有一百零二个", "有102个"]),
+    ("氣溫-5度", ["气温零下五度", "气温负五度", "气温-5度"]), ("2.5公斤", ["两点五公斤", "2.5公斤", "二点五公斤"]), ("第2項目標", ["第二项目标"]),
+]
+# the same lines read wrong: none of these may pass
+WRONG = [
+    ("我們有2個人", "我们有三个人"), ("我們有2個人", "我们有两个"), ("第3點要記得", "第四点要记得"), ("成長5.1%", "成长五点一"),
+    ("成長5.1%", "成长百分之五十一"), ("共1200元", "共一千三百元"), ("共1200元", "共一百二十元"), ("1998年的事", "一九八八年的事"),
+    ("下午3:45集合", "下午三点十五分集合"), ("一共200分", "一共两千分"), ("30天後再說", "十三天后再说"), ("每天3-5次", "每天三十五次"),
+    ("滿意度有95%", "满意度有九十五"), ("二次函數的圖形", "两次函数的图形"), ("二元一次方程式", "两元一次方程式"), ("他念二年級", "他念两年级"),
+    ("第2次上課", "第两次上课"), ("有12個人", "有十两个人"), ("分成2分之1", "分成两分之一"), ("海峽兩岸", "海峡二岸"),
+    # 二 that is a name or an order, said as 兩 (2027-01-02, second review)
+    ("二次世界大戰", "兩次世界大戰"), ("二次加工食品", "两次加工食品"), ("二次感染", "两次感染"), ("二次不等式", "两次不等式"), ("二次多項式", "两次多项式"),
+    ("二項式定理", "两项式定理"), ("我讀二年二班", "我读两年二班"), ("二代健保", "两代健保"), ("新二代的孩子", "新两代的孩子"), ("二部曲", "两部曲"), ("民國2年", "民国两年"),
+    ("富二代", "富两代"), ("初二道別", "初两道别"), ("大年初二回娘家", "大年初两回娘家"), ("官二代", "官两代"), ("有102個", "有一百零两个"), ("二點五公斤的第二個", "二点五公斤的第两个"), ("漲了1.2個百分點", "涨了一点两个百分点"),
+    ("這次有110個人報名", "这次有一百个人报名"), ("1000年來的變化", "一百年来的变化"), ("2億3千萬", "两亿三百万"), ("2.3億", "三点二亿"), ("2~5個人", "二十五个人"),
+    ("2、3天就好", "二十三天就好"), ("2027年1月5日", "二零二七年一月十五日"), ("氣溫-5度", "气温五度"), ("買2送1", "买一送二"),
+]
+SIMPLE = str.maketrans("們個點記長後說過圖級課峽歲題數滿號萬億項聖誕節開會溫負買兩專線編訂單來變這報國異標漲學這科別孃", "们个点记长后说过图级课峡岁题数满号万亿项圣诞节开会温负买两专线编订单来变这报国异标涨学这科别娘")
+
+
+def simplify(text: str) -> str:
+    return text.translate(SIMPLE)
+
+
+def read_right(line: str, heard: str) -> bool:
+    return vc.same_reading(simplify(vc.norm(line)), simplify(vc.norm(heard)))
+
+
+@unittest.skipUnless(SPOKEN.is_file(), "voice-reply is not installed beside this skill")
+class Compare(unittest.TestCase):
+    def setUp(self):
+        for patcher in (mock.patch.dict(bv._SAID, clear=True), mock.patch.dict(os.environ, {"MEDIA_KIT_PRON_RULES": "0"})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_right_takes_pass(self):
+        for line, takes in RIGHT:
+            for heard in takes:
+                with self.subTest(f"{line} / {heard}"):
+                    self.assertTrue(read_right(line, heard), (vc.norm(line), vc.norm(heard)))
+
+    def test_what_ming_is_given_passes_when_it_is_heard_word_for_word(self):
+        for line, _ in RIGHT:
+            with self.subTest(line):
+                self.assertTrue(read_right(line, bv.say_numbers(line)))
+
+    def test_misread_takes_do_not_pass(self):
+        for line, heard in WRONG:
+            with self.subTest(f"{line} / {heard}"):
+                self.assertFalse(read_right(line, heard), (vc.norm(line), vc.norm(heard)))
+
+    def test_every_word_voice_reply_says_兩_before_is_known_here(self):
+        """A new measure word over there must not bring the old trouble back."""
+        spec = importlib.util.spec_from_file_location("_compare_spoken_text", SPOKEN)
+        spoken = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(spoken)
+        for word in spoken.MEASURES:
+            line = f"這裡有2{word}，謝謝"
+            with self.subTest(word):
+                self.assertEqual(bv.comparable(line), bv.comparable(spoken.spoken_numbers(line)))
+                if word not in ("百", "千", "萬", "億", "兆"):
+                    self.assertEqual(bv.comparable(f"這裡有二{word}，謝謝"), bv.comparable(f"這裡有兩{word}，謝謝"))
+
+    def test_every_character_the_rules_look_at_is_known_in_both_scripts(self):
+        try:
+            import opencc
+        except ImportError:
+            self.skipTest("needs opencc")
+        simple = opencc.OpenCC("t2s").convert
+        source = "\n".join(line.split("   # ")[0] for line in SPOKEN.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
+        looked_at = set(re.findall(r"[\u4e00-\u9fff]", source))
+        self.assertEqual([c for c in sorted(looked_at) if simple(c) != c and simple(c) not in looked_at and simple(c).translate(bv._TRADITIONAL) != c], [])
+
+    def test_it_also_works_without_voice_reply(self):
+        with mock.patch.object(bv, "SPOKEN_TEXT", SCRIPTS / "not there.py"), mock.patch("sys.stderr", io.StringIO()):
+            bv._SAID.clear()
+            for line, heard, same in (("2個人", "两个人", True), ("二次函數", "两次函数", False), ("二年級", "两年级", False), ("二代健保", "两代健保", False),
+                                      ("兩代人", "二代人", True), ("第2次", "第两次", False)):
+                self.assertEqual(read_right(line, heard), same, f"{line} / {heard}")
+        bv._SAID.clear()
+
+    def test_upstreams_picker_compares_the_same_way(self):
+        """asr_pick.py and make_ming.py call breezyvoice_pick.norm; film_mac's start-up patch gives it ours, and its own
+        folder does not get onto the import path of upstream's tools."""
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "breezyvoice_pick.py").write_text("def norm(s):\n    return 'upstream'\n", encoding="utf-8")
+            (Path(tmp) / "asr_pick.py").write_text(textwrap.dedent("""
+                import sys
+                import breezyvoice_pick as bp
+                print(bp.norm("我們有2個人"), bp.norm("我們有兩個人"), any("media-asset-kit" in p and p.endswith("scripts") for p in sys.path))
+                """), encoding="utf-8")
+            done = subprocess.run([sys.executable, "-B", str(Path(tmp) / "asr_pick.py")], capture_output=True, text=True, env={
+                **os.environ, "MEDIA_KIT_FILM_MAC": "1", "PYTHONPATH": str(SCRIPTS / "film_mac_site"), "MEDIA_KIT_SCRIPTS": str(SCRIPTS),
+                "MEDIA_KIT_PRON_RULES": "0", "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertEqual(done.stdout.split(), ["我們有二個人", "我們有二個人", "False"], done.stderr)
+
+
+class Takes(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.ref = Path(folder.name) / "ref.wav"
+        self.ref.write_bytes(b"RIFF ref")
+        off = mock.patch.dict(os.environ, {"MEDIA_KIT_PRON_RULES": "0"})
+        off.start()
+        self.addCleanup(off.stop)
+
+    def test_a_take_of_another_spelling_is_not_picked_up_again(self):
+        """Takes made while Ming was given 二個人 must not stand in for 兩個人; a line without numbers keeps its takes."""
+        said = {}
+        for spell in (lambda t: t, lambda t: t.replace("2", "二"), lambda t: t.replace("2", "兩")):
+            with mock.patch.object(bv, "say_numbers", spell):
+                for line in ("我們有2個人", "我們有很多人"):
+                    said.setdefault(line, set()).add(vc.take_key(line, self.ref, "參考音"))
+        self.assertEqual({line: len(keys) for line, keys in said.items()}, {"我們有2個人": 3, "我們有很多人": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_NUMBER_COMPARE_PY_FE927E4270
+
+# media-asset-kit/tests/test_paid_tasks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_paid_tasks.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_paid_tasks.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_PAID_TASKS_PY_5C81CF61F1'
+"""The rules the paid cloud routes share (paid_tasks.py, placing.keep_paid) and how minimax_h3.py keeps them: what the
+independent review of 2027-01-02 found. Made-up keys, servers on 127.0.0.1, records and locks in a temporary folder."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import multiprocessing
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.dont_write_bytecode = True
+import keep_edits  # noqa: E402
+import minimax_h3  # noqa: E402
+import paid_tasks  # noqa: E402
+import placing  # noqa: E402
+
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+SECRET = "sk-MADE-UP-abcdef/0123456789"  # secret-scan: allow
+KEYS = [f"{SECRET}\n# created 2026-12-31", f"# mine\n{SECRET}", f"{SECRET} {SECRET}", f"{SECRET}\r\nsecond", f"{SECRET}\tx", f"{SECRET}金鑰", f"{SECRET}\u200b"]
+
+
+def box(kind: bytes, body: bytes) -> bytes:
+    return (8 + len(body)).to_bytes(4, "big") + kind + body
+
+
+CLIP = box(b"ftyp", b"isom\0\0\0\0isom") + box(b"moov", b"m" * 60) + box(b"mdat", b"d" * 900)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_a):
+        pass
+
+    def reply(self, body, code=200, **headers):
+        body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.server.posts += 1
+        if self.server.answer:
+            return self.reply(*self.server.answer)
+        if self.server.elsewhere:
+            return self.reply(b"", 302, Location="http://127.0.0.1:9/elsewhere")
+        self.reply({"task_id": f"T{self.server.posts}"})
+
+    def do_GET(self):
+        if self.path.startswith("/clip"):
+            return self.reply(CLIP + box(b"free", self.path.encode()))
+        if self.server.answer:
+            return self.reply(*self.server.answer)
+        task = self.path.rsplit("/", 1)[-1]
+        self.reply({"task": {"id": task, "status": "succeeded", "content": {"url": f"{self.server.base}/clip{task}"}}})
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="paid_tasks_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name).resolve()
+
+    def patch(self, *a, **k):
+        patcher = mock.patch.object(*a, **k)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+
+class MiniMax(Case):
+    def setUp(self):
+        super().setUp()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.posts, self.server.elsewhere, self.server.answer = 0, False, None
+        self.server.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        # the real gate, with a stand-in for the shared validator: every row is fine
+        (self.d / "validator.py").write_text("OPTIONAL_ROUTE_IDS = ()\ndef parse_rows(t): return {'gen-minimax-h3-cloud': ('', 'selected')}\n"
+                                             "def validate_rows(r): return []\n", encoding="utf-8")
+        (self.d / "TOOL_EVALUATION.md").write_text("made up", encoding="utf-8")
+        self.out = self.d / "鏡 1"
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.d.parent / "no home"), "CODEX_HOME": str(self.d / "codex"), "MEDIA_KIT_HOME": str(self.d / "kit"),
+                    "MINIMAX_API_BASE": self.server.base, "MINIMAX_API_KEY": "made-up-key-for-this-test", "PYTHONDONTWRITEBYTECODE": "1",
+                    "VIDEO_TOOL_EVALUATION_VALIDATOR": str(self.d / "validator.py"), "PYTHONUTF8": "1"}
+
+    def command(self, *argv):
+        return [sys.executable, "-B", str(SCRIPTS / "minimax_h3.py"), *map(str, argv)]
+
+    def run_it(self, *argv, **more):
+        done = subprocess.run(self.command(*argv), capture_output=True, text=True, env={**self.env, **more}, cwd=self.d, stdin=subprocess.DEVNULL, timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def send(self, *more, prompt="一隻貓", **env):
+        return self.run_it("run", "--prompt", prompt, "--out", self.out, "--yes", "--poll", "0", *more, **env)
+
+    def test_a_key_that_cannot_be_used_is_never_shown(self):
+        for n, key in enumerate(KEYS):
+            file = self.d / f"key{n}"
+            file.write_text(key, encoding="utf-8")
+            for env in ({"MINIMAX_API_KEY": key}, {"MINIMAX_API_KEY": "", "MINIMAX_API_KEY_FILE": str(file)}):
+                for argv in (["key-check"], ["run", "--prompt", "x", "--out", self.out, "--yes"], ["status", "T1"], ["cancel", "T1"]):
+                    with self.subTest(f"{key!r} {argv[0]}"):
+                        code, said = self.run_it(*argv, **env)
+                        self.assertNotEqual(code, 0)
+                        self.assertNotIn(SECRET, said)
+                        self.assertNotIn("Traceback", said)
+        self.assertEqual(self.server.posts, 0)
+
+    def test_an_answer_that_quotes_the_key(self):
+        """Neither said nor written into meta.json."""
+        for answer in (({"base_resp": {"status_code": 1004, "status_msg": f"login fail {SECRET}"}}, 401), ({"base_resp": {"status_code": 1004, "status_msg": SECRET}},),
+                       ({"base_resp": {"status_code": 9999, "status_msg": SECRET}},), ({"error": {"type": SECRET, "message": f"Bearer {SECRET}"}}, 500), (f"<p>{SECRET}</p>".encode(), 502),
+                       (json.dumps({"error": {"message": SECRET}}).replace("/", "\\/").encode(), 422), ({"task": {"id": "T1", "status": "failed", "error": {"message": SECRET}}},)):
+            self.server.answer = answer
+            for argv in (("run", "--prompt", "x", "--out", self.out, "--yes", "--poll", "0", "--timeout", "0"), ("status", "T1"), ("cancel", "T1"), ("key-check",)):
+                with self.subTest(f"{argv[0]} {str(answer)[:50]}"):
+                    shutil.rmtree(self.out, ignore_errors=True)
+                    _code, said = self.run_it(*argv, MINIMAX_API_KEY=SECRET)
+                    told = said + "".join(f.read_text(encoding="utf-8") for f in self.out.rglob("*.json"))
+                    for form in (SECRET, urllib.parse.quote(SECRET, safe=""), SECRET.replace("/", "\\/"), "Traceback"):
+                        self.assertNotIn(form, told)
+
+    def test_a_project_that_was_moved_does_not_pay_again(self):
+        """The record held where the first frame lay, so after a move the same command was another request."""
+        home, frame = self.d / "film", "f.png"
+        home.mkdir()
+        (home / frame).write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (512).to_bytes(4, "big") * 2 + b"\0" * 64)
+        send = lambda place, *more: self.run_it("run", "--prompt", "x", "--first-frame", place / frame, "--out", place / "out", "--yes", "--poll", "0", *more)
+        self.assertEqual(send(home)[0], 0)
+        (self.d / "link").symlink_to(home)
+        self.assertEqual((send(self.d / "link")[0], send(Path("film"))[0]), (3, 3))
+        (self.d / "link").unlink()
+        for place in (self.d / "renamed film", self.d / "Volumes" / "My Drive" / "film"):
+            place.parent.mkdir(parents=True, exist_ok=True)
+            home.rename(place)
+            home = place
+            code, said = send(place)
+            self.assertEqual((code, self.server.posts), (3, 1), said)
+        self.assertEqual((send(home, "--again")[0], self.server.posts), (0, 2))
+
+    def test_the_same_command_again_does_not_pay_again(self):
+        self.assertEqual(self.send()[0], 0)
+        code, said = self.send()
+        self.assertEqual((code, self.server.posts), (3, 1), said)
+        self.assertIn("--again", said)
+        self.assertIn("沒有扣款", said)
+        code, said = self.send("--again")
+        self.assertEqual((code, self.server.posts, len(list(self.out.glob("clip.before-*.mp4")))), (0, 2, 1), said)
+        self.assertEqual(self.send(prompt="兩隻貓")[0], 0, "another prompt is another request")
+        self.assertEqual(self.send("--duration", "6", prompt="兩隻貓")[0], 0, "so are other settings")
+        self.assertEqual(self.send("--duration", "6", prompt="兩隻貓")[0], 3)
+        (self.out / "clip.mp4").unlink()
+        self.assertEqual(self.send("--duration", "6", prompt="兩隻貓")[0], 0, "the clip was thrown away: a new one is wanted")
+
+    def test_a_first_frame_drawn_again_is_another_request(self):
+        frame = self.d / "f.png"
+        png = b"\x89PNG\r\n\x1a\n" + b"\0" * 8 + (512).to_bytes(4, "big") * 2
+        frame.write_bytes(png + b"\0" * 64)
+        self.assertEqual(self.send("--first-frame", frame)[0], 0)
+        self.assertEqual(self.send("--first-frame", frame)[0], 3)
+        frame.write_bytes(png + b"\1" * 64)
+        self.assertEqual(self.send("--first-frame", frame)[0], 0)
+        record = json.loads((self.out / "meta.json").read_text(encoding="utf-8"))
+        for m in record["media"]:
+            m.pop("sha256")                                  # a record from before 2027-01-02
+        (self.out / "meta.json").write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(self.send("--first-frame", frame)[0], 3)
+
+    def test_a_regeneration_is_asked_about_too(self):
+        self.assertEqual(self.send()[0], 0)
+        again = lambda *more: self.run_it("regen", "--source-task", "T1", "--duration", "5", "--out", self.out, "--yes", "--poll", "0", *more)
+        self.assertEqual(again()[0], 0)
+        self.assertEqual((again()[0], self.server.posts), (3, 2))
+        self.assertEqual((again("--again")[0], self.server.posts), (0, 3))
+        self.assertEqual(self.send()[0], 3, "the clip it was made from is still the one of the first command")
+
+    def test_an_answer_that_points_elsewhere_is_no_proof_that_nothing_was_sent(self):
+        self.server.elsewhere = True
+        code, said = self.send()
+        self.assertEqual((code, self.server.posts), (7, 1), said)
+        self.server.elsewhere = False
+        self.assertEqual((self.send()[0], self.server.posts), (1, 1))
+
+    @unittest.skipIf(sys.platform == "win32", "pipes")
+    def test_nobody_reading_the_output_changes_nothing(self):
+        self.assertEqual(self.send()[0], 0)
+        read, write = os.pipe()
+        os.close(read)
+        with open(self.d / "err", "wb") as err:
+            code = subprocess.run(self.command("run", "--prompt", "兩隻貓", "--out", self.out, "--yes", "--poll", "0"), stdout=write, stderr=err, env=self.env,
+                                  cwd=self.d, timeout=60).returncode
+        os.close(write)
+        said = (self.d / "err").read_text(encoding="utf-8")
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("Traceback", said)
+        record = json.loads((self.out / "meta.json").read_text(encoding="utf-8"))
+        self.assertEqual((record["task_id"], "output" in record), ("T2", True))
+        self.assertIn(b"clipT2", (self.out / "clip.mp4").read_bytes())
+        self.assertEqual(len(list(self.out.glob("clip.before-*.mp4"))), 1)
+
+
+class Rules(Case):
+    def test_the_words_about_a_bad_key_do_not_hold_it(self):
+        for key in [*KEYS, "", " "]:
+            said = paid_tasks.key_trouble(key, "X", Path("k"), "X_KEY", "save-key")
+            self.assertTrue(said)
+            self.assertNotIn(SECRET, said)
+        self.assertEqual(paid_tasks.key_trouble(SECRET, "X", Path("k"), "X_KEY", "save-key"), "")
+
+    def test_the_key_is_taken_out_of_anything_that_came_back(self):
+        quoted = urllib.parse.quote(SECRET, safe="")
+        told = paid_tasks.masked({"a": [f"x{SECRET}y", 1, None, {SECRET: quoted}], "b": True}, SECRET)
+        self.assertEqual(told, {"a": ["x（金鑰）y", 1, None, {"（金鑰）": "（金鑰）"}], "b": True})
+        for short in ("", "k", "task_id"):
+            self.assertEqual(paid_tasks.masked({"task_id": "T-7"}, short), {"task_id": "T-7"})
+
+    def test_an_old_file_that_cannot_be_moved_leaves_no_empty_one(self):
+        old, new = self.d / "S07.mp4", self.d / ".new"
+        old.write_bytes(b"paid for")
+        new.write_bytes(b"another")
+        def locked(*_a):
+            raise PermissionError(1, "Operation not permitted")
+
+        def cannot(*_a):
+            raise NotImplementedError
+        for refuse in (mock.patch.object(keep_edits, "rename_new", locked), mock.patch.object(keep_edits, "rename_new", cannot)):
+            with refuse, mock.patch.object(os, "rename", locked), self.assertRaises(PermissionError):
+                placing.swap(new, old)
+            self.assertEqual(sorted(p.name for p in self.d.iterdir()), [".new", "S07.mp4"])
+
+    def test_two_paid_files_kept_in_one_second_get_two_names(self):
+        real, taken = keep_edits.spare_name, []
+
+        def look(*a, **k):
+            spare = real(*a, **k)
+            if not taken:
+                taken.append(spare)
+                spare.write_bytes(b"kept by the other run")
+            return spare
+        old, new = self.d / "S07.mp4", self.d / ".new"
+        old.write_bytes(b"paid for")
+        new.write_bytes(b"another")
+        with mock.patch.object(keep_edits, "spare_name", look), contextlib.redirect_stdout(io.StringIO()):
+            spare = placing.keep_paid(old, new)
+        self.assertEqual((taken[0].read_bytes(), spare.read_bytes()), (b"kept by the other run", b"paid for"))
+
+    @unittest.skipUnless("fork" in multiprocessing.get_all_start_methods() and keep_edits.fcntl, "starts its runs with fork")
+    def test_of_results_that_come_in_together_every_one_stays(self):
+        """Three clips that were paid for, for one place: the later ones wrote over the one that had just come in, or stopped
+        with an error and took their own download with them (2027-01-02)."""
+        import breezyvoice_tts
+        import media_kit
+        start = multiprocessing.get_context("fork")
+        for keep, everything in ((placing.keep_paid, True), (media_kit.keep_previous, True), (breezyvoice_tts.keep_previous, True)):
+            def run(dst, n, together):
+                with contextlib.redirect_stdout(io.StringIO()), placing.pending_path(dst) as new:
+                    new.write_text(f"result {n}", encoding="utf-8")
+                    together.wait(30)
+                    placing.swap(new, dst, keep)
+            for turn in range(25):
+                dst = self.d / f"{keep.__module__}-{turn}" / "clip.mp4"
+                dst.parent.mkdir()
+                dst.write_text("the old one", encoding="utf-8")
+                together = start.Barrier(3)
+                runs = [start.Process(target=run, args=(dst, n, together)) for n in range(3)]
+                for p in runs:
+                    p.start()
+                for p in runs:
+                    p.join(60)
+                self.assertEqual([p.exitcode for p in runs], [0] * 3)
+                self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in dst.parent.rglob("*") if p.is_file()), ["result 0", "result 1", "result 2", "the old one"])
+
+    def test_copies_before_a_send_take_nobody_elses_file(self):
+        """_prev/<time>/ may hold what another program put aside in that second: it is neither written over nor taken back."""
+        out = self.d / "shot"
+        out.mkdir()
+        for name in ("clip.mp4", "prompt.txt", "meta.json"):
+            (out / name).write_text(f"my {name}", encoding="utf-8")
+        real = keep_edits.keep_as
+
+        def meanwhile(path, *a, **k):
+            if path.name == "prompt.txt":
+                (next((out / "_prev").iterdir()) / "prompt.txt").write_text("put aside by another program", encoding="utf-8")
+            return real(path, *a, **k)
+        with mock.patch.object(keep_edits, "keep_as", meanwhile), self.assertRaises(OSError):
+            minimax_h3.keep(out, ("clip.mp4", "prompt.txt", "meta.json"))
+        self.assertEqual([p.read_text(encoding="utf-8") for p in (out / "_prev").rglob("*") if p.is_file()], ["put aside by another program"])
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg and ffprobe")
+class Files(Case):
+    """Each check on its own: the others must not be what stops the file."""
+
+    def make(self, name, *args):
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args, str(self.d / name)], check=True)
+        return self.d / name
+
+    def test_a_film_cut_off_behind_its_index(self):
+        """With the index in front ffprobe is content with half the film."""
+        film = self.make("f.mp4", "-f", "lavfi", "-i", "testsrc2=s=160x90:d=3:r=12", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
+        self.assertIsNone(paid_tasks.film_problem(film))
+        data = film.read_bytes()
+        film.write_bytes(data[:len(data) * 7 // 10])
+        self.assertTrue(paid_tasks.has_picture(film))
+        self.assertIn("不是完整的 MP4", paid_tasks.film_problem(film))
+
+    def test_a_file_that_only_looks_like_a_song(self):
+        problem = paid_tasks.song_problem()
+        header = self.d / "x.flac"
+        header.write_bytes(b"fLaC\0\0\0\x22" + b"\0" * 400)
+        self.assertEqual(__import__("music_library").sniff(header), "flac")
+        self.assertIn("放不出來", problem(header))
+
+    def test_a_song_of_a_kind_nobody_asked_for(self):
+        odd = self.make("x.webm", "-f", "lavfi", "-i", "sine=330:d=3", "-c:a", "libopus")
+        self.assertTrue(__import__("music_library").probe(odd)["ok"])
+        self.assertIn("不是聲音檔", paid_tasks.song_problem()(odd))
+
+    def test_a_song_cut_off_without_a_word_about_its_size(self):
+        song = self.make("s.mp3", "-f", "lavfi", "-i", "sine=330:d=20", "-b:a", "64k")
+        data = song.read_bytes()
+        cut = self.d / "cut.mp3"
+        for seconds in (None, 20.0, 20000):
+            problem = paid_tasks.song_problem(seconds)
+            self.assertIsNone(problem(song, False), seconds)
+            for share in (0.5, 0.91, 0.97):       # the frames tell, whether the service named a length or not
+                cut.write_bytes(data[:int(len(data) * share)])
+                self.assertTrue(problem(cut, False), f"{seconds} {share}")
+                self.assertIsNone(problem(cut, True), "the host's own size is what counts when there is one")
+        for tail in (b"TAG" + b"\0" * 125, b"APETAGEX" + b"\0" * 40, b"\0" * 64):
+            cut.write_bytes(data + tail)
+            self.assertTrue(paid_tasks.mp3_ends_whole(cut))
+        for left in (1, 2, 3):
+            cut.write_bytes(data + b"\xff\xfb\x50"[:left])
+            self.assertFalse(paid_tasks.mp3_ends_whole(cut))
+
+    def test_a_song_that_is_shorter_than_the_service_says(self):
+        """An Ogg or M4A cannot be followed frame by frame: then only its length tells."""
+        song = self.make("s.ogg", "-f", "lavfi", "-i", "sine=330:d=5", "-c:a", "libvorbis")
+        for named, ok in ((5.0, True), (5000 * 1.0, True), (5.4, True), (10.0, False), (10000, False)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(paid_tasks.song_problem(named)(song, False) is None, ok, named)
+
+    def test_what_cannot_be_told_is_said(self):
+        song = self.make("s.ogg", "-f", "lavfi", "-i", "sine=330:d=5", "-c:a", "libvorbis")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertIsNone(paid_tasks.song_problem()(song, False))
+        self.assertIn("從頭聽到尾", said.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_PAID_TASKS_PY_5C81CF61F1
 
 # media-asset-kit/tests/test_pron_rules.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_pron_rules.py")"
@@ -34971,6 +36368,540 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261226_PY_C273870CEA
 
+# media-asset-kit/tests/test_selfcheck_20270102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20270102.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20270102.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20270102_PY_DAB4BB448E'
+"""What the self-check of 2027-01-02 found in media_kit.py, vocal_bed.py, pron_rules.py and the documents: things that
+were called done, chosen or fine although nobody had looked. Nothing is installed, downloaded or synthesized: the steps
+of an install, the model runs and the separator are stand-ins."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.dont_write_bytecode = True
+import media_kit as kit  # noqa: E402
+
+LIBRARY = SKILL.parents[1] / "knowledge" / "bgm-library" / "manifest.json"
+GOOD, BAD = "print('fine')", "raise ImportError('Numba needs NumPy 2.4 or less. Got NumPy 2.6.')"
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="selfcheck_0102_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name).resolve()
+        self.home = self.d / "home"
+        self.home.mkdir()
+
+    def patch(self, *a, **k):
+        patcher = mock.patch.object(*a, **k)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def cli(self, *argv):
+        """(exit code, everything printed)"""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            try:
+                code = kit.main(["--home", str(self.home), *argv])
+            except SystemExit as stop:
+                code = stop.code if isinstance(stop.code, int) else 1
+                said.write("" if isinstance(stop.code, int) else str(stop.code))
+        return code, said.getvalue()
+
+
+class Installs(Case):
+    """2027-01-02: `install vcswap` said status=installed while librosa could not be imported any more."""
+
+    def setUp(self):
+        super().setUp()
+        self.steps = []
+        self.patch(kit, "apple_silicon", return_value=True)
+        self.patch(kit, "free_gb", return_value=999.0)
+        self.patch(kit, "step", side_effect=lambda cmd, **_k: self.steps.append([str(c) for c in cmd]))
+        self.patch(kit, "run", return_value="1")
+        self.patch(kit, "git_head", return_value="abc1234")
+        self.patch(kit, "venv_python", side_effect=lambda venv: Path(sys.executable))
+        self.patch(kit, "blender_version", return_value="")
+        for name, value in (("vcswap_venv_state", ([], [])), ("aitk_missing", ({}, False)), ("published_lfs", (3, "d")),
+                            ("h3x_node", ("https://example.invalid/r", "c0")), ("h3x_items", []), ("h3_ready", True), ("fetch", None),
+                            ("upstream_tools", self.home)):
+            self.patch(kit, name, return_value=value)
+        for ready in ("vcswap_ready", "loratrain_ready", "h3x_ready"):
+            self.patch(kit, ready, return_value=True)
+        (self.home / "separator" / "models").mkdir(parents=True)
+        (self.home / "separator" / "models" / kit.SEP_MODEL).write_bytes(b"abc")
+        (self.home / "separator" / "venv" / "bin").mkdir(parents=True)
+        (self.home / "separator" / "venv" / "bin" / "audio-separator").touch()
+        merged = kit.aitk_dir(self.home) / "models" / kit.AITK_MERGED
+        merged.parent.mkdir(parents=True)
+        merged.touch()
+        own = kit.aitk_dir(self.home) / ".venv" / "bin" / "python"
+        own.parent.mkdir(parents=True)
+        own.symlink_to(sys.executable)
+        transformer = kit.qwen_image_dir(self.home) / "transformer"
+        transformer.mkdir(parents=True)
+        self.needs = self.patch(kit, "VCSWAP_NEEDS", ())
+
+    def install(self, name, code):
+        with mock.patch.dict(kit.FUNCTION_CHECKS, {name: code}):
+            return self.cli("install", name, "--yes")
+
+    def installed(self, name):
+        return kit.component_status(self.home)[name]["installed"]
+
+    def test_an_environment_that_does_not_work_is_not_called_installed(self):
+        for name in ("vcswap", "separator", "loratrain", "h3facerefine"):
+            with self.subTest(name):
+                code, said = self.install(name, GOOD)
+                self.assertEqual(code, 0, said)
+                self.assertIn(f"RESULT component={name} status=installed", said)
+                self.assertTrue(self.installed(name))
+                before = kit.load_state(self.home)[name]
+                code, said = self.install(name, BAD)
+                self.assertNotEqual(code, 0)
+                self.assertIn("STOP：", said)
+                self.assertIn("Numba needs NumPy", said)
+                self.assertNotIn("status=installed", said)
+                self.assertFalse(self.installed(name), "status still says that it is installed")
+                self.assertIn("Numba needs NumPy", self.cli("status")[1])
+                self.assertEqual({k: v for k, v in kit.load_state(self.home)[name].items() if k != "broken"}, before)
+                self.assertEqual(self.install(name, GOOD)[0], 0)
+                self.assertTrue(self.installed(name), "a good install afterwards has to clear the mark")
+
+    def test_the_check_comes_after_the_packages(self):
+        seen = []
+        self.patch(kit, "prove", side_effect=lambda name, py: seen.append((name, len(self.steps))))
+        self.assertEqual(self.cli("install", "vcswap", "--yes")[0], 0)
+        self.assertEqual(seen, [("vcswap", len(self.steps))])
+        self.assertIn("--upgrade", self.steps[-1])
+
+    def test_numba_is_settled_before_numpy(self):
+        """The other way round uv keeps the newest numpy and goes back to a years old numba that names no limit for it."""
+        self.install("vcswap", GOOD)
+        asked = self.steps[-1][self.steps[-1].index("--upgrade") + 1:]
+        self.assertEqual(asked[0], "numba")
+        self.assertEqual([p for p in asked if re.search(r"[=<>~]", p)], [], "no versions are written down")
+
+    # what each component cannot do without; one that cannot be imported has to fail its check
+    PACKAGES = {"separator": ("numpy", "librosa", "audioread", "audio_separator.separator"),
+                "vcswap": ("numpy", "librosa", "soundfile", "parselmouth", "pypinyin", "torch", "torchaudio", "faster_whisper", "opencc",
+                           "onnxruntime", "PIL.Image", "stable_whisper", "whisper", "cv2"),
+                "loratrain": ("torch", "torchvision", "torchaudio", "diffusers", "transformers", "safetensors", "accelerate", "peft"),
+                "h3facerefine": ("torch", "scipy", "cv2", "ultralytics")}
+
+    def checked(self, name, missing=None, hz=220.0, built=True, three=3.0):
+        """Run that check with stand-ins for its packages; what stopped it, or None."""
+        class Anything:
+            def __getattr__(self, _n):
+                return self
+
+            def __call__(self, *_a, **_k):
+                return self
+            __mul__ = __rmul__ = __truediv__ = __getitem__ = __call__
+
+        class Found(type(sys)):
+            def __getattr__(self, _n):
+                return Anything()
+        modules = {}
+        for dotted in {p for group in self.PACKAGES.values() for p in group}:
+            parts = dotted.split(".")
+            for n in range(1, len(parts) + 1):
+                modules[".".join(parts[:n])] = Found(".".join(parts[:n]))
+        modules["numpy"].nanmedian = lambda values: values
+        modules["librosa"].pyin = lambda *_a, **_k: (hz, None, None)
+        torch = modules["torch"]
+        torch.backends = mock.Mock(mps=mock.Mock(is_built=lambda: built, is_available=lambda: built))
+        torch.ones = lambda *_a, **_k: mock.Mock(sum=lambda: three)
+        if missing:
+            for known in [m for m in modules if m == missing or m.startswith(missing + ".")]:
+                modules[known] = None                    # "import of … halted"
+        with mock.patch.dict(sys.modules, modules):
+            try:
+                exec(compile(kit.FUNCTION_CHECKS[name], name, "exec"), {"__name__": "check"})
+            except Exception as error:
+                return error
+        return None
+
+    def test_every_check_measures_or_imports_something_real(self):
+        """It used to ask only whether the word `import` was in the check: with `import json` in its place it passed as well."""
+        self.assertEqual(set(kit.FUNCTION_CHECKS), set(self.PACKAGES))
+        for name, packages in self.PACKAGES.items():
+            self.assertIsNone(self.checked(name), name)
+            for package in packages:
+                with self.subTest(f"{name} without {package}"):
+                    self.assertIsInstance(self.checked(name, missing=package), ImportError)
+        for name in ("vcswap", "separator"):
+            for hz in (110.0, 440.0, float("nan")):
+                self.assertIsInstance(self.checked(name, hz=hz), AssertionError, f"{name} {hz}")
+        self.assertIsInstance(self.checked("loratrain", built=False), AssertionError)
+        self.assertIsInstance(self.checked("loratrain", three=0.0), AssertionError)
+
+    def test_a_first_install_that_stops_half_way_is_not_installed(self):
+        """vcswap and h3facerefine were called installed as soon as their files were there, also when the packages had failed."""
+        for name in ("vcswap", "loratrain", "h3facerefine"):
+            with self.subTest(name), mock.patch.object(kit, "step", side_effect=SystemExit("STOP：指令失敗（exit 1）：uv pip install …")):
+                self.assertNotEqual(self.install(name, GOOD)[0], 0)
+                self.assertFalse(self.installed(name))
+                self.assertIn(f"再跑一次 install {name}", self.cli("status")[1])
+            self.assertEqual(self.install(name, GOOD)[0], 0)
+            self.assertTrue(self.installed(name))
+            self.assertNotIn("unfinished", kit.load_state(self.home)[name])
+        self.assertEqual(self.cli("install", "vcswap", "--dry-run")[0], 0)
+        self.assertTrue(self.installed("vcswap"), "a dry run writes nothing down")
+
+    def test_files_that_are_all_there_without_a_record_are_installed(self):
+        """h3motion on this Mac: everything is there, only the record is not. It is said, and it does not count against it."""
+        (self.home / kit.STATE_FILE).write_text(json.dumps({"vcswap": {"installed_at": "2027-01-02T04:19:46"}}), encoding="utf-8")
+        said = self.cli("status")[1].splitlines()
+        line = lambda name: next(row for row in said if row.startswith(f"{name}："))
+        for name in ("h3motion", "h3facerefine", "loratrain"):
+            self.assertTrue(self.installed(name))
+            self.assertIn("已安裝，沒有安裝紀錄", line(name))
+        self.assertNotIn("沒有安裝紀錄", line("vcswap"))
+        self.assertIn("未安裝", line("ming"))
+        self.assertNotIn("沒有安裝紀錄", line("ming"))
+        metal = self.patch(kit, "no_metal", return_value=True)           # nothing could be tried: as before
+        code, said = self.cli("install", "loratrain", "--yes")
+        self.assertEqual((code == 0, "沙盒" in said), (False, True), said)
+        self.assertTrue(self.installed("loratrain"))
+        self.assertNotIn("loratrain", kit.load_state(self.home))
+        metal.return_value = False
+        with mock.patch.object(kit, "step", side_effect=SystemExit("STOP：指令失敗（exit 1）：uv pip install …")):
+            self.assertNotEqual(self.install("loratrain", GOOD)[0], 0)
+        self.assertFalse(self.installed("loratrain"), "begun and not ended, and nothing says that it ever worked")
+        self.assertEqual(self.install("loratrain", GOOD)[0], 0)
+        self.assertTrue(self.installed("loratrain"))
+        self.assertNotIn("沒有安裝紀錄", next(row for row in self.cli("status")[1].splitlines() if row.startswith("loratrain：")))
+
+    def test_what_could_not_be_tried_is_not_called_broken(self):
+        """An ACE-Step server that is running, or a sandbox without the GPU, says nothing about the component."""
+        self.patch(kit, "unified_memory_gb", return_value=64.0)
+        self.patch(kit, "hf_repo_gb", return_value=0)
+        self.patch(kit, "venv_bin", side_effect=lambda venv, n: Path(sys.executable))
+        (self.home / kit.STATE_FILE).write_text(json.dumps({"qwenimage": {"smoke": "x", "installed_at": "before"}, "loratrain": {"installed_at": "before"}}), encoding="utf-8")
+        before = kit.load_state(self.home)
+        tried = self.patch(kit, "image", return_value=1)
+        health = self.patch(kit, "ace_health", return_value={"ok": 1})
+        metal = self.patch(kit, "no_metal", return_value=False)
+        code, said = self.cli("install", "qwenimage", "--yes")
+        self.assertEqual((code == 0, tried.call_count, kit.load_state(self.home)), (False, 0, before), said)
+        self.assertIn("song-server stop", said)
+        health.return_value, metal.return_value = None, True
+        for name in ("qwenimage", "loratrain"):
+            code, said = self.cli("install", name, "--yes")
+            self.assertEqual((code == 0, kit.load_state(self.home), self.installed(name)), (False, before, True), said)
+            self.assertIn("沙盒", said)
+        metal.return_value = False
+        code, said = self.cli("install", "qwenimage", "--yes")           # tried, and failed: that counts
+        self.assertEqual((code == 0, tried.call_count, self.installed("qwenimage")), (False, 1, False), said)
+
+    def test_the_others_in_the_same_environment_are_named(self):
+        (self.home / kit.STATE_FILE).write_text(json.dumps({"h3local": {"smoke": "x"}, "h3motion": {"installed_at": "x"}}), encoding="utf-8")
+        said = self.install("h3facerefine", BAD)[1]
+        self.assertIn("h3local、h3motion 和 h3facerefine 共用同一個環境", said)
+        self.assertNotIn("共用同一個環境", self.install("vcswap", BAD)[1])
+
+    def test_a_failed_trial_run_counts_too(self):
+        good = {"ming": {"smoke": "x"}}
+        (self.home / kit.STATE_FILE).write_text(json.dumps(good), encoding="utf-8")
+        (self.home / "ming" / "model").mkdir(parents=True)
+        (self.home / "ming" / "model" / "model.safetensors").touch()
+        self.assertTrue(self.installed("ming"))
+        self.patch(kit, "ming", return_value=1)
+        code, said = self.cli("install", "ming")
+        self.assertNotEqual(code, 0, said)
+        self.assertIn("試念失敗", said)
+        self.assertFalse(self.installed("ming"))
+
+    def test_a_download_that_fails_says_nothing_about_what_is_there(self):
+        self.install("vcswap", GOOD)
+        self.patch(kit, "step", side_effect=SystemExit("STOP：指令失敗（exit 1）：git …"))
+        self.assertNotEqual(self.install("vcswap", GOOD)[0], 0)
+        self.assertTrue(self.installed("vcswap"))
+
+
+class Scores(Case):
+    """The take with the least voice left in it wins. Nothing measured used to count as 0.5 and be picked without a word."""
+
+    def setUp(self):
+        super().setUp()
+        self.patch(kit, "apple_silicon", return_value=True)
+        self.patch(kit, "music3_ready", return_value=True)
+        self.patch(kit, "ace_health", return_value=None)
+        self.patch(kit, "component_status", return_value={"separator": {"installed": True}})
+        self.residue = {}
+        self.out = self.d / "配樂"
+
+        def takes(_home, *, seeds, out, name, **_k):
+            made = []
+            for s in seeds:
+                (out / f"{name}_s{s}.wav").parent.mkdir(parents=True, exist_ok=True)
+                (out / f"{name}_s{s}.wav").write_bytes(b"take %d" % s)
+                made.append({"seed": s, "ok": True, "file": str(out / f"{name}_s{s}.wav"), "audio_seconds": 40.0})
+            return made
+        self.patch(kit, "music3_run", side_effect=takes)
+        real = subprocess.run
+
+        def separate(cmd, *a, **k):
+            if "audio-separator" not in str(cmd[0]):
+                return real(cmd, *a, **k)
+            seed = int(re.search(r"_s(\d+)\.wav", cmd[1]).group(1))
+            if self.residue.get(seed) is None:
+                return subprocess.CompletedProcess(cmd, 1, "", "Traceback\nRuntimeError: MPS backend out of memory\n")
+            made = Path(cmd[cmd.index("--output_dir") + 1])
+            for part in ("Vocals", "Instrumental"):
+                (made / f"t_({part})_m.wav").write_text(f"{seed} {part}", encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        self.patch(subprocess, "run", side_effect=separate)
+        self.patch(kit, "mean_db", side_effect=lambda f: -20.0 if "Instrumental" in f.name else
+                   -20.0 + 20 * __import__("math").log10(self.residue[int(f.read_text().split()[0])]))
+
+    def score(self, **more):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = kit.score(self.home, style="soft piano", secs=30, out=str(self.out), **more)
+        meta = json.loads((self.out / "bed_meta.json").read_text(encoding="utf-8"))
+        return code, said.getvalue(), meta
+
+    def test_nothing_measured_nothing_picked(self):
+        code, said, meta = self.score()
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("PICK", said)
+        self.assertIsNone(meta["pick"])
+        self.assertIn("out of memory", said)
+        for word in ("seed 61", "seed 62", "seed 63", str(self.out), "bed_s61.wav"):
+            self.assertIn(word, said)
+        self.assertEqual(len(list(self.out.glob("bed_s*.wav"))), 3, "the takes stay")
+
+    def test_a_measured_take_goes_before_one_that_was_not(self):
+        self.residue = {62: 0.9, 63: 0.7}
+        code, said, meta = self.score()
+        self.assertEqual((code, Path(meta["pick"]).name), (0, "bed_s63.wav"), said)
+        self.assertIn("注意：seed 61 ", said)
+
+    def test_a_take_that_is_too_short_never_wins_over_one_that_is_long_enough(self):
+        """30 seconds were needed, and four seconds won because only they had been measured (2027-01-02)."""
+        real = kit.music3_run.side_effect
+        for seconds in (4.0, 20.0, 29.0):
+            def takes(*a, **k):
+                made = real(*a, **k)
+                made[0]["audio_seconds"] = seconds
+                return made
+            self.patch(kit, "music3_run", side_effect=takes)
+            for self.residue, best in (({61: 0.2}, "bed_s62.wav"), ({61: 0.01, 62: 0.5, 63: 0.4}, "bed_s63.wav")):
+                with self.subTest(f"{seconds} {self.residue}"):
+                    code, said, meta = self.score()
+                    self.assertEqual((code, Path(meta["pick"]).name), (0, best), said)
+                    self.assertIn("seed 61 比較乾淨", said)
+        for self.residue in ({61: 0.35, 62: 0.5, 63: 0.4},):
+            self.assertNotIn("比較乾淨", self.score()[1])
+        kit.music3_run.side_effect = lambda *a, **k: [{**t, "audio_seconds": s} for t, s in zip(real(*a, **k), (4.0, 20.0, 25.0))]
+        self.residue = {61: 0.01, 62: 0.3, 63: 0.2}
+        code, said, meta = self.score()                                  # all too short: the longer ones first
+        self.assertEqual((code, Path(meta["pick"]).name), (0, "bed_s63.wav"), said)
+        self.assertIn("比需要的短", said)
+
+    def test_as_before_when_all_were_measured_or_none_was_to_be(self):
+        self.residue = {61: 0.2, 62: 0.05, 63: 0.3}
+        code, said, meta = self.score()
+        self.assertEqual((code, Path(meta["pick"]).name), (0, "bed_s62.wav"), said)
+        self.assertNotIn("沒量到", said)
+        self.residue = {}
+        code, said, meta = self.score(check=False)
+        self.assertEqual((code, Path(meta["pick"]).name), (0, "bed_s61.wav"), said)
+        self.assertNotIn("沒量到", said)
+
+
+class Words(Case):
+    """A mistyped file name was sung for minutes; a blank line became a second of noise."""
+    TEXTS = ["pop/rock", "lo-fi/chill", "Mandarin pop, acoustic guitar, 100 BPM", "24/7", "R&B/soul, warm", "[Verse]\n今天天氣真好",
+             "[Verse]\n歌詞寫在 readme.md\n我們去散步", "把背景換成教室，人物不變", "把 logo.png 換掉", "A poster that says hello.txt in big letters",
+             "Studio photo of a mug, plain light grey background. No text.", "Qwen2.5", "v2.0", "node.js", "www.example.com", "3.14", "a. b. c.",
+             "light playful school underscore. Arrangement: pizzicato strings, marimba", "今天的課程有3個重點。", "hip-hop", "A/B", "1/2", "km/h",
+             "台灣國語，二十歲女生，溫柔", "a calm young woman of about 20", "。", "No.1", "8-bit/chiptune", "jazz\\blues", "AC/DC style rock",
+             "他說：「走吧。」", "C major/A minor", "piano…", "慢板／抒情", "50%", "#hashtag", "email me", "Text", "歌詞", "txt"]
+
+    def test_a_file_name_that_is_not_there_stops(self):
+        sung = self.patch(kit, "yue2_song", return_value=0)
+        ace = self.patch(kit, "ace_song", return_value=0)
+        (self.d / "歌詞.txt").write_text("[verse]\n測試", encoding="utf-8")
+        for lyrics, style in (("/Users/me/My Google Drive/My Songs/歌詞.txt", "pop"), ("my new song lyrics v2.txt", "pop"), ("/tmp/a b c d", "pop"),
+                              ("~/Music/My Band Songs 2027/final lyrics.txt", "pop"), ("歌詞v2.txt", "pop"), ("歌詞v12.txt", "pop"), ("歌詞 final.txt", "pop"), ("第一章 開場.txt", "pop"), ("~/My Songs/lyrics", "pop"), ("Vol. 2 lyrics.txt", "pop"), ("~nobody-of-this-name/輕快", "pop"), ("歌詞.txt ", "pop"), ("nofile.txt", "pop"), ("./song/lyrics", "pop"), (str(self.d / "歌 詞.txt"), "pop"), ("~/nowhere/lyrics", "pop"),
+                              (str(self.d / "歌詞.txt"), "風格.TXT"), ("C:\\song\\a", "pop"), ("lyrics.md", "pop")):
+            for engine in (["yue2"], ["acestep", "--secs", "20"]):
+                with self.subTest(f"{lyrics} {style} {engine[0]}"):
+                    code, said = self.cli("song", "--engine", *engine, "--lyrics", lyrics, "--style", style, "--out", str(self.d / "so"))
+                    self.assertEqual(code, 2, said)
+                    self.assertIn("STOP：找不到檔案", said)
+        self.assertEqual((sung.call_count, ace.call_count), (0, 0))
+
+    def test_what_may_be_a_file_name_is_said_and_taken_as_the_text(self):
+        (self.d / "song").mkdir()
+        here = os.getcwd()
+        os.chdir(self.d)
+        self.addCleanup(os.chdir, here)
+        for text, said in (("海報上寫著readme.md", True), ("請打開設定檔config.json", True), ("把標題改成index.html", True), ("海報上面寫著 readme.md", True),
+                           ("請看 README.md", True), ("/me 揮手說再見", True), ("warm pad. see style.md", True), ("a mug that says hello.txt", True), ("songs/第一首.lyrics", True), ("歌詞.txt.bak", True), ("song/lyrics", True), ("/深呼吸，慢慢唱", True), ("唱到第三段，接 chorus.txt", True),
+                           ("~5 秒/輕快", False), ("/ 停頓 / 呼吸", False), ("網站首頁about.html的插圖", False), ("pop/rock", False), ("~", False), ("./", False), ("C:/", False), ("/", False)):
+            with self.subTest(text):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(kit.read_text_arg(text), text)
+                self.assertEqual("當成文字用" in out.getvalue(), said, out.getvalue())
+
+    def test_words_are_still_words_and_files_still_files(self):
+        for text in self.TEXTS:
+            with self.subTest(text):
+                self.assertEqual(kit.read_text_arg(text), text)
+        (self.d / "歌詞").write_text(" [verse]\n測試 \n", encoding="utf-8")
+        self.assertEqual(kit.read_text_arg(str(self.d / "歌詞")), "[verse]\n測試")
+        self.assertEqual(kit.read_text_arg("字" * 400), "字" * 400)
+
+    def test_nothing_to_say_is_not_said(self):
+        made = {n: self.patch(kit, n, return_value=0) for n in ("ming", "drama3", "tts")}
+        voice = ["--ref-audio", "r.wav", "--ref-text", "參考", "--out", str(self.d / "x.wav")]
+        for blank in (" ", "　", "\n", " 　\n", "\u200b", "\ufeff \u200b"):
+            for name in made:
+                with self.subTest(f"{name} {blank!r}"):
+                    code, said = self.cli(name, "--text", blank, *voice)
+                    self.assertEqual(code, 2, said)
+                    self.assertIn("空白", said)
+        self.assertEqual([m.call_count for m in made.values()], [0, 0, 0])
+        for name, run in made.items():
+            self.assertEqual(self.cli(name, "--text", "好", *voice)[0], 0)
+            run.assert_called_once()
+
+    def test_a_blank_line_in_a_list_stops_before_the_model_loads(self):
+        jobs = self.d / "jobs.json"
+        jobs.write_text(json.dumps({"jobs": [{"name": "L01", "text": "好", "ref_audio": "r.wav", "ref_text": "參考"}, {"name": "L02", "text": " \u200b", "ref_audio": "r.wav", "ref_text": "參考"}]}), encoding="utf-8")
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "breezyvoice_tts.py"), "--home", str(self.home), "--jobs", str(jobs)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("L02 的台詞是空白", done.stdout)
+
+    def test_pron_shows_what_is_really_sent(self):
+        for engine, sent in (("ming", "棒晚成長百分之五點一有三天"), ("breezyvoice", "棒晚成長百分之五點一有三天"), ("drama3", "棒晚成長5.1%有3天")):
+            with self.subTest(engine):
+                said = self.cli("pron", "--engine", engine, "--text", "傍晚成長5.1%有3天")[1]
+                self.assertIn(f"送進引擎：{sent}", said)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class Beds(Case):
+    """--keep 50-58 on six seconds of sound: the voice somebody asked to keep was gone, without a word."""
+
+    def setUp(self):
+        super().setUp()
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("needs numpy")
+        for name, hz in (("a_(Instrumental)", 220), ("a_(Vocals)", 440)):
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine={hz}:duration=6", str(self.d / f"{name}.wav")], check=True)
+
+    def bed(self, *keep):
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "vocal_bed.py"), "--stems", str(self.d), "--out", str(self.d / "bed.wav"),
+                               "--unduck", "0", *[a for k in keep for a in ("--keep", k)]], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_window_after_the_end_stops(self):
+        for keep in (["50-58"], ["1-2", "6-7"]):
+            with self.subTest(keep):
+                code, said = self.bed(*keep)
+                self.assertNotEqual(code, 0, said)
+                self.assertIn("starts after the sound ends (6.00 s)", said)
+                self.assertFalse((self.d / "bed.wav").exists())
+
+    def test_windows_in_the_sound_are_as_before(self):
+        for keep, note in ([], False), (["0-6"], False), (["1-2.5", "4-6.2"], False), (["5-99"], True):
+            with self.subTest(keep):
+                code, said = self.bed(*keep)
+                self.assertEqual(code, 0, said)
+                self.assertEqual("runs past the end" in said, note, said)
+
+
+class Documents(Case):
+    def test_the_hosts_the_scripts_talk_to_are_listed_for_a_sandbox(self):
+        import kie_video
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for url in (kie_video.API, kie_video.UPLOAD_URL):
+            self.assertIn(re.match(r"https://([^/]+)", url).group(1), text)
+
+    @unittest.skipUnless(LIBRARY.is_file(), "no music library beside the skills")
+    def test_every_search_word_for_the_library_finds_something(self):
+        rows = [line.split("|") for line in (SKILL / "references" / "music-feedback.md").read_text(encoding="utf-8").splitlines()
+                if line.startswith("| ")]
+        at = next(i for i, cell in enumerate(rows[0]) if "配樂庫怎麼找" in cell)
+        words = {w.strip() for r in rows[2:] for group in re.findall(r"（([A-Za-z ,、\-]+)）", r[at]) for w in group.split("、")}
+        self.assertGreater(len(words), 15)
+        with mock.patch.dict("os.environ", {"MEDIA_KIT_BGM_MANIFEST": str(LIBRARY)}):
+            self.assertEqual([w for w in sorted(words) if self.cli("bgmlib", "list", *w.split())[0] != 0], [])
+
+
+class NotesFromTheRunners(Case):
+    """A runner says where it kept a file the user had changed; the front door used to swallow that line."""
+    NOTE = "note: bed_s1.wav was edited, or was not made by this script; kept as /x/_prev/bed_s1.wav (1 KB)"
+
+    def test_music3_run_passes_the_note_on(self):
+        take = json.dumps({"ok": True, "file": "bed_s1.wav", "seconds": 1, "audio_seconds": 2, "peak_gb": 3, "seed": 1})
+
+        class Runner:
+            stdout = iter([self.NOTE + "\n", "some progress\n", f"TAKE {take}\n"])
+
+            def wait(self):
+                return 0
+        self.patch(kit.subprocess, "Popen", lambda *a, **k: Runner())
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            takes = kit.music3_run(self.home, caption="c", lyrics="l", secs=2, seeds=[1], out=self.d / "out", name="bed")
+        self.assertEqual(len(takes), 1)
+        self.assertIn(self.NOTE, said.getvalue())
+        self.assertNotIn("some progress", said.getvalue())
+
+    def test_voice_design_passes_the_note_on(self):
+        film = self.d / "film"
+        film.mkdir()
+        (film / "film.json").write_text(json.dumps({"chars": {"a": {
+            "voice_design": "成年女性，三十歲，溫和", "voice_sample": "今天天氣很好。"}}}, ensure_ascii=False), encoding="utf-8")
+        take = json.dumps({"ok": True, "name": "ref_a", "file": "ref_a.wav", "seconds": 1, "audio_seconds": 2})
+        real = subprocess.run
+
+        def run(cmd, *a, **k):
+            if any("breeze_tts.py" in str(c) for c in cmd):
+                return subprocess.CompletedProcess(cmd, 0, f"{self.NOTE}\nTAKE {take}\n", "")
+            return real(cmd, *a, **k)
+        self.patch(kit.subprocess, "run", run)
+        self.patch(kit, "venv_python", lambda venv: Path(sys.executable))
+        self.patch(kit, "apple_silicon", lambda: True)
+        self.patch(kit, "ace_health", lambda *a, **k: None)
+        model = self.home / "breeze-tts2" / "model"
+        model.mkdir(parents=True)
+        (model / "config.json").write_text("{}", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = kit.voice_design(self.home, film=str(film))
+        self.assertIn(self.NOTE, said.getvalue(), said.getvalue())
+        self.assertEqual(code, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20270102_PY_DAB4BB448E
+
 # media-asset-kit/tests/test_selfcheck_followups.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_FOLLOWUPS_PY_9434160BEF'
@@ -36753,10 +38684,6 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "main | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""]},
  "breezyvoice_tts.py": {
   "append_record | open": [1, "執行紀錄", "只往後加", ""],
-  "keep_previous | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "keep_previous | Path.rename": [1, "舊的一句", "一律移到 _prev/，不蓋同名", "test_unknown_old_file_is_not_returned_as_the_new_line"],
-  "keep_previous | keep_edits.move_link": [1, "輸出位置上的捷徑", "搬到 _prev/，仍指到原來的檔；那個檔不動", "test_a_link_at_out_is_moved_and_its_file_left_alone"],
-  "main | Path.replace": [1, "一句台詞", "舊的已移到 _prev/", "test_a_link_at_out_is_moved_and_its_file_left_alone"],
   "main | keep_edits.scratch": [1, "旁邊的暫存資料夾（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_what_a_killed_run_left_is_cleared_by_the_next"],
   "save_wav | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "save_wav | soundfile.write": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", "test_a_failed_redo_leaves_the_file_at_out"]},
@@ -36966,7 +38893,6 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "cmd_stems | placing.put_all": [1, "分離出來的人聲與伴奏（會再修）", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_stems"],
   "drama3 | command with an output": [1, "由被呼叫的腳本處理", "見 drama3_tts.py", ""],
   "edit | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
-  "edit | os.replace": [1, "一張圖", "舊的一律移到 _prev/", "test_success_puts_the_new_picture_at_out_and_keeps_the_old"],
   "edit | placing.pending_path": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
   "fetch | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "fetch | Path.replace": [2, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
@@ -36976,7 +38902,6 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "fetch | shutil.copyfileobj": [1, "模型檔（可以重抓）", "先下載成 .part，核對過才換上", ""],
   "git_head | command git": [1, "（git rev-parse，只讀）", "不寫檔", ""],
   "image | command with an output": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
-  "image | os.replace": [1, "一張圖", "舊的一律移到 _prev/", "test_success_puts_the_new_picture_at_out_and_keeps_the_old"],
   "image | placing.pending_path": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
   "image_size | command sips": [1, "（讀圖片尺寸）", "不寫檔", ""],
   "install_acestep | command git": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
@@ -37001,9 +38926,6 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "install_upscale | ffmpeg -y": [1, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
   "install_vcswap | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "install_yue2 | command git": [2, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
-  "keep_previous | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "keep_previous | keep_edits.move_link": [1, "輸出位置上的捷徑", "搬到 _prev/，仍指到原來的檔；那個檔不動", "test_a_link_at_out_is_moved_and_its_file_left_alone"],
-  "keep_previous | os.replace": [1, "舊的圖或聲音", "一律移到 _prev/，不蓋同名", "test_success_puts_the_new_picture_at_out_and_keeps_the_old"],
   "lora_dataset | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "lora_dataset | command with an output": [1, "訓練用的圖", "已經有的不重畫", "test_captions_of_a_training_set_stay_as_they_were_corrected"],
   "lora_dataset | keep_edits.write_text": [1, "每張圖的說明（會手改）", "圖是舊的、說明又改過就照原樣留著；其他和上次做的一樣才換；改過、沒紀錄、唯讀或是捷徑，先留一份並印出大小", "test_captions_of_a_training_set_stay_as_they_were_corrected"],
@@ -37029,6 +38951,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "upstream_tools | command git": [3, "工具自己的安裝資料夾（MEDIA_KIT_HOME，可以重裝）", "照安裝步驟換新；不是使用者的作品", ""],
   "voice_design | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "voice_design | Path.write_text": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
+  "voice_design | placing.pending_path": [1, "旁邊的暫存資料夾（這次執行自己建、有標記）", "舊的先移到 _prev/ 才換上", "test_existing_clip_is_replaced_not_skipped"],
   "voice_design | shutil.move": [1, "設計出來的聲音", "舊的已移到 _prev/", "test_existing_clip_is_replaced_not_skipped"],
   "voice_design | shutil.rmtree": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
   "voice_design | tempfile.mkdtemp": [1, "這次執行自己建的暫存資料夾", "用完就刪", ""],
@@ -37054,20 +38977,10 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "cmd_save_key | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "cmd_save_key | Path.write_text": [1, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
   "cmd_save_key | os.chmod": [2, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
-  "download | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "download | Path.replace": [2, "付費片段", "舊片一律留成 clip.before-<時間>.mp4（見 placing.keep_paid）", "test_a_second_send_keeps_the_first_clip_and_its_record"],
-  "download | Path.unlink": [2, "自己的 .part", "超過一小時或這次用完才清", "test_leftovers_of_killed_downloads_go_after_an_hour"],
-  "download | open": [1, "自己的 .part", "檢查完整才換上", "test_a_cut_off_or_empty_download_is_not_done"],
-  "download | os.rename": [1, "剛改名的舊片", "新片換不上時改回原名", "test_a_clip_that_cannot_take_its_place_leaves_the_old_one_there"],
-  "download | shutil.copyfileobj": [1, "自己的 .part", "檢查完整才換上", "test_a_cut_off_or_empty_download_is_not_done"],
-  "drop_kept | Path.rmdir": [1, "_prev/", "空的才刪", "test_a_copy_that_fails_half_way_is_taken_back"],
-  "drop_kept | shutil.rmtree": [1, "剛才自己複製的那份", "只收回自己剛建的", "test_a_copy_that_fails_half_way_is_taken_back"],
+  "drop_kept | Path.rmdir": [1, "自己剛建的 _prev/<時間>/ 與 _prev/", "空的才刪", "test_a_copy_that_fails_half_way_is_taken_back"],
+  "drop_kept | Path.unlink": [1, "剛才自己複製的那幾個檔", "只刪自己複製的；同一個資料夾裡別人的檔不動", "test_copies_before_a_send_take_nobody_elses_file"],
   "drop_same_copies | Path.unlink": [1, "送出前自己複製到 _prev/ 的那份", "和旁邊留著的舊片逐位元相同才刪", "test_a_second_send_keeps_the_first_clip_and_its_record"],
   "keep | Path.mkdir": [2, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "keep | shutil.copyfile": [1, "舊片、提示詞、紀錄", "付費片段的資料夾：舊片、提示詞與紀錄先複製到 _prev/<時間>/，送出失敗就放回去", "test_a_second_send_keeps_the_first_clip_and_its_record"],
-  "one_send | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
-  "put | open": [1, "提示詞與紀錄", "磁碟滿時的最後手段：直接寫回原檔", "test_a_refusal_with_no_room_left_still_frees_the_folder"],
-  "put | shared_files.write_shared": [1, "提示詞與紀錄", "付費片段的資料夾：舊片、提示詞與紀錄先複製到 _prev/<時間>/，送出失敗就放回去；捷徑照樣是捷徑（付費紀錄要跟著原檔）", "test_links_stay_links"],
   "query_task | shutil.copy2": [1, "壞掉的紀錄", "另存新名，不蓋", "test_a_broken_record_blocks_the_send"],
   "read_clipboard | command with an output": [1, "（xclip -o，讀剪貼簿）", "不寫檔", ""],
   "restore_previous | Path.unlink": [1, "這次寫的 prompt.txt", "本來就沒有才刪，內容已另存", "test_a_clip_that_had_no_prompt_does_not_get_one_from_a_send_that_made_nothing"],
@@ -37099,16 +39012,27 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "write_text_atomic | os.replace": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"],
   "write_text_atomic | os.unlink": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"],
   "write_text_atomic | tempfile.mkstemp": [1, "音樂紀錄與署名檔", "讀進來加一筆再寫回；暫名檔寫完才換上", "test_credits_are_never_dropped"]},
+ "paid_tasks.py": {
+  "_Talk._nobody | os.open": [1, "（/dev/null）", "不寫檔", ""],
+  "one_send | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "open_send | open": [1, "（網路請求，不是檔案）", "不寫檔", ""],
+  "put | open": [1, "提示詞與紀錄", "磁碟滿時的最後手段：直接寫回原檔", "test_a_refusal_with_no_room_left_still_frees_the_folder"],
+  "put | shared_files.write_shared": [1, "提示詞與紀錄", "付費片段的資料夾：舊片、提示詞與紀錄先複製到 _prev/<時間>/，送出失敗就放回去；捷徑照樣是捷徑（付費紀錄要跟著原檔）", "test_links_stay_links"],
+  "receive | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "receive | Path.replace": [1, "檢查沒過的下載檔", "另存成 .unchecked，同名不同內容就換下一個名字", "test_a_file_put_aside_is_not_replaced_by_the_next_one"],
+  "receive | Path.unlink": [2, "自己的 .part", "超過一小時或這次用完才清", "test_leftovers_of_killed_downloads_go_after_an_hour"],
+  "receive | open": [1, "自己的 .part", "檢查完整才換上", "test_a_cut_off_or_empty_download_is_not_done"],
+  "receive | shutil.copyfileobj": [1, "自己的 .part", "檢查完整才換上", "test_a_cut_off_or_empty_download_is_not_done"]},
  "placing.py": {
   "clear | Path.rmdir": [1, "空的子資料夾", "空的才刪", "test_a_tools_own_folder_is_emptied_without_losing_anything"],
   "clear | Path.unlink": [3, "工作資料夾裡的捷徑、上次做的檔、空紀錄", "只拿掉捷徑；檔案要和上次做的一樣才刪", "test_a_tools_own_folder_is_emptied_without_losing_anything"],
   "clear | keep_edits.set_aside": [1, "別人放的或改過的檔", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_a_tools_own_folder_is_emptied_without_losing_anything"],
-  "keep_paid | os.rename": [1, "付費做的舊檔", "不管有沒有改過一律改名成 .before-<時間> 並印大小；內容完全相同才不留", "test_paid_clips"],
   "making | keep_edits.put": [1, "成品", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_the_size_of_a_big_file_is_printed"],
-  "making | os.replace": [2, "呼叫的程式自己的暫名檔（. 開頭），或付費做的成品", "前者由它自己搬到位、不留紀錄；後者的舊檔已由 keep_paid 改名留著", "test_a_callers_temporary_name_leaves_nothing_behind"],
+  "making | os.replace": [1, "呼叫的程式自己的暫名檔（. 開頭）", "由它自己搬到位、不留紀錄", "test_a_callers_temporary_name_leaves_nothing_behind"],
   "pending_path | keep_edits.scratch": [1, "旁邊的暫存資料夾（這次執行自己建、有標記）", "用完就刪；上次被強制結束留下的，標記對得上、程式已經不在才清", "test_what_a_killed_run_left_is_cleared_by_the_next"],
   "put_all | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "put_all | keep_edits.put": [1, "成品", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_stems"],
+  "swap | os.replace": [1, "付費做的成品、重做的圖與聲音", "舊的先由 keep_paid（.before-<時間>）或 previous（_prev/）留著；同一個資料夾一次一個", "test_of_results_that_come_in_together_every_one_stays"],
   "written_by_a_tool | Path.unlink": [1, "自己剛移開的捷徑", "已放回原位才刪", "test_a_program_that_fails_leaves_a_link_where_it_was"],
   "written_by_a_tool | keep_edits.keeping": [1, "工具自己會蓋的檔", "和上次做的一樣就直接換（不堆檔）；改過、沒紀錄、唯讀或是捷徑，先移到 _prev/ 並印出大小", "test_a_program_that_writes_by_itself"],
   "written_by_a_tool | keep_edits.set_aside": [1, "同名的捷徑", "先移開，工具沒寫就放回去", "test_a_program_that_fails_leaves_a_link_where_it_was"],

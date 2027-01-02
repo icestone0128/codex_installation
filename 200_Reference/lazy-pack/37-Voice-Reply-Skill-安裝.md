@@ -455,7 +455,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.3"
+  version: "0.9.4"
   last-updated: "2027-01-02"
 ---
 
@@ -3140,13 +3140,22 @@ PROTECTED = re.compile(r"\[[^\]\n]*\]|<[^>\n]*>|(?:https?://|www\.)[!-~]+|[A-Za-
 MEASURES = ("個", "次", "位", "天", "年", "週", "周", "小時", "分鐘", "秒", "種", "倍", "張", "支", "本", "台", "臺", "部",
             "件", "項", "條", "篇", "頁", "段", "句", "組", "名", "人", "隻", "公里", "公尺", "公斤", "公分", "塊", "元",
             "萬", "千", "百", "億", "兆", "點", "場", "堂", "節", "步", "輪", "層", "顆", "片", "杯", "碗", "倍", "成",
-            "格", "行", "列", "欄", "題", "門", "家", "間", "首", "集", "季", "代", "類", "款", "套", "批", "筆", "回")
+            "格", "行", "列", "欄", "題", "科", "門", "家", "間", "首", "集", "季", "代", "類", "款", "套", "批", "筆", "回")
+# ... and a few words where the same measure makes a name or an order, not an amount: 二次函數, 二元一次, 二年級, 二年二班
+ORDER_AFTER = re.compile(
+    r"\s*(?:次(?:電池|資料|函數|方程|不等式|多項式|曲線|公式|根式|元|式|項(?!目)|方(?![案法便面向])|世界大戰|大戰|加工|創作|感染|污染|汙染|傷害)"
+    r"|元\s*[1-3一二三]\s*次|元(?:論|對立|性|化)|年級|年\s*[\d一二三四五六七八九十]+\s*班|部(?:曲|合唱)|倍角|輪(?:電影|戲院|選舉|投票)|段(?:變速|式)|回目|項(?:式|分布|分佈|分配(?!工作|任務|給|到)|展開)|代(?:健保|身分證|居留證|晶片|移工|目))")
+# 了, 過 or 共 before it makes it a count after all: 考了2次方程式測驗, 共2項
+COUNTED_BEFORE = ("了", "過", "共")
+GENERATION_BEFORE = ("新", "富", "官", "星")   # 新二代, 富二代
+# a sign after one of these belongs to the number: 等於-3 (not 第3-5頁, not 向左-45度)
+SIGN_AFTER = r"(?:等於|大於|小於|加上|減去|乘以|除以|得到|氣溫|溫度|體溫|水溫|攝氏|華氏|零下|低溫|高溫|降到|降至|升到|升至|到|至)"
 NUM = r"\d[\d,]*(?:\.\d+)?"
 CURRENCIES = (("NT$", "新臺幣", "元"), ("NTD", "新臺幣", "元"), ("TWD", "新臺幣", "元"), ("US$", "", "美元"), ("USD", "", "美元"),
               ("$", "", "元"), ("€", "", "歐元"), ("¥", "", "日圓"), ("£", "", "英鎊"))
 # Taiwan emergency and help lines: always said digit by digit (一一零, 一九九五), never 一百一十.
 HOTLINES = ("110", "119", "112", "113", "165", "1995", "1925", "1980", "1922", "1999", "1955", "1966", "1957", "1950", "1988")
-DIAL_WORDS = r"(?:撥打|直撥|改撥|撥|致電|來電|請打|改打|電話|專線|熱線|手機|傳真)"
+DIAL_WORDS = r"(?:撥打|直撥|改撥|撥|致電|來電|請打|改打|電話|專線|熱線|手機|傳真|分機)"
 CODE_WORDS = r"(?:統一編號|統編|卡號|帳號|編號|代碼|驗證碼|學號|單號|訂單)"
 NOT_A_COUNT_AFTER = ("張老師",)   # 1980 張老師 is the line's name, not 1980 sheets
 UNIT_AFTER = ("歲", "度", "分", "號", "樓", "票", "班", "路", "巷", "弄", "多", "餘", "幾", "來", "通")
@@ -3304,6 +3313,10 @@ def _by_letters(digits: str) -> str:
 
 def _plain(m: re.Match) -> str:
     text, after, before = m.group(0), m.string[m.end():m.end() + 4].lstrip(" ")[:2], m.string[:m.start()].rstrip(" ")[-1:]
+    if text == "2" and before not in COUNTED_BEFORE and (ORDER_AFTER.match(m.string, m.end())
+                                                         or m.string[:m.start()].rstrip(" ").endswith("民國")
+                                                         or (before in GENERATION_BEFORE and after.startswith("代"))):
+        return "二"
     if text.replace(",", "") == "2" and before != "第" and after.startswith(MEASURES) and not after.startswith(("月", "號", "日", "樓")):
         return "兩"
     if text.count(".") == 0 and "," not in text and re.fullmatch(r"\d", text):
@@ -3341,6 +3354,10 @@ def _rewrite(text: str) -> str:
     t = re.sub(rf"(?<![\dA-Za-z])([-−])?({NUM})\s*(?:°C|℃)",
                lambda m: "攝氏" + ("零下" if m.group(1) else "") + number(m.group(2)) + "度", t)
     # a minus sign right before the digits, at the start or after a space or an opening mark (3-5 and A-3 are not minus)
+    # right after a word that leads to a value it is a minus as well: 氣溫-5度, 等於-3
+    t = re.sub(rf"({SIGN_AFTER})[-−](?=\d)", r"\1負", t)
+    # and before degrees after any other Chinese word, except a turn: 今天-5度, 角度-30度 (not 向左-45度)
+    t = re.sub(r"(?<=[\u4e00-\u9fff])(?<![左右轉])[-−](?=\d+(?:\.\d+)?\s*度)", "負", t)
     t = re.sub(r"(?:(?<=^)|(?<=[\s（(「『=＝:：，、；]))[-−](?=\d)", lambda m: m.group(0) if re.search(r"\d\s+$", m.string[:m.start()]) else "負", t, flags=re.M)
     # percent and per mille, ranges first
     t = re.sub(rf"({NUM})\s*%\s*[-–~～到至]\s*({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False) + "到百分之" + number(m.group(2), False), t)
@@ -3363,6 +3380,12 @@ def _rewrite(text: str) -> str:
     t = re.sub(r"(?<=[A-Za-z])(-| ?)(\d+(?:\.\d+)*)(?![\d,.]*\s*[㐀-鿿%])", lambda m: (" " if m.group(1) == " " else "")
                + (_by_letters(m.group(2)) if m.group(2).count(".") <= 1 else "點".join(cardinal(int(p), False) for p in m.group(2).split("."))), t)
     t = re.sub(r"(?<![\d.,])(\d+)(?=[A-Za-z])", lambda m: _by_letters(m.group(1)), t)
+    # a room is said digit by digit, and so is a two-digit discount: 205教室, 85折
+    t = re.sub(r"(?<![\d.,])(\d{3,4})(?=\s*(?:教室|號房|號室))|(?<![\d.,])([1-9][1-9])(?=\s*折(?!疊|扣|合|騰|返))", lambda m: digit_by_digit(m.group(0)), t)
+    # 2、3題 counts (兩、三題); 第2、3題 and 2、3年級 do not
+    t = re.sub(r"(?<![\d.,第])2(?=\s*[、,，]\s*(\d)\s*([㐀-鿿]{1,3}))",
+               lambda m: "兩" if m.group(2).startswith(MEASURES) and not m.group(2).startswith(("月", "號", "日", "樓", "年級"))
+               and not re.search(r"第\s*$", m.string[:m.start()]) else m.group(0), t)
     # version-like a.b.c, then everything left
     t = re.sub(r"(?<![\d.])\d+(?:\.\d+){2,}(?![\d.])", lambda m: "點".join(cardinal(int(p), False) for p in m.group(0).split(".")), t)
     t = re.sub(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", _plain, t)
@@ -8139,6 +8162,40 @@ class SpokenNumbers(unittest.TestCase):
                     "105": "一百零五", "200 人": "兩百 人", "2200": "兩千兩百", "10001": "一萬零一", "12000": "一萬兩千", "20000": "兩萬",
                     "100000000": "一億", "110": "一百一十", "0": "零", "0912345678": "零九一二三四五六七八",
                     "電話 02-2345-6789": "電話 零二 二三四五 六七八九"})
+
+    def test_two_in_a_name_or_an_order_stays_er(self):
+        """2 before a measure is 兩 only when it counts something: 二次函數 and 二年級 are names, not amounts."""
+        self.check({"2次函數": "二次函數", "2 次方程式": "二 次方程式", "2元1次方程式": "二元一次方程式", "x的2次方": "x的二次方",
+                    "2次項係數": "二次項係數", "2次根式": "二次根式", "2次不等式": "二次不等式", "2次元": "二次元",
+                    "國中2年級上學期": "國中二年級上學期", "2年2班": "二年二班", "2部曲": "二部曲", "2次世界大戰": "二次世界大戰",
+                    "2個2次函數": "兩個二次函數", "2項式定理": "二項式定理", "2項分布": "二項分布", "2代健保": "二代健保",
+                    "第2代": "第二代", "民國2年": "民國二年"})
+
+    def test_a_minus_after_a_chinese_word_is_read_for_temperatures_only(self):
+        self.check({"氣溫-5度": "氣溫負五度", "攝氏-3度到5度": "攝氏負三度到五度", "降到-12.5度": "降到負十二點五度",
+                    "第3-5頁": "第三到五頁", "3-5度": "三到五度", "電話-5": "電話-五", "A-5 教室": "A-五 教室"})
+
+    def test_two_that_counts_is_still_liang(self):
+        self.check({"跑2次": "跑兩次", "2次測驗": "兩次測驗", "共2次": "共兩次", "做2次項目檢查": "做兩次項目檢查", "提2次方案": "提兩次方案",
+                    "2年後": "兩年後", "2年期": "兩年期", "2年內換班": "兩年內換班", "2元": "兩元", "2部電影": "兩部電影",
+                    "2位數": "兩位數", "12次函數測驗": "十二次函數測驗", "第2次": "第二次", "2代人": "兩代人", "2代同堂": "兩代同堂",
+                    "2項工作": "兩項工作"})
+
+    def test_generations_and_counted_items_keep_liang(self):
+        """Acceptance of 2027-01-02: the 二 rule above had taken these over."""
+        self.check({"祖孫2代": "祖孫兩代", "上下2代": "上下兩代", "隔了2代": "隔了兩代", "共2項分配工作": "共兩項分配工作",
+                    "考了2次方程式測驗": "考了兩次方程式測驗", "2代身分證": "二代身分證", "2倍角公式": "二倍角公式"})
+
+    def test_more_names_with_er(self):
+        self.check({"2次電池": "二次電池", "2次資料": "二次資料", "2元論": "二元論", "2元對立": "二元對立", "2輪電影": "二輪電影",
+                    "2輪選舉": "二輪選舉", "2部合唱": "二部合唱", "2段變速": "二段變速", "2回目": "二回目", "2代目": "二代目",
+                    "新2代": "新二代", "富2代": "富二代", "2輪比賽": "兩輪比賽", "2段文字": "兩段文字", "2元硬幣": "兩元硬幣",
+                    "今天-5度": "今天負五度", "角度-30度": "角度負三十度", "向右-45度": "向右-四十五度"})
+
+    def test_signs_rooms_discounts_extensions_and_joined_counts(self):
+        self.check({"等於-3": "等於負三", "x 等於-3.5": "x 等於負三點五", "向左-45度": "向左-四十五度", "2科": "兩科",
+                    "205教室": "二零五教室", "共205個": "共兩百零五個", "85折": "八五折", "9折": "九折", "分機205": "分機二零五",
+                    "2、3題": "兩、三題", "第2、3題": "第二、三題", "2、3年級": "二、三年級", "2、3月": "二、三月"})
 
     def test_numbers_to_dial_are_said_digit_by_digit(self):
         """B4 review: 撥 110 came out as 一百一十 and 撥 1995 as 一千九百九十五 (the coach skills' help lines)."""
