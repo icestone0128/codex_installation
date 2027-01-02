@@ -1296,6 +1296,7 @@ tests/test_must_say_check.py
 tests/test_overlay_check.py
 tests/test_pexels_media.py
 tests/test_photo_push.py
+tests/test_rc_video_0102.py
 tests/test_record_html.py
 tests/test_reference_commands.py
 tests/test_spacing_check.py
@@ -1385,7 +1386,7 @@ name: video-creation-automation
 description: "從零開始做影片，或把口播做成直式短片、橫式講者長片時使用：選型、訪談、寫 SCRIPT.md 與 DESIGN.md、算圖、打包。"
 metadata:
   short-description: Create videos from scratch when no video exists
-  version: "1.14.0"
+  version: "1.14.1"
   last-updated: "2027-01-02"
 ---
 
@@ -1796,12 +1797,14 @@ Inside the draft folder, produce or prepare:
 - 研究或數據型的片：證據表「審閱」欄沒有空白、「要改」或「再查」的主張留在畫面或旁白裡（`references/research-evidence.md`）。
 - 畫面字的中英文間距（每一類都做；2027-01-02 起會擋）：畫面上與字幕給人看的字（字幕、字卡、標題、上架文字，以及字幕跟著走的旁白欄），
   中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 章」），全形標點旁不留。送進語音引擎的朗讀稿（另外存的那一份念稿）由 `voice-reply` 自己處理：這裡不檢查那一份，也不必為了念法把畫面與字幕上的空白拿掉。
-  - 先補再查：`SCRIPT.md` 寫完與算圖前各跑一次 `python3 scripts/spacing_check.py --project <專案資料夾> --fix`，它直接補技能產生的頁面與
-    `caption_groups.json`（只動文字節點與字串值）；講稿表格與字幕檔也是自己寫的就改用 `--fix-docs`，單一檔用 `--text <檔> --fix`。
+  - 先補再查：`SCRIPT.md` 寫完與算圖前各跑一次 `python3 scripts/spacing_check.py --project <專案資料夾> --fix`，它直接補有憑據是技能寫的檔
+    （`index.html`、`compositions/`、寫檔紀錄裡或帶 `data-composition-id` 的頁面、`caption_groups.json`；只動文字節點與字串值）；
+    其他位置的頁面（自己寫的疊層頁）、講稿表格與字幕檔也是自己寫的就改用 `--fix-docs`，單一檔用 `--text <檔> --fix`。
+    `planning/`、`sources/`、`references/` 這類放素材的資料夾不讀也不改（參考資料不是成片畫面），只印一行 `NOTE`。
     使用者給的原稿、歌詞、引文不自動改；分不清是誰寫的檔不要 `--fix`，列出來問。
   - 還有緊貼的就擋：`spacing_check.py`、`overlay_check.py`（`FAIL`）、`make_title_card.py`（要 `--fix-spacing` 或 `--allow-tight "<理由>"`）
     與下一條的 `must_say_check.py` 都回非零。逐條三選一：補上空白；照抄的原文在元素標 `data-spacing-ignore` 或 `data-verbatim`；
-    或寫理由放行——專案資料夾的 `spacing-allow.txt` 一行一條「原文或檔名 = 理由」，或 `--allow-tight "<原文或檔名>=<理由>"`（理由是空的不算）。
+    或寫理由放行——專案資料夾的 `spacing-allow.txt` 一行一條「原文或檔名 = 理由」，或 `--allow-tight "<原文或檔名>=<理由>"`（檔名照印出來的路徑寫，如 `out/f.srt`；理由至少 4 個字，`ok`、`TODO`、`同上` 這類不算；沒對到任何一處會印 `WARN`）。
     `3D`、`A4`、`1080p` 這類詞的內部不算；細節見 `spacing_check.py --help`。
 - 必講與禁出（每一類都做）：先跑 `python3 scripts/must_say_check.py <專案資料夾> --also <交付資料夾>`，
   它拿 `SCRIPT.md` 的兩張清單去搜旁白、字幕檔、疊層頁的可見文字與上架文字：`MISSING` 是「一定要講到的」沒找到，
@@ -1841,7 +1844,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/generated-film-
 | 剪輯軟體試接 | 使用者說成片後要自己在剪輯軟體再修 | 先問用哪一套，只交一兩鏡（10–15 秒）讓他匯入試一次，接得起來才生其餘的鏡：生成要花點數或時間，格式不合整批重來最貴 | `gotchas.md`〈成片後要自己在剪輯軟體接手〉 |
 | 聲音與畫面分軌留檔 | 每支片 | 各鏡下載或算出來的原檔、台詞或旁白、原聲、配樂各留一個檔，沒燒字幕的畫面也留一份；混音與燒字幕是最後兩步，做之前的檔不刪。改一軌不重生其他鏡 | `gotchas.md`〈修改回合〉「聲音與畫面分軌留檔」 |
 | 平台按鈕安全區 | 出直式片，而且後製另外加字、字卡或標誌 | 加上去的字與卡片放在安全區裡，位置數字與驗法照主版本；橫式片上 YouTube 時照 `long-video-styles.md`〈安全區與位置〉。工作流自己燒在下方的台詞字幕位置固定，分鏡時把要看清楚的東西排在字幕帶以上 | `short-video-styles.md`〈安全區與位置〉 |
-| 字幕關卡 | 另外交 SRT（上架包、給剪輯軟體） | `python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py" <SRT> --video <成片>` 結束碼 0 才交；字幕每改一次字就重跑。腳本產出之後手改過字的，加 `--raw <腳本原本產出的那一份>`。沒有原稿時只查結構、時間與排版（2027-01-01 用三句台詞的合成 SRT 實跑通過） | `video-processing-automation` 的 `subtitle_gate.py`（參數見它的 `--help`） |
+| 字幕關卡 | 另外交 SRT（上架包、給剪輯軟體） | `python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_gate.py" <SRT> --video <成片>` 結束碼 0 才交；字幕每改一次字就重跑。中文貼著英文或數字沒有半形空白也會擋（2027-01-02 起）：自己寫的字幕加 `--fix-spacing` 先補，照抄的原文加 `--allow-tight "<原文或 段N>=<理由>"`。腳本產出之後手改過字的，加 `--raw <腳本原本產出的那一份>`。沒有原稿時只查結構、時間與排版（2027-01-01 用三句台詞的合成 SRT 實跑通過） | `video-processing-automation` 的 `subtitle_gate.py`（參數見它的 `--help`） |
 | 第 0 格是縮圖 | 發到社群平台的片 | 第一鏡的第一格就是完整畫面，不是黑畫面、淡入到一半或轉場中；交片前抽第 0 格看一次 | `type-defaults.md` Type 04〈畫面〉「開場」 |
 | 聲音只量過、沒人聽過 | 每次交付 | 交付說明明講 Agent 沒有聽過成片，請使用者聽開頭、結尾與每個接點（列出秒數）；中文台詞另外請他聽念錯過的那幾句 | `SKILL.md` Verification |
 | 送雲端前看資料去向 | 第一次用某個雲端生成服務，或要上傳真人照片、錄音 | 請使用者自己到那個服務的帳號設定看一次：上傳的內容會不會保留、會不會拿去改進模型，能關的由他決定；Agent 不代改帳號設定。看到的結果寫進 `TOOL_EVALUATION.md` 那一列的備註 | `tool-integration-workflow/assets/integration-plan-template.md` 資料去向一欄 |
@@ -2103,7 +2106,7 @@ python-tools-python "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py"
 
 - `--zone` 照 `short-video-styles.md`〈安全區與位置〉選投放平台；明確不發佈的片用 `off`（只擋被畫面切掉的字）。橫式的片用 `--zone off`（要避開播放列時照 `long-video-styles.md`〈安全區與位置〉給範圍），`overlay_check.py` 再加 `--width 1920 --height 1080`，`record_html.py` 的寬高也對調。
 - 整頁擷取的片不給 `--base`、`--face-json`；`frame_check.py` 把 `png` 換成錄好的 `.mp4`。
-- `measure face` 的 `frames_with_face` 是 0、或臉認錯時，改用 `--keep-clear x,y,寬,高@起-訖` 手動框出臉或主體。它一格只記最大的一張臉，兩人同框時另一位也用 `--keep-clear` 框。
+- `measure face` 的 `frames_with_face` 是 0、或臉認錯時，改用 `--keep-clear x,y,寬,高@起-訖` 手動框出臉或主體。比半個畫面高的框只有單獨一格才會被當成認錯丟掉；連著兩格都認錯時分不出是不是很短的特寫（已知限制，2027-01-02），檢查照用那兩格並印「只連著兩格是近景…抽那兩格看」，看過是認錯就用這個旗標。它一格只記最大的一張臉，兩人同框時另一位也用 `--keep-clear` 框。
 - 以 2 停下是沒驗到，照訊息處理，不當成通過。
 
 臉以外的主體（書名、產品、白板、螢幕上的重點）：
@@ -4503,7 +4506,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 有指向性標註（圈、箭頭、框）的片：在每 2 秒一格的總覽圖上逐一確認每個標註出現的每一格都還指著目標；畫面有推近、捲動或換景別的時段另外抽那幾秒的頭、中、尾三格看。
 - 字幕這一關沒有程式擋：這一類的字幕多半做在疊層頁或 HyperFrames 合成裡，不經過 `video-processing-automation` 的兩支燒錄腳本，那邊的字幕關卡（`subtitle_gate.py`）接不到畫面上的字。
   要人工對的三項：畫面上的字和要交的 SRT 是同一份文字（改過 SRT 就重截或重算）；專有名詞確認表已由使用者確認（`review_subtitle_terms.py --check` 結束碼 0）；
-  另外交的 SRT 自己跑過 `subtitle_gate.py <SRT> --raw <切段後、改字前的 SRT> --video <剪好的片>` 且結束碼 0。用 `burn_subtitles_ffmpeg.py` 燒字幕的風格才會被那個關卡擋。
+  另外交的 SRT 自己跑過 `subtitle_gate.py <SRT> --raw <切段後、改字前的 SRT> --video <剪好的片> --fix-spacing` 且結束碼 0（`--fix-spacing` 先補中英文之間缺的半形空白，2027-01-02 起沒補會擋；照抄的原文用 `--allow-tight "<原文或 段N>=<理由>"`）。用 `burn_subtitles_ffmpeg.py` 燒字幕的風格才會被那個關卡擋。
 - 要同時交 16:9 與 9:16 時，先把一個比例修到定案，再做另一個；之後的修改兩個比例同步改。在直式想到的好做法（例如一次只亮一個重點），回頭也套到橫式。第二個比例沿用同一份 `SCRIPT.md` 與素材對應表，兩種版面都寫在同一份 `DESIGN.md`；候選畫面只補版面有變的幕。
 
 - 交片的最後一步：給成片的完整絕對路徑，並替使用者打開它（macOS `open "<路徑>"`；Windows 在 cmd 用 `start "" "<路徑>"`、在 PowerShell 用 `Start-Process "<路徑>"`；Linux 桌面用 `xdg-open "<路徑>"`）。非互動執行（排程、`claude -p`、`codex exec`、`agy -p`）、沒有桌面或指令失敗時不打開，只給路徑並說明沒有打開。打開的是通過 `SKILL.md` Verification 的那一個檔，不是中間產物。
@@ -7951,7 +7954,9 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py"
           列成 ERROR 並回 1（2027-01-02 起會擋交付，之前只提醒；--json 在 spacing 欄，放行的在 spacing_allowed 欄）。
           這裡不改任何檔：技能自己寫的用 spacing_check.py --text <檔> --fix 補上；照抄的原文在頁面元素標 data-spacing-ignore／
           data-verbatim，或在專案資料夾的 spacing-allow.txt 寫「原文或檔名 = 理由」（理由是空的不算），或這裡加
-          --allow-tight "<原文或檔名>=<理由>"。沒有清單（SKIP）時這一項照樣做。
+          --allow-tight "<原文或檔名>=<理由>"。檔名照這裡印出來的寫（out/f.srt、out/f.srt:3；在專案資料夾裡的是相對路徑，
+          --also 給的在專案外就是給的那個寫法），沒對到任何一處的放行會印 WARN。專案裡 planning/、sources/、references/
+          這類放素材的資料夾不看（參考資料不是成片畫面，規則見 spacing_check.py --help）。沒有清單（SKIP）時這一項照樣做。
   不搜    node_modules、.git、_prev 與點開頭的資料夾；專案裡 SCRIPT.md 以外的 .md（DESIGN.md 的「不要清單」會照抄禁出項目）；
           寫在 <script> 字串裡的字幕（那種片要有 .srt 才對得到）。
 
@@ -7962,6 +7967,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/must_say_check.py"
   兩段之間隔超過 2 秒（上一段的結束到下一段的開始；中間沒有字的段不算）就不接：隔很久的兩句話不是連著念的。
   字幕檔照格式讀：序號行是「緊接在時間行前面的那一行數字」，整段只有數字的字幕（「12」）是字；時間行、WEBVTT、NOTE 區塊
   與 VTT 的段名不是字；<i>、<c.x>、<v 名字>、{\an8} 這類標記與行首的「- 」先拿掉再比（「免<i>費</i>」也找得到）。
+  跨段接合另外再試一次拿掉行首說話者（「小明：」「>>」）與旁註（[音樂]、(笑)、♪）的讀法：「小明：今天免」接「小明：費入場」
+  也報；這種讀法只用在跨段，說話者的名字與旁註本身照舊搜得到。
   中文數字和阿拉伯數字不互換（「六月」對不到「6 月」）。
 
 印什麼：
@@ -8008,6 +8015,8 @@ TIMING = re.compile(r"^\s*(\d+|(\d+:)?\d+:\d+[.,]\d+\s*-->.*|WEBVTT.*)\s*$")    
 CUE_TIME = re.compile(r"^\s*((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)")
 CUE_MARKUP = re.compile(r"<[^<>\n]*>|\{\\[^{}\n]*\}")       # <i>、<c.yellow>、<v 名字>、{\an8}
 CUE_DASH = re.compile(r"^\s*[-–—]\s+")                       # 對話字幕行首的「- 」
+CUE_ASIDE = re.compile(r"[\[(（【〔][^\[\]()（）【】〔〕\n]{1,12}[\])）】〕]|[♪♫♬]+")      # [音樂]、(笑)、（掌聲）、♪：不是念出來的字
+CUE_SPEAKER = re.compile(r"^\s*(?:>{2,}\s*)?(?:[^\s：:，。！？、,.!?「」]{1,10}[：:]\s*)?")  # 行首的「>>」與「小明：」
 JOIN_GAP = 2.0                     # 兩段字幕隔不超過這麼多秒才算連著念
 NOTHING = re.compile(r"(無|沒有|none|n/?a|[-—–]+)", re.I)      # 別的寫法那一格整格就是這個：沒有別的寫法
 ALIASES = re.compile(r"[、，,／/；;]")
@@ -8156,6 +8165,7 @@ class Haystack:
     def __init__(self, label: str, rows: list[tuple[int, str]], cues: bool = False, joins: set[int] | None = None):
         self.label, chars, where, last = label, [], [], None
         self.cues = cues                     # 字幕檔：不能出現的字另外跨連著的幾段再找一次
+        self.bare: Haystack | None = None    # 同一個字幕檔拿掉說話者前綴與旁註之後的字：只給跨段接合用
         self.joins: set[int] = set()         # self.text 裡哪幾個斷點的前後兩段是連著念的（joins 給的是斷點那一列的行號；None：每個都算）
         for number, line in rows:
             flat = squeeze(line or "")
@@ -8197,7 +8207,11 @@ class Haystack:
                 chain = []
             chain.append((at, part))
             at += len(part) + 1
-        return found + self._across(flat, chain)
+        found += self._across(flat, chain)
+        if self.bare is not None:                   # 說話者前綴、[音樂] 這類旁註擋在兩段中間時，拿掉再接一次
+            known = {(line, over) for line, _, over in found}
+            found += [hit for hit in self.bare.split_hits(needle) if (hit[0], hit[2]) not in known]
+        return found
 
     def _across(self, flat: str, chain: list[tuple[int, str]]) -> list[tuple[int, str, int]]:
         if len(chain) < 2:
@@ -8225,8 +8239,10 @@ def cue_seconds(stamp: str) -> float:
     return sum(value * 60 ** power for power, value in enumerate(reversed(parts)))
 
 
-def cue_rows(text: str) -> tuple[list[tuple[int, str | None]], set[int]] | None:
+def cue_rows(text: str, bare: bool = False) -> tuple[list[tuple[int, str | None]], set[int]] | None:
     """.srt／.vtt 照格式讀：([(行號, 字或 None)], 連著念的斷點〔那一個 None 的行號〕)；一段時間都讀不出來回 None。
+    bare：再拿掉不是念出來的字——行首的說話者（「小明：」「>>」）與 [音樂]、(笑)、♪ 這類旁註；只給跨段接合用
+    （「小明：今天免」「小明：費入場」聽起來是「免費」），一般的搜尋照舊讀全部的字。
     序號行是緊接在時間行前面的那一行數字（VTT 的段名是時間行前面、再前面是空行的那一行），所以整段只有數字的字幕是字。
     每一段的字先拿掉標記與行首的「- 」；沒有字的段（空的、只有標記或符號）不留，前後兩段照時間差決定接不接。"""
     lines = [line.rstrip("\r") for line in text.split("\n")]
@@ -8242,6 +8258,8 @@ def cue_rows(text: str) -> tuple[list[tuple[int, str | None]], set[int]] | None:
         words, k = [], n + 1
         while k < len(lines) and lines[k].strip() and k not in times and k not in heads:
             plain = CUE_DASH.sub("", CUE_MARKUP.sub("", lines[k]))
+            if bare:
+                plain = CUE_SPEAKER.sub("", CUE_ASIDE.sub("", plain), count=1)
             if squeeze(plain):
                 words.append((k + 1, plain))
             k += 1
@@ -8280,6 +8298,9 @@ def haystacks(script: Path, lines: list[str], span: tuple[int, int], root: Path,
         parsed = cue_rows(text) if cues else None
         if parsed:
             stacks.append(Haystack(label, parsed[0], cues=True, joins=parsed[1]))
+            spoken = cue_rows(text, bare=True)
+            if spoken and spoken[0] != parsed[0]:
+                stacks[-1].bare = Haystack(label, spoken[0], cues=True, joins=spoken[1])
             continue
         rows = [(number, line) for number, line in enumerate(text.split("\n"), 1) if not (cues and TIMING.match(line))]
         stacks.append(Haystack(label, rows, cues=cues))
@@ -8313,28 +8334,43 @@ def check(script: Path, root: Path, also: list[Path]) -> dict:
     return out
 
 
+def printed(root: Path, path: Path) -> str:
+    """一個檔或資料夾印出來的名字：在專案資料夾裡的用相對路徑（out/f.srt），不在的照給的寫法。放行要寫的就是這個名字。"""
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def spacing(root: Path, also: list[Path], allow=()) -> tuple[list[dict], list[dict], list[str]]:
     """同一批會跟著片子出去的字裡，中文貼著英文或數字、中間沒有半形空白的地方（spacing_check.py）：
-    (還留著的〔會擋〕, 寫了理由放行的, 放行寫法有問題的說明)。專案資料夾的 spacing-allow.txt 與 allow 對每一批都算。"""
+    (還留著的〔會擋〕, 寫了理由放行的, 放行寫法有問題或沒對到任何一處的說明)。專案資料夾的 spacing-allow.txt 與 allow
+    對每一批都算。每個檔只有一個名字，就是印出來的那個（printed()）：放行寫那個名字才對得到。2027-01-02 以前交付資料夾
+    在專案裡時同一個檔有兩個名字，照印出來的路徑放行不了，同一行同時印 ALLOW 和 ERROR。"""
     own, wrong = spacing_check.read_allow(root)
     entries = list(allow) + own
-    first = spacing_check.check(root, allow=allow)
-    rows, passed = list(first.rows), list(first.passed)
+    seen, rows, passed, used, names = set(), [], [], set(), []
+
+    def take(found, real) -> None:
+        used.update(found.used)
+        names.extend(found.names + found.unread)
+        for kind, into in ((found.rows, rows), (found.passed, passed)):
+            for row in kind:                           # 交付資料夾就在專案裡時，同一個檔的同一處只算一次
+                key = (kind is found.rows, str(real(row).resolve()), row["line"], row["text"])
+                if key not in seen:
+                    seen.add(key)
+                    into.append(row)
+
+    take(spacing_check.check(root, allow=allow), lambda row: root / row["file"])
     for extra in also:
+        name = printed(root, extra)
         if extra.is_dir():
-            found = spacing_check.check(extra, whole_docs=True, allow=entries)
+            prefix = "" if name == "." else name.rstrip("/") + "/"
+            take(spacing_check.check(extra, whole_docs=True, allow=entries, prefix=prefix), lambda row: extra / row["file"][len(prefix):])
         else:
-            found = spacing_check.check(None, [extra], allow=entries)
-        label = (lambda row: str(extra / row["file"])) if extra.is_dir() else (lambda row: str(extra))
-        rows += [dict(row, file=label(row)) for row in found.rows]
-        passed += [dict(row, file=label(row)) for row in found.passed]
-    seen, out = set(), []
-    for row in rows:                                   # 交付資料夾就在專案裡時，同一個檔只報一次
-        key = (str((root / row["file"]).resolve()), row["line"], row["text"])
-        if key not in seen:
-            seen.add(key)
-            out.append(row)
-    return out, passed, wrong
+            take(spacing_check.check(None, [(extra, name)], allow=entries), lambda row: extra)
+    unused = [spacing_check.unused_line(key, names) for key, _ in entries if key not in used]
+    return rows, passed, wrong + unused
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -8363,7 +8399,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.json:
         for row in told["spacing_allowed"]:
             print(f"ALLOW {row['file']}{':' + str(row['line']) if row.get('line') else ''} 「{row['text']}」照原樣：{row['why']}")
-        for line in wrong + more_wrong:
+        for line in list(dict.fromkeys(wrong + more_wrong)):
             print(f"WARN  {line}")
         for line in spacing_check.block_lines(told["spacing"]):
             print(line)
@@ -8538,6 +8574,8 @@ STEADY_LONG = 600                  # 停住之後還有東西在改畫面時，�
 QUIET, PATIENCE = 100, 5000        # 載入後先靜置幾毫秒；載入時排的計時器最多等幾毫秒
 DRAW_WAIT = 8000                   # draw(t) 自己等東西時，最多等它幾毫秒
 # 找到的「臉」比半個畫面高：單獨一格才當成認錯。前一格或後一格也是近景（臉高超過 CLOSE_FACE）就是真的大特寫，照用，額頭規則照算。
+# 已知限制（2027-01-02）：連著兩格都認錯的大框，和一個只有兩格長的特寫鏡頭，從框分不出來。照用（寧可多擋一次，也不放掉真的臉），
+# 並在說明裡提醒抽那兩格看；確定是認錯就用 --keep-clear 手動給範圍。
 # 2027-01-02 前是一律丟掉：CLOSE_FACE 的實測樣本自己就有 0.52 的格子，臉高超過一半的片整支「沒有可用的臉」、只列在沒檢查，
 # 最近的近景反而不擋（審核 M5）。比 ABSURD_FACE 還高的框（幾乎整個畫面）不管前後都不用。frame_check.py 經 load_faces() 共用這一段。
 WRONG_FACE, ABSURD_FACE = 0.5, 0.9
@@ -9416,18 +9454,34 @@ def load_faces(path: Path, width: int, height: int):
         raise Stop(f"讀不懂 --face-json（要 measure face 的輸出）：{path}（{error}）")
     gap = (end - start) / max(1, sampled - 1)
     boxes.sort(key=lambda item: item[0])
-    good, big = [], 0
+    good, big, brief = [], 0, 0
+
+    def close_run(n: int) -> int:
+        """第 n 格連同前後，連著幾格都是近景（臉高超過 CLOSE_FACE、時間相鄰）。"""
+        count = 1
+        for step in (-1, 1):
+            k = n
+            while (0 <= k + step < len(boxes) and abs(boxes[k + step][0] - boxes[k][0]) <= gap * 1.6 + 0.05
+                   and CLOSE_FACE < boxes[k + step][1][3] <= ABSURD_FACE):
+                k += step
+                count += 1
+        return count
+
     for n, (t, b) in enumerate(boxes):
         if b[3] > WRONG_FACE:
             beside = [boxes[k] for k in (n - 1, n + 1) if 0 <= k < len(boxes) and abs(boxes[k][0] - t) <= gap * 1.6 + 0.05]
             if b[3] > ABSURD_FACE or not any(CLOSE_FACE < other[3] <= ABSURD_FACE for _, other in beside):
                 continue                        # 突兀的一格：認錯
             big += 1
+            brief += 1 if close_run(n) <= 2 else 0
         good.append((t, b))
     dropped = len(boxes) - len(good)
     note = f"臉：{sampled} 格裡找到 {len(good)} 格"
     if big:
         note += f"，其中 {big} 格的臉比半個畫面高、前後格也是近景，當成大特寫照用"
+    if brief:                                   # 連著兩格認錯和一個很短的特寫鏡頭，從框看不出差別：照用（寧可多擋），但要人看一眼
+        note += (f"（{brief} 格只連著兩格是近景：可能是很短的特寫，也可能連著認錯，抽那兩格看；"
+                 "是認錯就改用 --keep-clear 手動給範圍）")
     if dropped:
         note += f"，另有 {dropped} 格的框比半個畫面高而且前後格不是近景（或幾乎佔滿畫面），當成認錯不用"
     if not good:
@@ -9442,7 +9496,7 @@ def load_faces(path: Path, width: int, height: int):
         x, y, w, h = near[1]
         return [(x * width, y * height, (x + w) * width, (y + h) * height)]
 
-    return faces, note, gap > 1.05
+    return faces, note, gap > 1.05 or bool(brief)
 
 
 # ---------- HyperFrames check 的 JSON ----------
@@ -11018,22 +11072,39 @@ and lists every place where a Chinese character touches a Latin letter or a digi
     python3 spacing_check.py --project <film folder> [--fix | --fix-docs] [--allow-tight "<where>=<why>"] [--json]
     python3 spacing_check.py --text <file> [--text <another>] [--fix]      # .md .txt .srt .vtt .html .json
 
---project reads, below the folder (not in node_modules, .git, _prev, renders, dist or dot folders, and not
-the copies keep_edits put aside): every .html page, every .srt / .vtt, caption_groups.json (one clause at a
-time: the caption track puts a gap between clauses), and in SCRIPT.md / STORYBOARD.md the table columns
-whose heading says narration or words on screen (旁白 口白 台詞 講稿 字幕 畫面文字 字卡 標題). .js files are
-not read: mode B keeps the lyric or narration lines there, and those are the person's own words.
---text reads whole files (a title, a description, the words of a cover or a chapter list).
+--project reads what reaches the film or goes out with it, below the folder (not in node_modules, .git, _prev,
+renders, dist or dot folders, and not the copies keep_edits put aside): the .html pages, every .srt / .vtt,
+caption_groups.json (one clause at a time: the caption track puts a gap between clauses), and in SCRIPT.md /
+STORYBOARD.md the table columns whose heading says narration or words on screen (旁白 口白 台詞 講稿 字幕 畫面文字
+字卡 標題). .js files are not read: mode B keeps the lyric or narration lines there, and those are the person's own
+words. Source material is not the film and is not read: the .html / .srt / .vtt below planning/ sources/ source/
+references/ reference/ refs/ research/ snapshots/ docs/ notes/ inbox/, and a page below assets/, unless a skill made
+the file (see --fix) or a page of the film mounts it (data-composition-src, <iframe src>). One NOTE names what was
+left unread; a saved article blocks no delivery. Check one of them anyway with --text.
+--text reads whole files (a title, a description, the words of a cover or a chapter list). Of a .json file it
+reads the strings under these keys only: text caption title subtitle dialogue heading label narration line (a path
+or an id under another key is not words on screen); a NOTE says so when another key holds a place.
 
 What counts. A Chinese character (the unified ideographs with their extensions, 々 and 〇) right beside a
 Latin letter, a digit or a superscript / subscript digit, in either order. Also beside either end of a URL, a path
-(./a/b, ~/a, /a/b), a command flag (--strict) and a colour code (#ff0000), whatever character that end is:
-「加--strict後」 is 「加 --strict 後」. Those are words like any other, so only their inside is left alone;
+(./a/b, ~/a, /a/b), a command flag (--strict, -v, -O2, -rf) and a colour code (#ff0000), whatever character that
+end is: 「加--strict後」 is 「加 --strict 後」. One dash makes a flag only with one letter (and digits) or two or three
+small letters behind it; before a longer word it is a hyphen (「中文-English的」 is 「中文-English 的」, not
+「中文 -English 的」), so a long one-dash flag (-preset) goes in `code`. Those are words like any other, so only their inside is left alone;
 Node.js的, README.md的, 2026/12/31截止 and 原價$100現在 are all reported. Letters and digits inside one word
 (3D, MP4, 1080p) are not a boundary at all. Kana, Hangul, Greek and full-width letters are not looked at.
 
+A URL or a path is one word whatever is inside it, Chinese too: https://example.com/課程/第3章?x=1, ~/文件/第3章/a.txt,
+../素材/第3週/, /srv/a/第3章/b and, without a leading mark, what ends in a file ending or a slash (assets/第3章/bg.png,
+docs/第3章.md). Nothing inside is reported and --fix puts no space there (until 2027-01-02 the word ended at the first
+Chinese character, and --fix broke the link). Chinese right behind an English name or a file ending is the sentence
+going on (「~/Desktop看」, 「docs/第3章.md的說明」), and so is Chinese behind a slash that begins with 的 了 是 在 和 ...
+and holds no letter or digit (「example.com/a/的設定」); any other Chinese there reads as a name, so leave a space
+behind a link that ends in one, and 「AI/ML工具」 and 「2026/12/31截止」 are words with a slash, reported as before.
+
 Never reported: what stands inside `inline code`, $math$ (no Chinese inside: 「$100…$50」 is two prices),
-\\(math\\), {{placeholders}} and #hashtags, and the two ends of those; in HTML <script>, <style>, <code>, <pre>,
+\\(math\\), {{placeholders}}, [[wiki links]], the target of a Markdown link or picture (`](...)`), #hashtags and
+@handles, and the two ends of those; in HTML <script>, <style>, <code>, <pre>,
 <kbd>, <samp>, <var>, <math>, <rt>, <title>, elements whose class says katex / mathjax / code (a class name of
 its own: `code`, `code-block`, `inline-code`; not `qr-code-caption`), elements with the `hidden` attribute, and
 any element carrying `data-spacing-ignore` or `data-verbatim` (put it on words copied as given: a quotation, a
@@ -11047,20 +11118,28 @@ elements later.
 
 --fix puts the missing space in, and nothing else: one half-width space at each place it would report. In
 HTML only text nodes change (no tag, no attribute), in JSON only string values under the keys it reads (the
-file stays valid JSON), every other byte stays as it was. With --project it changes what a skill generates:
-the .html pages and caption_groups.json. --fix-docs also changes the script tables (the columns it reads) and
-the .srt / .vtt files of the project: use it only when the skill wrote them. With --text it changes the files
-named. Never changed: what is exempt above, what is let through below, .js files, links and read-only files.
+file stays valid JSON), every other byte stays as it was. With --project it changes what a skill made, and that
+takes evidence, not an ending: caption_groups.json, <project>/index.html, the pages below <project>/compositions/,
+a page keep_edits' record (.generated.json) lists, a page that carries data-composition-id; and with each of those
+pages its copy in .hyperframes/pre-theme/ (theme.py makes the page again from it). Any other page that is read is
+listed and blocks, and is not changed (a NOTE says why): it may be the person's. --fix-docs also changes the script
+tables (the columns it reads) and the .srt / .vtt files of the project: use it only when the skill wrote them. With
+--text it changes the files named. Never changed: what is exempt above, what is let through below, source material,
+.js files, links and read-only files.
 Words the person supplied (a script as given, lyrics, a quotation, the text sent to a speech engine) are not
 to be fixed this way: leave them out of --fix and let them through with a reason.
 
 It blocks: exit 1 when a place is left that was neither fixed nor let through (0 with --warn-only), 2 when
-nothing could be read. Three ways out, place by place: put the space in (--fix, or by hand); mark the element
+nothing could be read. A file it should read and cannot (not UTF-8) is a place left too: not checked is not passed.
+Three ways out, place by place: put the space in (--fix, or by hand); mark the element
 data-spacing-ignore / data-verbatim; or let it through with a reason:
     --allow-tight "<where>=<why>"       (repeatable)
     <project>/spacing-allow.txt          one `<where> = <why>` a line, # for a comment
 <where> is the words as they stand (「Node.js的框架」: every place inside those words, in any file), a file
-(`SCRIPT.md`, a whole file of words as given) or `file:line`. An entry without a reason lets nothing through.
+(`SCRIPT.md`, a whole file of words as given) or `file:line`. A file is named by the path this check prints
+(`sub/index.html`; `index.html` is the one at the top only). A reason says why: four letters or characters at the
+least, not `ok`, `TODO`, `n/a`, `同上`. An entry without one lets nothing through, and neither does one that matches
+nothing or a spacing-allow.txt that is not UTF-8: each is said in a WARN line.
 
 Who calls it: code-animation-video's explainer_build.py build (fixes, then checks, at its end) and hf_gate.py
 (fixes, then checks, before every render); video-creation-automation's must_say_check.py (with the delivery
@@ -11088,23 +11167,55 @@ LATIN = "A-Za-z0-9\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u00b2\u00b3\u00b9\u207
 MASK, EDGE = "\ue001", "\ue002"       # where something exempt was; the first and last character of a URL, path, flag or colour
 HAS_CJK = re.compile(f"[{CJK}]")
 MISSING = re.compile(f"(?=[{CJK}][{LATIN}{EDGE}]|[{LATIN}{EDGE}][{CJK}])")
+SEG = f"A-Za-z0-9_.@{CJK}-"            # what a folder or file name is made of here (Chinese included)
 SPANS = re.compile(
     r"(?P<hide>`[^`\n]*`"                                                       # inline code
     rf"|\$[^$\n{CJK}]+\$"                                                       # $math$: no Chinese inside
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
-    r"|\{\{[^{}\n]*\}\})"                                                       # {{placeholder}}
-    r"|(?P<unit>(?:https?://|www\.)[!#-&(-;=?-~]+"                              # URL
-    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"  # path
-    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*"                             # command flag
+    r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
+    r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
+    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
+    rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
+    rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
+    rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
+    r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])#\w+)")                                                # hashtag
+    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
+EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
+FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
+
+
+def _name_end(s: str) -> int:
+    """Where a URL or path that was matched with Chinese allowed really ends. Chinese belongs to it as the name of a
+    folder or a file (/課程/第3章, 第3章.md); behind an English name it is the sentence going on (~/Desktop看,
+    example.com的, a.txt看), and so is what follows a file ending (docs/第3章.md的說明)."""
+    start = max(s.rfind(c) for c in "/?=&#") + 1
+    last = s[start:]
+    if not HAS_CJK.search(last):
+        return len(s)
+    ends = [m.end() for m in EXT_END.finditer(last)]
+    if ends:
+        return start + ends[-1]
+    if HAS_CJK.match(last):                       # a name in Chinese (/課程), unless it begins like the sentence going on (/a/的設定)
+        return start if last[0] in GOES_ON and not re.search("[A-Za-z0-9]", last) else len(s)
+    return start + HAS_CJK.search(last).start()
 
 
 def _masked(text: str) -> str:
     """`text` with what is exempt masked, the same length: every regular expression here runs in linear time."""
     def put(m):
-        s = m.group(0)
-        return (EDGE + s[1:-1] + EDGE if len(s) > 1 else EDGE) if m.lastgroup == "unit" else MASK * len(s)
+        s, kind = m.group(0), m.lastgroup
+        if kind in ("hide", "tag"):
+            return MASK * len(s)
+        rest = ""
+        if kind in ("loose", "rel"):
+            end = _name_end(s)
+            if kind == "rel" and not FILE_END.search(s[max(0, end - 7):end]):
+                return s                          # AI/ML工具, 2026/12/31截止: words with a slash, not a path
+            s, rest = s[:end], s[end:]
+        return (EDGE + MASK * (len(s) - 2) + EDGE if len(s) > 1 else EDGE) + rest
     return SPANS.sub(put, text)
 
 
@@ -11135,11 +11246,23 @@ INLINE = {"span", "b", "i", "em", "strong", "a", "small", "sub", "sup", "mark", 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 IMPLIED = {"li", "p", "dt", "dd", "tr", "td", "th", "option"}    # a new one ends the one before it that was never closed
 SKIP_FOLDERS = {"node_modules", "_prev", "renders", "dist", "checks", "__pycache__"}
+# where a person keeps what the film was made from (articles, transcripts, saved pages): never the film's own words
+MATERIAL_FOLDERS = frozenset({"planning", "sources", "source", "references", "reference", "refs", "research", "snapshots",
+                              "docs", "notes", "inbox"})
+ASSETS = "assets"                     # pictures, sound, fonts: a page in there is the film's only when a film page mounts it
+PAGE_ROOT, PAGE_FOLDER = "index.html", "compositions"      # where the skills write the pages of a film
+MADE_MARK = re.compile(r"\bdata-composition-id\s*=", re.I)  # what every page the skills generate carries
+MOUNTS = re.compile(r"""(?:data-composition-src|\bsrc)\s*=\s*["']([^"'#?]+\.html?)(?:[#?][^"']*)?["']""", re.I)
+RECORD = ".generated.json"            # keep_edits.py: the files a script here wrote, by name
+ORIGINALS = (".hyperframes", "pre-theme")                  # theme.py starts every run from the copies in here
+NO_REASON = frozenset("ok okay todo tbd tba na none null nil fixme wip test temp why reason because yes same ditto "
+                      "同上 如上 同前 略 無 沒有 待補 待定 待填 理由 原因 不知道 測試 隨便".split())
+REASON_LETTERS, REASON_KINDS = 4, 3   # keep_edits.reason_problem's numbers
 KEPT_NAME = re.compile(r"\.(?:before|kept|keep)-\d")
 DOCS = ("SCRIPT.md", "STORYBOARD.md")
 MADE = ("caption_groups.json",)       # with the .html pages: what a skill generates, and --fix may change in a project
 SHOWN_COLUMNS = re.compile(r"旁白|口白|台詞|臺詞|講稿|字幕|畫面文字|字卡|標題|narration|voice|caption|on-?screen", re.I)
-JSON_KEYS = {"text", "caption", "title", "subtitle", "dialogue", "heading", "label", "narration", "line"}
+JSON_KEYS = {"text", "caption", "title", "subtitle", "dialogue", "heading", "label", "narration", "line"}   # in --help too
 JSON_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"]+')
 JSON_UNIT = re.compile(r"\\u[0-9a-fA-F]{4}|\\.|[^\\]", re.S)
 JSON_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f"}
@@ -11166,8 +11289,10 @@ class Allow:
         self.used: set[str] = set()
 
     def place(self, file: str, line: int) -> tuple[str, str] | None:
+        """The entry that names this file, or this line of it, by the path the check prints (`sub/index.html`): a bare
+        file name is the file of that name at the top only. Until 2027-01-02 `index.html` also let `sub/index.html` through."""
         for key, why in self.entries:
-            if key in (file, f"{file}:{line}") or (file and key in (Path(file).name, f"{Path(file).name}:{line}")):
+            if file and same_place(key) in (file, f"{file}:{line}"):
                 return key, why
         return None
 
@@ -11182,9 +11307,24 @@ class Allow:
         return out
 
 
+def same_place(key: str) -> str:
+    """A <where> as a path is printed: forward slashes, no leading ./"""
+    key = key.replace("\\", "/")
+    while key.startswith("./"):
+        key = key[2:]
+    return key
+
+
 def reason_problem(why: str) -> str | None:
-    """None when `why` is a reason: at least two letters or characters (punctuation, digits and spaces do not count)."""
-    return None if sum(1 for c in why if c.isalpha()) >= 2 else "沒有寫理由"
+    """None when `why` is a reason, else what is wrong with it. A reason has at least 4 letters or characters (digits,
+    punctuation and spaces do not count), 3 of them different, and is not a word that only holds the place
+    (ok, TODO, n/a, 同上 ...): it says why these words stay as they are."""
+    letters = [c for c in str(why or "") if c.isalpha()]
+    if not letters:
+        return "沒有寫理由"
+    if "".join(letters).lower() in NO_REASON or len(letters) < REASON_LETTERS or len(set(letters)) < REASON_KINDS:
+        return f"理由「{str(why).strip()}」太短或只是佔位的字（ok、TODO、n/a、同上這類不算；至少 {REASON_LETTERS} 個字，說明為什麼照原樣）"
+    return None
 
 
 def parse_allow(lines, source: str = "") -> tuple[list[tuple[str, str]], list[str]]:
@@ -11198,8 +11338,11 @@ def parse_allow(lines, source: str = "") -> tuple[list[tuple[str, str]], list[st
         key, why = key.strip(), why.strip()
         if not mark or not key:
             bad.append(f"{source}「{line}」不是「位置=理由」的寫法，不算放行")
+        elif key.endswith("="):
+            bad.append(f"{source}「{line}」有連著的 =：位置和理由之間只寫一個 =（最後一個 = 後面才是理由），不算放行")
         elif reason_problem(why):
-            bad.append(f"{source}「{key}」的放行沒有寫理由（= 後面要說明為什麼照原樣），不算放行")
+            bad.append(f"{source}「{key}」的放行" + ("沒有寫理由（= 後面要說明為什麼照原樣）" if reason_problem(why) == "沒有寫理由"
+                                                else "：" + reason_problem(why)) + "，不算放行")
         else:
             good.append((key, why))
     return good, bad
@@ -11207,11 +11350,26 @@ def parse_allow(lines, source: str = "") -> tuple[list[tuple[str, str]], list[st
 
 def read_allow(folder: Path) -> tuple[list[tuple[str, str]], list[str]]:
     """The entries of <folder>/spacing-allow.txt, and what was wrong with it. No file: nothing of either."""
-    try:
-        text = (Path(folder) / ALLOW_FILE).read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError):
+    path = Path(folder) / ALLOW_FILE
+    if not path.is_file():
         return [], []
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeError:
+        return [], [f"{ALLOW_FILE} 不是 UTF-8，讀不了：裡面寫的放行這次都不算（存成 UTF-8 再跑）"]
+    except OSError as error:
+        return [], [f"{ALLOW_FILE} 打不開（{error.strerror or error}）：裡面寫的放行這次都不算"]
     return parse_allow(text.splitlines(), f"{ALLOW_FILE}：")
+
+
+def unused_line(key: str, names=()) -> str:
+    """What to say about an entry that let nothing through. `names`: the files that were read, as they are printed."""
+    place = same_place(key).rpartition(":")
+    name = place[0] if place[1] and place[2].isdigit() else same_place(key)
+    meant = sorted({n for n in names if n != name and Path(n).name == Path(name).name and "/" in n})
+    hint = f"；檔名要寫印出來的位置：{'、'.join(meant[:3])}" if meant and name else ""
+    more = "；這一行有不只一個 =，最後一個 = 後面才算理由" if "=" in key else ""
+    return f"放行「{key}」沒有對到任何一處（字改過了，或位置寫錯{hint}{more}）"
 
 
 def rows_of(text: str, file: str, line: int, check: str | None = None, ends=None, allow: Allow | None = None) -> list[dict]:
@@ -11423,7 +11581,7 @@ def markdown_runs(text: str, columns_only: bool = False):
     """A Markdown file line by line. `columns_only`: only the table cells under a heading that names narration or words on screen."""
     hidden = [m.span() for m in FENCE.finditer(text)]
     hidden += [m.span() for m in re.finditer(r"<!--.*?-->", _blank(text, hidden), flags=re.S)]
-    hidden += [(m.start() + 1, m.end()) for m in re.finditer(r"\]\([^)\n]*\)", text)]
+    hidden += [(m.start() + 1, m.end()) for m in re.finditer(r"\]\([^()\n]*\)", text)]
     check = _blank(text, sorted(hidden))
     columns = None
     for number, at, line in _lines(text):
@@ -11609,27 +11767,114 @@ def fix_file(path: Path, name: str, columns_only: bool = False, allow: Allow | N
     return count, ""
 
 
-def project_files(project: Path, whole_docs: bool = False) -> list[tuple[Path, bool]]:
-    """[(file, read only the shown columns)] of a film folder, in a fixed order. `whole_docs`: a delivery folder, whose
-    .md and .txt files (a title, a description, a chapter list) go out as they are and are read whole."""
-    found = []
+def _walk(project: Path):
+    """(file, its parts below the folder) of everything under a film folder that is neither hidden nor put aside."""
     for here, folders, files in os.walk(project):
         folders[:] = sorted(f for f in folders if not f.startswith(".") and f not in SKIP_FOLDERS)
         for name in sorted(files):
-            if name.startswith(".") or KEPT_NAME.search(name) or name == ALLOW_FILE:
-                continue
-            path = Path(here) / name
-            if name.lower().endswith((".html", ".htm", ".srt", ".vtt")) or name == "caption_groups.json":
-                found.append((path, False))
-            elif whole_docs and name.lower().endswith((".md", ".txt")):
-                found.append((path, False))
-            elif name in DOCS and Path(here) == project:
-                found.append((path, True))
-    return found
+            if not (name.startswith(".") or KEPT_NAME.search(name) or name == ALLOW_FILE):
+                yield Path(here) / name, (Path(here) / name).relative_to(project).parts
 
 
-def made_by_a_skill(path: Path) -> bool:
-    return path.suffix.lower() in (".html", ".htm") or path.name in MADE
+def _recorded(folder: Path) -> frozenset:
+    """The names keep_edits.py's record of a folder lists: what a script of a skill wrote there."""
+    try:
+        return frozenset(json.loads((folder / RECORD).read_text(encoding="utf-8"))["files"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return frozenset()
+
+
+def made_by_a_skill(path: Path, project: Path | None = None) -> bool:
+    """Did a skill write this file, so that --fix may put spaces into it? Only on evidence, never by its ending alone:
+
+      caption_groups.json                      (outside the folders of source material)
+      <project>/index.html, <project>/compositions/**/*.html      where the skills write the pages of a film
+      a page keep_edits.py's record (.generated.json, in its own folder or the project's) lists by name
+      a page that carries `data-composition-id`: every page the skills generate for HyperFrames does
+
+    Any other .html is the person's until shown otherwise: an article saved for reading, a snapshot, a page from
+    somewhere else. Until 2027-01-02 every .html below the project counted, and a saved article was rewritten."""
+    path = Path(path)
+    parts = path.relative_to(project).parts if project is not None else (path.name,)
+    if path.name in MADE:
+        return not _material(parts)
+    if path.suffix.lower() not in (".html", ".htm"):
+        return False
+    if project is not None and (parts == (PAGE_ROOT,) or parts[0] == PAGE_FOLDER):
+        return True
+    if path.name in _recorded(path.parent) or (project is not None and "/".join(parts) in _recorded(project)):
+        return True
+    return bool(MADE_MARK.search(read(path) or ""))
+
+
+def _material(parts) -> bool:
+    return any(part.lower() in MATERIAL_FOLDERS for part in parts[:-1])
+
+
+def sorted_files(project: Path, whole_docs: bool = False) -> tuple[list[tuple[Path, bool, bool]], list[str]]:
+    """([(file, read only the shown columns, a skill made it)], [files left unread: source material]) of a film folder.
+
+    Read: what reaches the film or goes out with it. The pages a skill made (made_by_a_skill), any other page outside
+    the folders of source material (MATERIAL_FOLDERS, and assets/), a page in one of those that a page of the film
+    mounts (data-composition-src, <iframe src>), every .srt / .vtt outside MATERIAL_FOLDERS, caption_groups.json and
+    the script tables at the top. Left unread, and named: the .html / .srt / .vtt in the folders of source material
+    (an article the person saved is not a frame of the film, and is nobody's to block a delivery on).
+    `whole_docs`: a delivery folder. Everything in it goes out, so nothing is source material, and its .md and .txt
+    files (a title, a description, a chapter list) are read whole."""
+    project = Path(project)
+    found, waiting = {}, {}                  # {file: (only the shown columns, made)}; pages in material folders
+    order = []
+    for path, parts in _walk(project):
+        low = path.name.lower()
+        page, cues = low.endswith((".html", ".htm")), low.endswith((".srt", ".vtt"))
+        if page or cues or path.name in MADE:
+            made = made_by_a_skill(path, project)
+            aside = not whole_docs and not made and (_material(parts) or page and parts[0].lower() == ASSETS)
+            (waiting if aside else found)[path] = (False, made)
+        elif whole_docs and low.endswith((".md", ".txt")):
+            found[path] = (False, False)
+        elif path.name in DOCS and len(parts) == 1:
+            found[path] = (True, False)
+        else:
+            continue
+        order.append(path)
+    queue = [f for f in found if f.suffix.lower() in (".html", ".htm")]
+    while queue and waiting:                 # a page of the film mounts one of them: that one is the film's too
+        page = queue.pop()
+        for target in MOUNTS.findall(read(page) or ""):
+            for base in (project, page.parent):
+                hit = Path(os.path.normpath(base / target))
+                if hit in waiting:
+                    found[hit] = waiting.pop(hit)
+                    queue.append(hit)
+    return ([(f, *found[f]) for f in order if f in found],
+            [f.relative_to(project).as_posix() for f in order if f in waiting])
+
+
+def project_files(project: Path, whole_docs: bool = False) -> list[tuple[Path, bool]]:
+    """[(file, read only the shown columns)] of a film folder, in a fixed order: what sorted_files() reads."""
+    return [(path, columns) for path, columns, _ in sorted_files(project, whole_docs)[0]]
+
+
+def other_keys(text: str) -> dict[str, int]:
+    """{key: strings under it with Chinese touching a letter or a digit} for the keys of a JSON file that are not read."""
+    try:
+        data = json.loads(text.lstrip("\ufeff"))
+    except ValueError:
+        return {}
+    seen: dict[str, int] = {}
+
+    def walk(value, key):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                walk(v, str(k))
+        elif isinstance(value, list):
+            for v in value:
+                walk(v, key)
+        elif isinstance(value, str) and key.lower() not in JSON_KEYS and find(value):
+            seen[key] = seen.get(key, 0) + 1
+    walk(data, "")
+    return seen
 
 
 class Result:
@@ -11643,26 +11888,48 @@ class Result:
         self.fixed: list[tuple[str, int]] = []
         self.not_fixed: list[tuple[str, str]] = []
         self.bad_allow: list[str] = []
+        self.skipped: list[str] = []          # source material of the project: not the film, not read
+        self.notes: list[str] = []
+        self.names: list[str] = []            # every file that was read, as it is printed
+        self.used: set[str] = set()           # the <where> of every entry that let something through
 
 
-def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow=(), fix_what: str = "") -> Result:
+NOT_MADE = ("不是技能自己寫出來的位置（index.html、compositions/、技能寫檔紀錄裡的檔、帶 data-composition-id 的頁面），不自動改；"
+            "是自己寫的字就 --text <檔> --fix，照抄的原文就標 data-verbatim 或寫理由放行")
+
+
+def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow=(), fix_what: str = "", prefix: str = "") -> Result:
     """Read a film folder and / or whole files. `allow`: [(where, why)] on top of the project's spacing-allow.txt.
-    `fix_what`: "" (change nothing), "made" (pages and caption_groups.json of the project, and every file in `texts`)
-    or "all" (also the script tables and subtitle files of the project)."""
+    `fix_what`: "" (change nothing), "made" (what a skill made in the project: made_by_a_skill(); and every file in
+    `texts`) or "all" (also the script tables and subtitle files of the project). `texts`: files, or (file, the name
+    to print). `prefix`: put before the name of every file of the project (a delivery folder read as `out/`), so that
+    what is printed is what an entry of `allow` has to name."""
     result = Result()
     entries = list(allow)
-    files: list[tuple[Path, str, bool, bool]] = []           # (file, name, only the shown columns, --fix may change it)
+    files: list[tuple[Path, str, bool, bool, bool]] = []     # (file, name, only the shown columns, --fix may change it, named by hand)
     roots = []
     if project is not None:
         project = Path(project).resolve()
         roots = [project]
         own, result.bad_allow = read_allow(project)
         entries += own
-        files += [(path, path.relative_to(project).as_posix(), columns, fix_what == "all" or fix_what == "made" and made_by_a_skill(path))
-                  for path, columns in project_files(project, whole_docs)]
-    files += [(Path(path), Path(path).name, False, bool(fix_what)) for path in texts]
+        listed, result.skipped = sorted_files(project, whole_docs)
+        files += [(path, prefix + path.relative_to(project).as_posix(), columns, fix_what == "all" or fix_what == "made" and made, False)
+                  for path, columns, made in listed]
+        result.skipped = [prefix + name for name in result.skipped]
+    for entry in texts:
+        path, name = entry if isinstance(entry, (tuple, list)) else (entry, Path(entry).name)
+        files.append((Path(path), str(name), False, bool(fix_what), True))
     rules = Allow(entries)
-    for path, name, columns, may_fix in files:
+    if project is not None and fix_what:                      # theme.py makes the pages again from these: same spaces, or they come back
+        kept = project.joinpath(*ORIGINALS)
+        for path, name, _, may_fix, _ in list(files):
+            twin = kept / path.relative_to(project) if may_fix and path.suffix.lower() in (".html", ".htm") and project in path.parents else None
+            if twin is not None and twin.is_file():
+                count, _ = fix_file(twin, name, False, rules, roots)
+                if count:
+                    result.fixed.append((twin.relative_to(project).as_posix(), count))
+    for path, name, columns, may_fix, by_hand in files:
         if not path.is_file():
             result.unread.append(name)
             continue
@@ -11673,13 +11940,28 @@ def check(project: Path | None = None, texts=(), whole_docs: bool = False, allow
             elif why:
                 result.not_fixed.append((name, why))
         found = file_rows(path, name, columns, rules)
-        if found is None:
+        if found is None:                                     # it is there and cannot be read: not checked is not passed
             result.unread.append(name)
+            whole = rules.place(name, 0)
+            if whole:
+                rules.used.add(whole[0])
+                rules.passed.append({"file": name, "line": 0, "text": "讀不了的檔", "why": whole[1], "places": 0})
+            else:
+                result.rows.append({"file": name, "line": 0, "text": "", "fixed": "", "places": 0, "unread": True})
             continue
         result.files += 1
+        result.names.append(name)
         result.rows += found
+        if found and fix_what == "made" and not may_fix and path.suffix.lower() in (".html", ".htm"):
+            result.not_fixed.append((name, NOT_MADE))
+        if by_hand and path.suffix.lower() == ".json":
+            others = other_keys(read(path) or "")
+            if others:
+                result.notes.append(f"{name}：JSON 只讀這些鍵底下的字串（{'、'.join(sorted(JSON_KEYS))}）；其他鍵有 {sum(others.values())} 個字串"
+                                    f"中文貼著英文或數字，沒有列也不會補（{'、'.join(sorted(others)[:6])}）。是畫面上的字就改用上面的鍵名，或存成 .txt 再檢查")
     result.passed = rules.passed
-    result.bad_allow += [f"放行「{key}」沒有對到任何一處（字改過了，或位置寫錯）" for key, _ in rules.entries if key not in rules.used]
+    result.used = set(rules.used)
+    result.bad_allow += [unused_line(key, result.names + result.unread) for key, _ in rules.entries if key not in rules.used]
     return result
 
 
@@ -11688,6 +11970,9 @@ def scan(project: Path, whole_docs: bool = False) -> tuple[list[dict], int, list
     What the folder's spacing-allow.txt lets through is left out."""
     result = check(project, whole_docs=whole_docs)
     return result.rows, result.files, result.unread
+
+
+UNREAD = "讀不了（不是 UTF-8 或打不開），沒有檢查"
 
 
 def told(row: dict) -> str:
@@ -11702,7 +11987,8 @@ HOW = ("補上空白（技能自己寫的檔：spacing_check.py --text <檔> --f
 
 def lines_for(rows: list[dict], listed: int = LISTED, level: str = "ERROR") -> list[str]:
     """What a caller prints: one line per place, then how many more."""
-    out = [f"{level:5s} 中文和英文、數字之間沒有半形空白 {told(row)}" for row in rows[:listed]]
+    out = [f"{level:5s} {row['file']} {UNREAD}：存成 UTF-8 再跑；確定不是成片的字就寫理由放行（{row['file']} = <理由>）" if row.get("unread")
+           else f"{level:5s} 中文和英文、數字之間沒有半形空白 {told(row)}" for row in rows[:listed]]
     if len(rows) > listed:
         out.append(f"{level:5s} …還有 {len(rows) - listed} 處（spacing_check.py --project <資料夾> 列全部）")
     return out
@@ -11717,12 +12003,19 @@ def block_lines(rows: list[dict], listed: int = LISTED) -> list[str]:
     return lines_for(rows, listed) + ([f"      每一處三選一：{HOW}"] if rows else [])
 
 
-def passed_lines(result: Result) -> list[str]:
-    """What was fixed, what was let through and what was wrong with a permission: for the caller to print."""
+def passed_lines(result: Result, allowed: bool = True) -> list[str]:
+    """What was fixed, what was let through, what was wrong with a permission and what was left unread: for the caller
+    to print. `allowed`: False for a caller that lists the places let through itself."""
     out = [f"FIXED {name}：補了 {count} 處半形空白" for name, count in result.fixed]
     out += [f"NOTE  {name} 沒有自動補：{why}" for name, why in result.not_fixed]
-    out += [f"ALLOW {row['file']}{':' + str(row['line']) if row.get('line') else ''} 「{row['text']}」照原樣：{row['why']}" for row in result.passed]
+    if allowed:
+        out += [f"ALLOW {row['file']}{':' + str(row['line']) if row.get('line') else ''} 「{row['text']}」照原樣：{row['why']}" for row in result.passed]
     out += [f"WARN  {line}" for line in result.bad_allow]
+    out += [f"NOTE  {line}" for line in result.notes]
+    if result.skipped:
+        more = f"…共 {len(result.skipped)} 個" if len(result.skipped) > LISTED else ""
+        out.append(f"NOTE  沒有檢查也沒有改的參考檔（在 planning/、sources/、assets/ 這類放素材的資料夾，不是成片的畫面；"
+                   f"成片會用到的就 --text <檔>）：{'、'.join(result.skipped[:LISTED])}{more}")
     return out
 
 
@@ -11749,7 +12042,8 @@ def main(argv: list[str] | None = None) -> int:
     rows = result.rows
     if a.json:
         print(json.dumps({"code": CODE, "files": result.files, "unread": result.unread, "findings": rows, "allowed": result.passed,
-                          "fixed": [{"file": n, "places": c} for n, c in result.fixed], "bad_allow": result.bad_allow},
+                          "fixed": [{"file": n, "places": c} for n, c in result.fixed], "bad_allow": result.bad_allow,
+                          "not_checked": result.skipped, "notes": result.notes},
                          ensure_ascii=False, indent=1))
     else:
         for line in passed_lines(result):
@@ -11757,10 +12051,11 @@ def main(argv: list[str] | None = None) -> int:
         for line in (warn_lines(rows, len(rows)) if a.warn_only else block_lines(rows, len(rows))):
             print(line)
         for name in result.unread:
-            print(f"WARN  沒讀到（不是 UTF-8 或打不開）：{name}")
+            if not any(row.get("unread") and row["file"] == name for row in rows):
+                print(f"WARN  沒讀到（找不到，或寫了理由放行）：{name}")
         print(f"RESULT spacing files={result.files} tight={len(rows)} fixed={sum(c for _, c in result.fixed)} "
               f"allowed={len(result.passed)} unread={len(result.unread)}")
-    if not result.files:
+    if not result.files and not rows:
         print("STOP: 沒有讀到任何畫面文字的檔，不算通過", file=sys.stderr)
         return 2
     return 1 if rows and not a.warn_only else 0
@@ -14984,6 +15279,191 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_PHOTO_PUSH_PY_44BDEA1218
 
+# video-creation-automation/tests/test_rc_video_0102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_rc_video_0102.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_rc_video_0102.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RC_VIDEO_0102_PY_FBFE57CBDC'
+"""2027-01-02 複驗（rc-video）找到的事，這個技能的部分：N3 交付資料夾在專案裡時照印出來的路徑放行不了、沒對到的放行沒有訊息；
+N12 說話者前綴與旁註擋住跨段接合；N15 連著兩格認錯的大框沒有任何提醒；N2 交付檢查把專案裡的參考頁也算進去。全部是假資料。"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+TOOL = SCRIPTS / "must_say_check.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+import overlay_check as oc  # noqa: E402
+
+SCRIPT_MD = """# 範例片
+
+## 必講與禁出
+
+### 一定要講到的
+
+| 編號 | 要講的內容 | 照原句？ | 落在哪一幕、哪一句 |
+| :-- | :-- | :-- | :-- |
+| M1 | 今年的講座開放報名了 | 照原句 | 第一幕 |
+
+### 不能出現的
+
+| 編號 | 類別 | 項目 | 別的寫法 |
+| :-- | :-- | :-- | :-- |
+| N1 | 字眼 | 免費 | （無） |
+
+## 分幕
+
+| 幕 | 旁白 | 畫面 |
+| :-- | :-- | :-- |
+| 1 | 今年的講座開放報名了 | 海報 |
+"""
+
+
+def srt(*cues):
+    return "".join(f"{n}\n00:00:{n:02d},000 --> 00:00:{n:02d},900\n{words}\n\n" for n, words in enumerate(cues, 1))
+
+
+def run(*argv, cwd=None):
+    done = subprocess.run([sys.executable, str(TOOL), *map(str, argv)], capture_output=True, text=True, cwd=cwd)
+    return done.returncode, done.stdout + done.stderr
+
+
+class Project(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.p = Path(tmp.name).resolve() / "film"
+        self.p.mkdir()
+        (self.p / "SCRIPT.md").write_text(SCRIPT_MD, encoding="utf-8")
+
+
+class WhatIsPrintedIsWhatLetsItThrough(Project):
+    """N3：交付資料夾 out/ 在專案裡時，同一個檔有 out/f.srt 與 f.srt 兩個名字；照印出來的那個放行，同一行同時印 ALLOW 和 ERROR。"""
+
+    def setUp(self):
+        super().setUp()
+        out = self.p / "out"
+        out.mkdir()
+        (out / "f.srt").write_text(srt("打開Claude Code的設定"), encoding="utf-8")
+        (out / "title.txt").write_text("第3章：打開Claude\n", encoding="utf-8")
+
+    def test_the_printed_path_of_a_subtitle_file_and_of_a_text_file(self):
+        code, out = run(self.p, "--also", self.p / "out")
+        self.assertEqual(code, 1, out)
+        self.assertIn("out/f.srt:3 「打開Claude Code的設定」", out)
+        self.assertIn("out/title.txt:1 「第3章：打開Claude」", out)
+        code, out = run(self.p, "--also", self.p / "out", "--allow-tight", "out/f.srt=照旁白逐字稿", "--allow-tight", "out/title.txt:1=使用者指定的標題")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count("ALLOW out/f.srt:3"), 1, out)
+        self.assertIn("ALLOW out/title.txt:1", out)
+        self.assertNotIn("ERROR", out)
+
+    def test_a_folder_given_from_inside_the_project_has_the_same_names(self):
+        code, out = run(".", "--also", "out", "--allow-tight", "out/f.srt=照旁白逐字稿", "--allow-tight", "out/title.txt=使用者指定的標題", cwd=self.p)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ERROR", out)
+
+    def test_a_single_file_is_let_through_by_the_name_it_is_printed_with(self):
+        code, out = run(self.p, "--also", self.p / "out" / "title.txt", "--allow-tight", "out/f.srt=照旁白逐字稿", "--allow-tight", "out/title.txt=使用者指定的標題")
+        self.assertEqual(code, 0, out)
+
+    def test_an_entry_that_matches_nothing_is_said(self):
+        code, out = run(self.p, "--also", self.p / "out", "--allow-tight", "沒有這句話=客戶指定的寫法")
+        self.assertEqual(code, 1, out)
+        self.assertIn("WARN  放行「沒有這句話」沒有對到任何一處", out)
+        code, out = run(self.p, "--also", self.p / "out", "--allow-tight", "f.srt=照旁白逐字稿")       # 只寫檔名：對不到，並說該怎麼寫
+        self.assertEqual(code, 1, out)
+        self.assertIn("放行「f.srt」沒有對到任何一處", out)
+        self.assertIn("檔名要寫印出來的位置：out/f.srt", out)
+        self.assertIn("ERROR 中文和英文、數字之間沒有半形空白 out/f.srt:3", out)
+
+    def test_a_folder_outside_the_project_keeps_the_name_it_was_given_with(self):
+        away = self.p.parent / "deliver"
+        away.mkdir()
+        (away / "貼文.md").write_text("用AI做影片\n", encoding="utf-8")
+        code, out = run(self.p, "--also", away)
+        self.assertIn(f"{away.as_posix()}/貼文.md:1", out)
+        code, out = run(self.p, "--also", away, "--allow-tight", f"{away.as_posix()}/貼文.md=客戶指定的貼文")
+        self.assertIn("ALLOW " + away.as_posix() + "/貼文.md:1", out)
+        self.assertNotIn("貼文.md:1 「用AI做影片」→", out)
+
+
+class SourceMaterialInTheProjectIsNotTheFilm(Project):
+    """N2：專案裡存的參考文章不是成片畫面，不該擋交付。"""
+
+    def test_a_saved_article_does_not_block(self):
+        kept = self.p / "planning" / "sources"
+        kept.mkdir(parents=True)
+        (kept / "article.html").write_text("<p>2026年Q3營收成長12%</p>", encoding="utf-8")
+        (self.p / "references").mkdir()
+        (self.p / "references" / "訪談.srt").write_text(srt("他說用AI很快"), encoding="utf-8")
+        code, out = run(self.p)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ERROR", out)
+        (self.p / "overlay.html").write_text("<h1>第3章</h1>", encoding="utf-8")        # 不在素材資料夾的頁面照樣擋
+        code, out = run(self.p)
+        self.assertEqual(code, 1, out)
+        self.assertIn("overlay.html:1 「第3章」", out)
+        self.assertNotIn("article.html:", out)
+
+
+class SpeakerNamesAndAsidesDoNotHideAJoin(Project):
+    """N12：「小明：今天免」「小明：費入場」、「>> 」、「[音樂]」「(笑)」擋在兩段中間，以前都是 CLEAR。"""
+
+    def found(self, *cues):
+        (self.p / "f.srt").write_text(srt(*cues), encoding="utf-8")
+        return [line for line in run(self.p)[1].splitlines() if line.startswith(("FOUND", "CLEAR"))]
+
+    def test_three_kinds_of_lead_in(self):
+        for a, b in (("小明：今天免", "小明：費入場"), (">> 今天免", ">> 費入場"), ("[音樂] 今天免", "(笑) 費入場"), ("今天免 ♪", "（掌聲）費入場")):
+            with self.subTest(a=a, b=b):
+                lines = self.found(a, b)
+                self.assertEqual(len(lines), 1, lines)
+                self.assertIn("FOUND N1 「免費」 f.srt:3", lines[0])
+                self.assertIn("跨兩段字幕", lines[0])
+
+    def test_the_names_and_asides_themselves_are_still_searched_and_plain_cues_are_as_before(self):
+        self.assertIn("FOUND N1 「免費」 f.srt:3", self.found("免費：今天開始", "大家好")[0])         # 冒號前面的字照舊搜得到
+        self.assertIn("FOUND N1 「免費」 f.srt:3", self.found("[免費] 入場", "大家好")[0])
+        self.assertEqual(len(self.found("今天免", "費入場")), 1)                                      # 沒有前綴：只報一次
+        self.assertTrue(self.found("小明：今天好", "小華：天氣不錯")[0].startswith("CLEAR"))
+
+
+class TwoWrongBoxesInARowAreSaid(unittest.TestCase):
+    """N15（已知限制）：連著兩格的大框分不出是短特寫還是認錯；照用，但說明要提醒人看那兩格。"""
+
+    def faces(self, heights):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "face.json"
+        boxes = [{"t": round(k * 0.1, 2), "box": [0.2, 0.15, 0.6, h]} for k, h in enumerate(heights)]
+        path.write_text(json.dumps({"boxes": boxes, "frames_sampled": len(heights), "start": 0, "end": (len(heights) - 1) * 0.1}), encoding="utf-8")
+        return oc.load_faces(path, 1080, 1920)
+
+    def test_a_run_of_two_is_used_and_named(self):
+        faces, note, remind = self.faces([0.2, 0.2, 0.7, 0.7, 0.2, 0.2])
+        self.assertTrue(faces(0.2))                               # 照用：寧可多擋
+        self.assertIn("2 格只連著兩格是近景", note)
+        self.assertIn("--keep-clear", note)
+        self.assertTrue(remind)
+
+    def test_a_longer_close_up_is_not_questioned(self):
+        for heights in ([0.48, 0.52, 0.52, 0.52, 0.52, 0.48], [0.52] * 6, [0.49, 0.52, 0.49, 0.52]):
+            with self.subTest(heights=heights):
+                _, note, remind = self.faces(heights)
+                self.assertNotIn("只連著兩格", note)
+                self.assertFalse(remind)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RC_VIDEO_0102_PY_FBFE57CBDC
+
 # video-creation-automation/tests/test_record_html.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_record_html.py")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_record_html.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RECORD_HTML_PY_DE738027C2'
@@ -15879,11 +16359,14 @@ class InTheFlow(unittest.TestCase):
         self.assertIn("overlay.html:1 「認識GPU」→「認識 GPU」", r.stdout)
         self.assertIn("RESULT spacing files=2 tight=3 fixed=0 allowed=0 unread=0", r.stdout)
         self.assertEqual((self.p / "SCRIPT.md").read_text(encoding="utf-8"), SCRIPT_MD)       # 沒加 --fix：只列，不改
-        r = run("spacing_check.py", "--project", self.p, "--fix")                            # 疊層頁是技能做的：補；講稿不知道誰寫的：留著
+        r = run("spacing_check.py", "--project", self.p, "--fix")       # --fix 只補有憑據是技能寫的檔（index.html、compositions/、帶標記的頁面）
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("NOTE  overlay.html 沒有自動補", r.stdout)           # 2027-01-02 複驗 N2：以前任何 .html 都當成技能做的
+        self.assertEqual((self.p / "overlay.html").read_text(encoding="utf-8"), "<div>片名</div><h1>認識<b>GPU</b></h1><script>var t='字A';</script>")
+        self.assertEqual((self.p / "SCRIPT.md").read_text(encoding="utf-8"), SCRIPT_MD)
+        r = run("spacing_check.py", "--text", self.p / "overlay.html", "--fix")              # 疊層頁是自己寫的：指名補
         self.assertIn("FIXED overlay.html：補了 1 處半形空白", r.stdout)
         self.assertEqual((self.p / "overlay.html").read_text(encoding="utf-8"), "<div>片名</div><h1>認識 <b>GPU</b></h1><script>var t='字A';</script>")
-        self.assertEqual((self.p / "SCRIPT.md").read_text(encoding="utf-8"), SCRIPT_MD)
         r = run("spacing_check.py", "--project", self.p, "--fix-docs")                       # 講稿也是技能寫的：一起補
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("| 1 | 今天用 AI 做影片 | 第 3 步 | 內部註記v2版不算 |", (self.p / "SCRIPT.md").read_text(encoding="utf-8"))
@@ -15914,8 +16397,8 @@ class InTheFlow(unittest.TestCase):
         done = run("must_say_check.py", self.p, "--also", pack, "--json")
         told = json.loads(done.stdout)
         self.assertEqual((done.returncode, len(told["spacing"]), told["spacing_allowed"]), (1, 3, []))
-        (self.p / "spacing-allow.txt").write_text("SCRIPT.md = 使用者給的講稿原文\n上架文字.md = 客戶給的上架文字\n", encoding="utf-8")
-        r = run("must_say_check.py", self.p, "--also", pack)                                  # 專案裡的放行檔對交付資料夾也算
+        (self.p / "spacing-allow.txt").write_text("SCRIPT.md = 使用者給的講稿原文\ndeliver/上架文字.md = 客戶給的上架文字\n", encoding="utf-8")
+        r = run("must_say_check.py", self.p, "--also", pack)                                  # 專案裡的放行檔對交付資料夾也算（檔名照印出來的路徑寫，N3／N4）
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_a_clean_film_adds_no_warning(self):

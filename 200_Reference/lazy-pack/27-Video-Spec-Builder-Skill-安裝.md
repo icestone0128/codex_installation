@@ -1863,7 +1863,7 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 metadata:
   short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
-  version: "1.5.0"
+  version: "1.5.1"
   last-updated: "2026-12-30"
 ---
 
@@ -11714,23 +11714,55 @@ LATIN = "A-Za-z0-9\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u00b2\u00b3\u00b9\u207
 MASK, EDGE = "\ue001", "\ue002"       # where something exempt was; the first and last character of a URL, path, flag or colour
 HAS_CJK = re.compile(f"[{CJK}]")
 MISSING = re.compile(f"(?=[{CJK}][{LATIN}{EDGE}]|[{LATIN}{EDGE}][{CJK}])")
+SEG = f"A-Za-z0-9_.@{CJK}-"            # what a folder or file name is made of here (Chinese included)
 SPANS = re.compile(
     r"(?P<hide>`[^`\n]*`"                                                       # inline code
     rf"|\$[^$\n{CJK}]+\$"                                                       # $math$: no Chinese inside
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
-    r"|\{\{[^{}\n]*\}\})"                                                       # {{placeholder}}
-    r"|(?P<unit>(?:https?://|www\.)[!#-&(-;=?-~]+"                              # URL
-    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"  # path
-    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*"                             # command flag
+    r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
+    r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
+    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
+    rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
+    rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
+    rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
+    r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])#\w+)")                                                # hashtag
+    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
+EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
+FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
+
+
+def _name_end(s: str) -> int:
+    """Where a URL or path that was matched with Chinese allowed really ends. Chinese belongs to it as the name of a
+    folder or a file (/課程/第3章, 第3章.md); behind an English name it is the sentence going on (~/Desktop看,
+    example.com的, a.txt看), and so is what follows a file ending (docs/第3章.md的說明)."""
+    start = max(s.rfind(c) for c in "/?=&#") + 1
+    last = s[start:]
+    if not HAS_CJK.search(last):
+        return len(s)
+    ends = [m.end() for m in EXT_END.finditer(last)]
+    if ends:
+        return start + ends[-1]
+    if HAS_CJK.match(last):                       # a name in Chinese (/課程), unless it begins like the sentence going on (/a/的設定)
+        return start if last[0] in GOES_ON and not re.search("[A-Za-z0-9]", last) else len(s)
+    return start + HAS_CJK.search(last).start()
 
 
 def _masked(text: str) -> str:
     """`text` with what is exempt masked, the same length: every regular expression here runs in linear time."""
     def put(m):
-        s = m.group(0)
-        return (EDGE + s[1:-1] + EDGE if len(s) > 1 else EDGE) if m.lastgroup == "unit" else MASK * len(s)
+        s, kind = m.group(0), m.lastgroup
+        if kind in ("hide", "tag"):
+            return MASK * len(s)
+        rest = ""
+        if kind in ("loose", "rel"):
+            end = _name_end(s)
+            if kind == "rel" and not FILE_END.search(s[max(0, end - 7):end]):
+                return s                          # AI/ML工具, 2026/12/31截止: words with a slash, not a path
+            s, rest = s[:end], s[end:]
+        return (EDGE + MASK * (len(s) - 2) + EDGE if len(s) > 1 else EDGE) + rest
     return SPANS.sub(put, text)
 
 
@@ -11758,9 +11790,15 @@ SPACING_ALLOW_FILE = "spacing-allow.txt"       # beside the spec: one `<words as
 SPACED_FIELDS = ("旁白文案", "屏顯文案")
 
 
+NO_REASON = frozenset("ok okay todo tbd tba na none null nil fixme wip test temp why reason because yes same ditto "
+                      "同上 如上 同前 略 無 沒有 待補 待定 待填 理由 原因 不知道 測試 隨便".split())
+
+
 def spacing_reason(why: str) -> bool:
-    """A reason has at least two letters or characters; punctuation, digits and spaces are none."""
-    return sum(1 for c in str(why) if c.isalpha()) >= 2
+    """A reason says why: at least 4 letters or characters (punctuation, digits and spaces are none), 3 of them
+    different, and not a word that only holds the place (ok, TODO, n/a, 同上). spacing_check.py's rule."""
+    letters = [c for c in str(why) if c.isalpha()]
+    return len(letters) >= 4 and len(set(letters)) >= 3 and "".join(letters).lower() not in NO_REASON
 
 
 def spacing_allowances(lines) -> tuple[list[tuple[str, str]], list[str]]:
@@ -11774,7 +11812,8 @@ def spacing_allowances(lines) -> tuple[list[tuple[str, str]], list[str]]:
         if not mark or not key.strip():
             bad.append(f"「{line}」不是「原文=理由」的寫法，不算放行")
         elif not spacing_reason(why):
-            bad.append(f"「{key.strip()}」的放行沒有寫理由，不算放行")
+            bad.append(f"「{key.strip()}」的放行" + ("理由太短或只是佔位的字（ok、TODO、同上這類不算，至少 4 個字）" if any(c.isalpha() for c in why)
+                                                   else "沒有寫理由") + "，不算放行")
         else:
             good.append((key.strip(), why.strip()))
     return good, bad
@@ -11822,25 +11861,49 @@ def unspaced(value: str | None, quoted_only: bool = False, allow=()) -> list[str
     return out
 
 
+def field_rows(lines: list[str], i: int) -> list[int]:
+    """The lines that go on the field that starts on line i (field_values() joins the same ones)."""
+    base, rest, rows = _indent(lines[i]), lines[i + 1:], []
+    for k, nxt in enumerate(rest):
+        if nxt.startswith("#"):
+            break
+        if not nxt.strip():
+            after = next((x for x in rest[k + 1:] if x.strip()), "")
+            if not after or after.startswith("#") or _indent(after) <= base:
+                break
+            continue
+        if re.match(r"^\s*" + BULLET + r"\S+?\s*[：:]", nxt) and _indent(nxt) <= base:
+            break
+        rows.append(i + 1 + k)
+    return rows
+
+
 def fix_spec_spacing(text: str, allow=()) -> tuple[str, int]:
-    """(the spec with the missing spaces put into its 旁白文案 and 屏顯文案 rows, how many rows changed). Only the row
-    that starts the field is changed (`- 旁白文案：…`), in 屏顯文案 only inside quotation marks when it has any; the
-    words an allowance covers stay. Nothing else in the file moves."""
+    """(the spec with the missing spaces put into its 旁白文案 and 屏顯文案 fields, how many fields changed). The row
+    that starts the field (`- 旁白文案：…`) and the lines that go on it (the ones the check reads with it; until
+    2027-01-02 those stayed tight while the message went on advising --fix-spacing); in 屏顯文案 only inside quotation
+    marks when the field has any; the words an allowance covers stay. Nothing else in the file moves."""
     head = re.compile(r"^(\s*" + BULLET + r"\*{0,2}(" + "|".join(SPACED_FIELDS) + r")\*{0,2}\s*[：:]\s*\*{0,2}\s*)(.*)$")
     lines, changed = text.split("\n"), 0
-    for i, line in enumerate(lines):
-        m = head.match(line.rstrip("\r"))
+    bare = [line.rstrip("\r") for line in lines]
+    for i, line in enumerate(bare):
+        m = head.match(line)
         if not m:
             continue
-        tail = "\r" if line.endswith("\r") else ""
-        value = m.group(3)
-        if m.group(2) == "屏顯文案" and SHOWN_QUOTE.search(value):
-            fresh = SHOWN_QUOTE.sub(lambda q: q.group(0).replace(q.group(1) or q.group(2), spaced(q.group(1) or q.group(2), allow)), value)
-        else:
-            fresh = spaced(value, allow)
-        if fresh != value:
-            lines[i] = m.group(1) + fresh + tail
-            changed += 1
+        pieces = [(i, m.group(1), m.group(3))]
+        for k in field_rows(bare, i):
+            pieces.append((k, bare[k][:len(bare[k]) - len(bare[k].lstrip())], bare[k].lstrip()))
+        quoted = m.group(2) == "屏顯文案" and any(SHOWN_QUOTE.search(value) for _, _, value in pieces)
+        touched = False
+        for k, lead, value in pieces:
+            if quoted:
+                fresh = SHOWN_QUOTE.sub(lambda q: q.group(0).replace(q.group(1) or q.group(2), spaced(q.group(1) or q.group(2), allow)), value)
+            else:
+                fresh = spaced(value, allow)
+            if fresh != value:
+                lines[k] = lead + fresh + ("\r" if lines[k].endswith("\r") else "")
+                touched = True
+        changed += 1 if touched else 0
     return "\n".join(lines), changed
 
 
@@ -14752,6 +14815,42 @@ class SpacingTests(unittest.TestCase):
             self.assertEqual(after, before.replace("今天用AI做麵包，用Node.js的框架", "今天用 AI 做麵包，用 Node.js的框架")
                              .replace('"第3家店"，accent色', '"第 3 家店"，accent色').replace("\n", "\r\n"))   # 引號外的指示不動
             self.assertEqual(tool("--allow-tight", "Node.js的框架=產品名照官方寫法").returncode, 0)
+
+    def test_a_url_or_a_path_is_one_word_with_chinese_inside_and_a_hyphen_is_no_flag(self):
+        """2027-01-02 追加與 N7：網址、路徑的豁免遇到中文字就停，--fix-spacing 會把空白插進連結裡；「中文-English的」被補成「中文 -English 的」。"""
+        whole = ("<https://example.com/第3章>", "https://example.com/課程/第3章?x=1", "![圖](../素材/第3週/)", "[說明](docs/第3章.md)", "[[第3章筆記]]",
+                 "#第3週", "@王小明3號", "~/Documents/第3章/a.txt", "assets/第3章/bg.png", "frames/第3章.png")  # secret-scan: allow (made-up test value)
+        sides = {"看https://example.com/課程/第3章?x=1的說明": "看 https://example.com/課程/第3章?x=1 的說明", "放在assets/第3章/bg.png裡": "放在 assets/第3章/bg.png 裡",
+                 "打開docs/第3章.md的說明": "打開 docs/第3章.md 的說明", "AI/ML工具": "AI/ML 工具", "2026/12/31截止": "2026/12/31 截止",
+                 "中文-English的": "中文-English 的", "加-v參數": "加 -v 參數"}
+        for text in whole:
+            with self.subTest(text=text):
+                self.assertEqual(cvs.fix(text), text)
+                self.assertEqual(self.found(narr="今天開張，看 " + text + " 這裡"), [])
+        for tight, right in sides.items():
+            with self.subTest(tight=tight):
+                self.assertEqual(cvs.fix(tight), right)
+                self.assertEqual(len(self.found(shown=tight)), 1)
+
+    def test_fix_spacing_also_fixes_the_lines_that_go_on_the_field(self):
+        """N8：續行不補，訊息卻照樣建議 --fix-spacing。"""
+        before = self.text(narr='"一座塔接住了Starship火箭，第3次。"\n  （續行）使用FFmpeg合成，第2行\n  連結 https://example.com/課程/第3章 不動')
+        fresh, fields = cvs.fix_spec_spacing(before)
+        self.assertEqual(fields, 1)
+        self.assertEqual(fresh, before.replace("接住了Starship火箭，第3次", "接住了 Starship 火箭，第 3 次").replace("使用FFmpeg合成，第2行", "使用 FFmpeg 合成，第 2 行"))
+        self.assertEqual(cvs.fix_spec_spacing(fresh), (fresh, 0))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "video-spec.md"
+            path.write_bytes(before.replace("\n", "\r\n").encode("utf-8"))
+            r = subprocess.run([sys.executable, str(SCRIPT), str(path), "--spec-only", "--fix-spacing"], capture_output=True, text=True, encoding="utf-8")
+            self.assertNotIn("半形空白（", r.stdout)
+            self.assertEqual(path.read_bytes().decode("utf-8"), fresh.replace("\n", "\r\n"))
+
+    def test_a_word_that_only_holds_the_place_is_no_reason(self):
+        for why in ("ok", "TODO", "n/a", "同上"):
+            with self.subTest(why=why):
+                self.assertEqual(cvs.spacing_allowances([f"第3家店 = {why}"])[0], [])
+        self.assertEqual(cvs.spacing_allowances(["第3家店 = 招牌上就是這樣寫"])[0], [("第3家店", "招牌上就是這樣寫")])
 
 
 def core_of(path: Path) -> str:

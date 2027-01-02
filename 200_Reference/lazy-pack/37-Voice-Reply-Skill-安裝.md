@@ -467,7 +467,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.7"
+  version: "0.9.8"
   last-updated: "2027-01-02"
 ---
 
@@ -3129,6 +3129,7 @@ Only text is changed here; nothing is synthesized. What is rewritten:
   fraction     3/4 -> 四分之三 (only when the top is smaller: 24/7 stays)
   range        3~5 -> 三到五             10-20人 -> 十到二十人 (a plain hyphen only before a Chinese character)
   temperature  25°C -> 攝氏二十五度       -5℃ -> 攝氏零下五度      20-25°C, 20°C~25°C -> 攝氏二十到二十五度
+               20°C-25°C-30°C -> 攝氏二十度-攝氏二十五度-攝氏三十度 (three or more: a list, the marks are kept)
   size         1920×1080 -> 一千九百二十乘一千零八十
   by letters   GPT-4 -> GPT四   M4 -> M四   4K -> 四K   RTX 4090 -> RTX 四零九零   B2B -> B to B
   plain        1,200 -> 一千兩百   2個 -> 兩個   第2 -> 第二   0912345678 -> 零九一二三四五六七八
@@ -3141,13 +3142,18 @@ Only text is changed here; nothing is synthesized. What is rewritten:
   science      1e-5 -> 十的負五次方   3.2e8 -> 三點二乘十的八次方
   minus        -3 分 -> 負三 分   −0.5 -> 負零點五 (a sign right before the digits, not after a digit or a letter)
                等於-3 -> 等於負三   角度-30度 -> 角度負三十度 (after a word that leads to a value; see SIGN_AFTER
-               and DEGREE_SIGN_AFTER. After any other word the hyphen is kept: 臺北-25度, 向左-45度)
+               and DEGREE_SIGN_AFTER. After any other word the hyphen is kept: 臺北-25度, 向左-45度, 松山-26度)
                成長率-2% -> 成長率負百分之二   10的-2次方 -> 十的負二次方   x>-2 -> x>負二
   degrees      20度-25度 -> 二十度到二十五度 (two of them; a longer chain such as 30度-60度-90度 is kept)
-               -5度~-3度 -> 負五度到負三度   180度-60度=120度 -> 一百八十度減六十度=... (an = after it, or the
-               first one larger: a subtraction, not a range)
-  algebra      2x-3 -> 二x減三   x-3 -> x減三 (a hyphen after a variable; GPT-4 and A-5 keep theirs)
-  room         205教室, 教室205 -> 二零五 (not a count: 共有120教室; 預約301教室 and 到達205教室 are rooms)
+               -5度~-3度 -> 負五度到負三度   180度-60度=120度 -> 一百八十度減六十度=... (a subtraction only
+               when it is written as one: an = or 等於 beside it, 求 or 計算 before it, an angle named in the
+               sentence, or a first amount over 100 with nothing about heat around. A falling temperature is a
+               range: 氣溫從30度-25度 -> 三十度到二十五度, 40度-35度的熱水 -> 四十度到三十五度)
+  algebra      2x-3 -> 二x減三   x-3 -> x減三 (a hyphen after a variable; GPT-4 and A-5 keep theirs, and so does a
+               label: 座位12a-14b, 型號x-100, 6a-2班)
+  room         205教室, 教室205 -> 二零五 (not a count: 共有120教室, 接近200教室, 教室1500平方公尺; 預約301教室 and
+               到達205教室 are rooms, and so is each one of 教室305、306)
+  generation   2代產品 -> 二代產品, but 這2代產品, 前2代主機, 連續2代 -> 兩代 (a word before it that counts them)
   both percent 10%～20% -> 百分之十到百分之二十
 
 Left as written: web addresses, e-mail addresses, and anything inside [...] or <...> (engine markup
@@ -3178,6 +3184,10 @@ COUNT_VERBS = ("考", "做", "練", "寫", "測", "試", "錯", "超")   # 超�
 # ... after 過 only when a test or an exercise follows the name: 考過2次函數測驗 counts, 考過二次函數 and 做過二次函數的題目 do not
 COUNTED_THING_AFTER = re.compile(r"[^\s，。、；！？,.;!?]{0,3}?(?:測驗|考試|小考|段考|大考|模擬考|檢定|練習|作業|檢查|複習)")
 GENERATION_BEFORE = ("新", "富", "官", "星")   # 新二代, 富二代
+# 2代 of a product after one of these counts generations: 這2代產品, 前2代主機, 連續2代版本 (兩代), not 目前2代產品
+GENERATIONS_OF = re.compile(r"\s*代(?:產品|版本|主機|處理器|機型|車款)")
+GENERATIONS_COUNTED_BEFORE = re.compile(r"(?:這|那|(?<![目當之以先提從面眼])前|(?:^|(?<=[\s，。、；：！？,.;:!?「『（(]))上|(?<![最附靠接鄰臨將])近"
+                                        r"|連續|橫跨|跨|相差|共|歷經|過去|未來|隔了?)$")
 # a sign after one of these belongs to the number: 等於-3 (not 第3-5頁, not 向左-45度)
 SIGN_AFTER = (r"(?:等於|大於|小於|加上|減去|乘以|除以|得到|氣溫|溫度|體溫|水溫|攝氏|華氏|零下|低溫|高溫|降到|降至|升到|升至|到|至"
               r"|是|為|答案|結果|得出|變成|餘額|結餘|淨額|淨值|損益|盈虧|差額|淨利|獲利|虧損|收支|現金流|得分|分數|積分|數值|座標|坐標|海拔)")
@@ -3188,17 +3198,29 @@ PERCENT_SIGN_AFTER = r"(?:率|幅度|幅|成長|衰退|年增|月增|季增|年�
 DEGREE_SIGN_AFTER = (r"(?:角度|緯度|經度|北緯|南緯|東經|西經|仰角|俯角|傾角|夾角|視角|內角|外角|方位角|相位|方位|傾斜|順時針|逆時針|今天|明天|昨天|後天|今晚|明晚"
                      r"|今晨|清晨|凌晨|早上|晚上|夜間|白天|目前|現在|只有|僅有|約|偏|(?<![左右])轉"
                      # where a cold reading is reported: 冷凍庫維持-18度, 山上-3度, 室外-5度, 體感-3度, 溫差達-8度, 從-5度升到-2度
-                     r"|維持在?|保持在?|顯示為?|測得|量到|體感|室外|室內|戶外|屋外|外面|外頭|裡面|山上|山頂|山區|山|平地|冷凍庫?|冷藏庫?"
+                     # (a mountain, not a town on the plain whose name ends in 山: 合歡山-2度, but 松山-26度 is a label)
+                     r"|維持在?|保持在?|顯示為?|測得|量到|體感|室外|室內|戶外|屋外|外面|外頭|裡面|(?<![松岡龜旗泰文中鳳圓關金])山[上頂區]?|平地|冷凍庫?|冷藏庫?"
                      r"|冰箱|冰庫|溫差|均溫|最低|最高|達|從|由|有|剩|來到|下探|跌到|跌至|跌破|低到|低至|冷到)")
 NUM = r"\d[\d,]*(?:\.\d+)?"
+SAID = "[零一二三四五六七八九十百千萬兩點]"   # the end of a number already written out: a hyphen after 二十五度 is not a minus
+# a letter and a hyphen between numbers are a label, not algebra, after or before one of these: 座位12a-14b, 第2a-2c題, 6a-2班 (第n-1項 is still n減一)
+LABEL_BEFORE = re.compile(r"(?:座位|座號|坐位|位子|型號|機型|版本|編號|代號|料號|品號|車廂|車次|航班|班級|款式)\s*[:：]?\s*$")
+LABEL_AFTER = re.compile(r"[A-Za-z]?\s*(?:班|教室|題|頁|系列|型|款|號|樓|室|排|座|區|棟|版)")
+# two amounts in degrees, the larger first: what makes them a falling temperature (到), and what makes them a sum (減)
+HEAT_WORDS = re.compile(r"溫|攝氏|華氏|開水|天氣|氣象|熔點|沸點|燃點|烤|爐|窯|蒸|煮|空調|冰|熱|冷|涼|暖|燒")
+ANGLE_WORDS = re.compile(r"角|∠|度數|旋轉|圓周|弧|扇形|邊形|平行|垂直|方位")
+SUM_BEFORE = re.compile(r"(?:[=＝]|等於|減去|求|計算|算出|算)\s*$")
+FROM_BEFORE = re.compile(r"(?:從|由|自)\s*$")
 # 85折 is a discount (八五折) unless 折 starts another word (12折線圖, 24折紙) or 第, 共 and the like count it
 NOT_A_DISCOUNT_AFTER = re.compile(r"\s*折(?:[疊扣合騰返線紙頁射舊磨衷損彎斷光角痕枝曲服子扇]|價券)")
 # a number that counts rooms, not a room's number: 共有120教室
 ROOM_COUNT_BEFORE = ("共", "共有", "總共", "總共有", "合計", "計", "計有", "總計", "約", "約有", "逾", "達", "近", "超過", "多達")
 # ... unless that word is only the end of another one: 預約301教室, 到達205教室 and 預計205教室上課 name a room
 NOT_A_ROOM_COUNT_BEFORE = ("預約", "邀約", "相約", "有約", "簽約", "合約", "到達", "抵達", "直達", "送達", "傳達", "轉達", "表達", "下達",
-                           "靠近", "附近", "接近", "最近", "走近", "鄰近", "臨近", "預計", "統計", "設計", "會計")
+                           "靠近", "附近", "最近", "走近", "鄰近", "臨近", "預計", "統計", "設計", "會計")   # 接近200教室 counts
 ROOM_WORDS = r"(?:教室|會議室|病房|房號|號房)"   # 教室205: the number after the word is the room's, too
+# ... unless a size or a power follows it: 教室1500平方公尺, 教室120坪, 教室1000瓦冷氣
+ROOM_AMOUNT_AFTER = ("坪", "平方", "立方", "瓦", "千瓦", "流明", "伏特", "安培", "盞", "席")
 CURRENCIES = (("NT$", "新臺幣", "元"), ("NTD", "新臺幣", "元"), ("TWD", "新臺幣", "元"), ("US$", "", "美元"), ("USD", "", "美元"),
               ("$", "", "元"), ("€", "", "歐元"), ("¥", "", "日圓"), ("£", "", "英鎊"))
 # Taiwan emergency and help lines: always said digit by digit (一一零, 一九九五), never 一百一十.
@@ -3366,7 +3388,7 @@ def _degree_range(m: re.Match) -> str:
       20度-25度, 10度~20度         a range: 到
       -5度~-3度, -5度-3度          a range whose ends may be below zero: 負五度到負三度, 負五度到三度
       180度-60度=120度             a subtraction: 減 (an = or 等於 follows)
-      90度-45度                    a subtraction as well: a range goes from the smaller to the larger
+      360度-120度, 求90度-45度     a subtraction as well (see _is_a_sum); 氣溫從30度-25度 is a range that falls
       30度-60度-90度               three or more with nothing after: a list, kept as written
     """
     before = m.string[:m.start()]
@@ -3383,9 +3405,25 @@ def _degree_range(m: re.Match) -> str:
     def value(text: str) -> float:
         return float(re.match(NUM, text).group(0).replace(",", ""))
     first = -value(m.group(1)) if before[-1:] in ("-", "−") else value(m.group(1))
-    if plain_hyphens and first > value(amount):
+    if plain_hyphens and first > value(amount) and _is_a_sum(m, first):
         return m.group(1) + "減" + amount
     return m.group(1) + "到" + ("負" if sign else "") + amount
+
+
+def _is_a_sum(m: re.Match, first: float) -> bool:
+    """The larger amount first: a subtraction only when it is written as one. 氣溫從30度-25度 and 40度-35度的熱水 are
+    ranges that fall; 求180度-60度, 內角180度-60度 and a bare 360度-120度 are sums."""
+    before = m.string[:m.start()]
+    if SUM_BEFORE.search(before):
+        return True
+    if FROM_BEFORE.search(before):
+        return False
+    start = max(before.rfind(mark) for mark in "。！？!?；;\n") + 1
+    ends = [pos for pos in (m.string.find(mark, m.end()) for mark in "。！？!?；;\n") if pos >= 0]
+    sentence = m.string[start:min(ends) if ends else len(m.string)]
+    if HEAT_WORDS.search(sentence):
+        return False
+    return bool(ANGLE_WORDS.search(sentence)) or first > 100
 
 
 def _celsius_range(m: re.Match) -> str:
@@ -3394,9 +3432,38 @@ def _celsius_range(m: re.Match) -> str:
     return f"攝氏{low}到{high}度"
 
 
+def _is_a_label(m: re.Match) -> bool:
+    """True when the letter and hyphen belong to a seat, a class, a model or a question: 座位12a-14b, 6a-2班, 型號x-100."""
+    head = re.sub(r"[\d.,]+$", "", m.string[:m.start()])
+    return bool(LABEL_BEFORE.search(head) or LABEL_AFTER.match(m.string, m.end()))
+
+
+def _celsius_list(m: re.Match) -> str:
+    """20°C-25°C-30°C -> 攝氏二十度-攝氏二十五度-攝氏三十度: only a sign before the first one is a minus."""
+    text = m.group(0)[1:] if m.group(1) else m.group(0)
+    return ("攝氏零下" if m.group(1) else "攝氏") + re.sub(rf"(\s*[-−–~～]\s*)?({NUM})\s*(?:°C|℃)",
+                                                    lambda r: (r.group(1) + "攝氏" if r.group(1) else "") + number(r.group(2)) + "度", text)
+
+
 def _variable_minus(m: re.Match) -> str:
     """2x-3 -> 2x減3. Not 5m-10m or 2x-4x: the same letter after the second number makes it a range of amounts."""
-    return m.group(0) if m.group(3) == m.group(1) else m.group(1) + "減" + m.group(2) + m.group(3)
+    if m.group(3) == m.group(1) or _is_a_label(m):
+        return m.group(0)
+    return m.group(1) + "減" + m.group(2) + m.group(3)
+
+
+def _room_after_word(m: re.Match) -> str:
+    """教室205 -> 教室二零五, and each room joined to it by 、 和 及 到: 教室305、306. A number that is an amount is
+    left for the plain rule: 教室100間, 教室1500平方公尺."""
+    tail = m.string[m.end():m.end() + 6]
+    amount_last = _followed_by_count(tail) or tail.lstrip(" ").startswith(ROOM_AMOUNT_AFTER)
+    more = list(re.finditer(r"\d+", m.group(3)))
+    if amount_last and not more:
+        return m.group(0)
+    keep = more[-1].start() if amount_last else None   # the last one is the amount: 教室305到2026年
+    width = len(m.group(2))
+    rest = re.sub(r"\d+", lambda d: d.group(0) if d.start() == keep or len(d.group(0)) != width else digit_by_digit(d.group(0)), m.group(3))
+    return m.group(1) + digit_by_digit(m.group(2)) + rest
 
 
 def _room_or_discount(m: re.Match) -> str:
@@ -3417,6 +3484,8 @@ def _two_is_a_name(m: re.Match, after: str) -> bool:
         return True
     if after.startswith("代") and (before in GENERATION_BEFORE or (before.isascii() and before.isalpha())):
         return True   # 富二代, AirPods 二代
+    if after.startswith("代") and GENERATIONS_COUNTED_BEFORE.search(head) and GENERATIONS_OF.match(m.string, m.end()):
+        return False   # 這兩代產品, 前兩代主機 (這二代健保 and 前二代移工 keep their names)
     if after.startswith("次") and re.search(r"[\d一二三四五六七八九]\s*元$", head):
         return True   # the second 2 of 2元2次
     name = ORDER_AFTER.match(m.string, m.end())
@@ -3469,10 +3538,12 @@ def _rewrite(text: str) -> str:
     t = re.sub(r"(?<![\d.])(?<!\d[:：])(\d{1,3})[:：](\d{1,3})(?![\d:：])", lambda m: number(m.group(1), False) + "比" + number(m.group(2), False), t)
     # a hyphen after a variable is a minus: 2x-3, x-3=5 (before the rules for numbers beside Latin letters eat it)
     t = re.sub(r"(?<=\d)([xyzabcnt])-(\d+(?:\.\d+)?)([A-Za-z]?)", _variable_minus, t)
-    t = re.sub(r"(?<![A-Za-z0-9])([xyzn])-(?=\d)", r"\1減", t)
+    t = re.sub(r"(?<![A-Za-z0-9])([xyzn])-(\d+(?:\.\d+)?)", lambda m: m.group(0) if _is_a_label(m) else m.group(1) + "減" + m.group(2), t)
     # temperature: a range first (20-25°C, 20°C~25°C, -5~-3℃), then a single reading
-    t = re.sub(rf"(?<![\dA-Za-z.,\-−])([-−])?({NUM})\s*(?:°C|℃)?\s*[-−–~～到至]\s*([-−])?({NUM})\s*(?:°C|℃)", _celsius_range, t)
-    t = re.sub(rf"(?<![\dA-Za-z])([-−])?({NUM})\s*(?:°C|℃)",
+    # three or more readings in a row are a list: each is read, the marks between them stay (none is 零下)
+    t = re.sub(rf"(?<![\dA-Za-z.,\-−])([-−])?{NUM}\s*(?:°C|℃)(?:\s*[-−–~～]\s*{NUM}\s*(?:°C|℃)){{2,}}", _celsius_list, t)
+    t = re.sub(rf"(?<![\dA-Za-z.,\-−])(?:(?<!{SAID}度)([-−]))?({NUM})\s*(?:°C|℃)?\s*[-−–~～到至]\s*([-−])?({NUM})\s*(?:°C|℃)", _celsius_range, t)
+    t = re.sub(rf"(?<![\dA-Za-z])(?:(?<!{SAID}度)([-−]))?({NUM})\s*(?:°C|℃)",
                lambda m: "攝氏" + ("零下" if m.group(1) else "") + number(m.group(2)) + "度", t)
     # a minus sign right before the digits, at the start or after a space or an opening mark (3-5 and A-3 are not minus)
     # right after a word that leads to a value it is a minus as well: 氣溫-5度, 等於-3
@@ -3510,8 +3581,7 @@ def _rewrite(text: str) -> str:
     t = re.sub(r"(?<![\d.,])(\d+)(?=[A-Za-z])", lambda m: _by_letters(m.group(1)), t)
     # a room is said digit by digit, and so is a two-digit discount: 205教室, 85折 (not 共有120教室, 12折線圖, 第11折)
     t = re.sub(r"(?<![\d.,])(\d{3,4})(?=\s*(?:教室|號房|號室))|(?<![\d.,])([1-9][1-9])(?=\s*折)", _room_or_discount, t)
-    t = re.sub(rf"({ROOM_WORDS}\s*)(\d{{3,4}})(?![\d,.\-/:：%‰A-Za-z])",
-               lambda m: m.group(0) if _followed_by_count(m.string[m.end():m.end() + 6]) else m.group(1) + digit_by_digit(m.group(2)), t)
+    t = re.sub(rf"({ROOM_WORDS}\s*)(\d{{3,4}})((?:\s*(?:、|和|及|與|或|跟|到|至)\s*\d{{3,4}})*)(?![\d,.\-/:：%‰A-Za-z])", _room_after_word, t)
     # 2、3題 counts (兩、三題); 第2、3題, 2、3年級 and 2、3次方 do not
     t = re.sub(r"(?<![\d.,第])2(?=\s*[、,，]\s*(\d)\s*([㐀-鿿]{1,3}))",
                lambda m: "兩" if m.group(2).startswith(MEASURES) and not m.group(2).startswith(("月", "號", "日", "樓", "年級"))
@@ -8437,6 +8507,51 @@ class SpokenNumbers(unittest.TestCase):
         self.check({"做過2次函數的題目": "做過二次函數的題目", "考過2次函數": "考過二次函數", "寫過2次函數": "寫過二次函數",
                     "考過2次函數測驗": "考過兩次函數測驗", "做過2次方程式練習": "做過兩次方程式練習", "超過2次": "超過兩次", "考過2次": "考過兩次",
                     "這是2代產品": "這是二代產品", "2代處理器": "二代處理器", "2代人": "兩代人", "祖孫2代": "祖孫兩代"})
+
+    def test_a_falling_temperature_is_a_range_and_a_sum_is_written_as_one(self):
+        """Second look 2027-01-02: the larger amount first was always read as a subtraction."""
+        self.check({"氣溫從30度-25度": "氣溫從三十度到二十五度", "體溫從39度-37度": "體溫從三十九度到三十七度",
+                    "40度-35度的熱水": "四十度到三十五度的熱水", "降溫30度-20度": "降溫三十度到二十度", "由30度-20度": "由三十度到二十度",
+                    "從25度-18度": "從二十五度到十八度", "體溫37度-36度": "體溫三十七度到三十六度", "100度-0度": "一百度到零度",
+                    "烤箱200度-180度烤十分鐘": "烤箱兩百度到一百八十度烤十分鐘", "熔點1500度-1400度": "熔點一千五百度到一千四百度",
+                    # written as a sum: an = beside it, a word that asks for one, an angle in the sentence, or a bare angle over 100
+                    "求90度-45度": "求九十度減四十五度", "計算90度-30度": "計算九十度減三十度", "答案等於90度-30度": "答案等於九十度減三十度",
+                    "內角180度-60度": "內角一百八十度減六十度", "補角是180度-70度": "補角是一百八十度減七十度",
+                    "360度-120度": "三百六十度減一百二十度", "30度-25度=5度": "三十度減二十五度=五度"})
+
+    def test_three_celsius_readings_are_a_list_without_a_minus(self):
+        self.check({"20°C-25°C-30°C": "攝氏二十度-攝氏二十五度-攝氏三十度", "10℃-20℃-30℃": "攝氏十度-攝氏二十度-攝氏三十度",
+                    "15°C-20°C-25°C-30°C": "攝氏十五度-攝氏二十度-攝氏二十五度-攝氏三十度",
+                    "20-25°C-30°C": "攝氏二十到二十五度-攝氏三十度", "-5°C-0°C-5°C": "攝氏零下五度-攝氏零度-攝氏五度",
+                    "20°C-25°C": "攝氏二十到二十五度", "溫度-5°C": "溫度攝氏零下五度", "溫度-5~-3°C": "溫度攝氏零下五到零下三度",
+                    "冷藏2-8°C，冷凍-18°C": "冷藏攝氏二到八度，冷凍攝氏零下十八度"})
+
+    def test_rooms_counted_sized_and_listed(self):
+        self.check({"全校接近200教室": "全校接近兩百教室", "接近300教室": "接近三百教室",
+                    "教室1500平方公尺": "教室一千五百平方公尺", "教室120坪": "教室一百二十坪", "教室1000瓦冷氣": "教室一千瓦冷氣",
+                    "教室305、306": "教室三零五、三零六", "教室305到308": "教室三零五到三零八", "會議室301及302": "會議室三零一及三零二",
+                    "病房501、502": "病房五零一、五零二", "教室305、306、307": "教室三零五、三零六、三零七",
+                    "教室301、302共2間": "教室三零一、三零二共兩間", "教室305到20人": "教室三零五到二十人",
+                    "走近301教室": "走近三零一教室", "靠近205教室的樓梯": "靠近二零五教室的樓梯", "教室205": "教室二零五",
+                    "教室100間": "教室一百間"})
+
+    def test_generations_of_a_product_that_are_counted(self):
+        self.check({"這2代產品都賣得好": "這兩代產品都賣得好", "前2代產品": "前兩代產品", "連續2代產品": "連續兩代產品",
+                    "近2代產品": "近兩代產品", "上2代產品": "上兩代產品", "相差2代版本": "相差兩代版本", "這2代主機": "這兩代主機",
+                    "這是2代產品": "這是二代產品", "2代產品上市": "二代產品上市", "目前2代產品已上市": "目前二代產品已上市",
+                    "最近2代產品上市": "最近二代產品上市", "晚上2代產品開賣": "晚上二代產品開賣", "第2代產品": "第二代產品",
+                    "這2代健保": "這二代健保", "1、2代產品": "一、二代產品"})
+
+    def test_a_seat_a_class_or_a_model_is_not_algebra(self):
+        self.check({"座位12a-14b": "座位十二a十四b", "第2a-2c題": "第二a二c題", "3b-2教室": "三b-二教室", "6a-2班": "六a-二班",
+                    "型號x-100": "型號x一零零", "z-1系列": "z-一系列", "型號3a-200": "型號三a二零零",
+                    "2x-3": "二x減三", "x-3=5": "x減三=五", "2a-3b": "二a減三b", "第n-1項": "第n減一項", "n-1項": "n減一項"})
+
+    def test_a_town_whose_name_ends_in_shan_is_a_label(self):
+        self.check({"臺北-25度、松山-26度": "臺北-二十五度、松山-二十六度", "龜山-20度，林口-18度": "龜山-二十度，林口-十八度",
+                    "岡山-30度": "岡山-三十度", "松山區-26度": "松山區-二十六度",
+                    "合歡山-2度，玉山-5度": "合歡山負二度，玉山負五度", "山上-3度": "山上負三度", "山區-3度": "山區負三度",
+                    "陽明山-1度": "陽明山負一度"})
 
     def test_what_must_not_change(self):
         for text in ("沒有數字的句子。", "百分之五點一", "看 https://a.example.com/v2/3 就好", "寄到 a1b2@example.com",

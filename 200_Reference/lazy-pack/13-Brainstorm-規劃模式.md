@@ -373,7 +373,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先確認需求與計劃再實作。"
 metadata:
   short-description: 先確認需求與計劃（Quick 或 RDQ），同意後才實作
-  version: "0.3.15"
+  version: "0.3.16"
   last-updated: "2027-01-02"
 ---
 
@@ -434,7 +434,7 @@ metadata:
 
 ## 共用溝通原則
 
-- 全程使用繁體中文。規格卡、計劃與提問裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「名額 20 人」「用 Google 表單」），全形標點旁邊不留；使用者的原話放引號照抄，程式碼、檔名、路徑與網址不動。規格卡沒留的地方 `check_rdq_spec.py` 會擋（`ERROR`、結束代碼 1）：加 `--fix-spacing` 直接補進檔案；正式名稱這類確定要照原樣留的，用 `--allow-spacing 片段 理由` 放行（理由不能空）。
+- 全程使用繁體中文。規格卡、計劃與提問裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「名額 20 人」「用 Google 表單」），全形標點旁邊不留；使用者的原話放引號照抄，程式碼、檔名、路徑與網址不動。規格卡沒留的地方 `check_rdq_spec.py` 會擋（`ERROR`、結束代碼 1）：加 `--fix-spacing` 直接補進檔案；正式名稱這類確定要照原樣留的，用 `--allow-spacing 片段 理由` 放行（片段照 ERROR 訊息列出的那一處寫，只寫「AI」這種太短的不放行；理由不能空；放行幾處會印出來）。網址、連結目標、`[[雙鏈]]`、`#標籤` 與路徑連同裡面的中文不算也不補；用 `-` 從標準輸入加 `--fix-spacing` 時，補好的全文印到標準輸出，其餘檢查照常做、結果印到標準錯誤。
 - 不重問對話、附件、專案規則、`HANDOFF.md` 或現有檔案已經回答的事項。
 - Quick 模式一次只問一個主要問題。
 - RDQ 模式可在同一輪列出多個選項題與建議，題數與輪數照 `rdq-method.md` 的互動預算。
@@ -1550,8 +1550,12 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" <<'AGENT_LAZYP
   python3 check_rdq_spec.py <檔> --fix-spacing               # 把中文緊貼英文、數字的地方補上半形空白，寫回檔案再檢查
   python3 check_rdq_spec.py <檔> --allow-spacing 片段 理由    # 確定要照原樣留的片段；理由不能空，可重複
 
-本文裡中文字緊貼英文字母或數字是 ERROR（frontmatter、「」『』裡的原話、> 引用行、程式碼、網址、信箱、路徑與檔名不算）。
---fix-spacing 只插入半形空白，其他位元組不動；用 - 從標準輸入讀時，只把補好的全文印到標準輸出。
+本文裡中文字緊貼英文字母或數字是 ERROR。不算的：frontmatter、「」『』裡的原話、> 引用行、反引號與成對 ``` 裡的程式碼、
+網址、連結目標、[[雙鏈]]、#標籤、信箱、路徑與檔名（連同裡面的中文）。落單的一行 ``` 不當程式碼，後面照常檢查，另印一行 WARN。
+--fix-spacing 只插入半形空白，其他位元組不動；用 - 從標準輸入讀時，補好的全文印到標準輸出，其餘檢查照常對補好的內容做，
+ERROR、WARN、RESULT 印到標準錯誤，結束代碼照常。
+--allow-spacing 的片段照 ERROR 訊息列出的那一處寫（整段，或至少含交界兩側各一個字），只放行片段裡面的交界；
+片段太短（只寫「AI」「3」）或理由是空的不放行、算 ERROR（這時 --fix-spacing 也不補）；WARN 會寫放行了幾處、在本文第幾行。
 
 結束代碼：0 通過（可能有 WARN）、1 有 ERROR、2 用法或讀檔錯誤。
 只用 Python 標準函式庫，不連網；只有加了 --fix-spacing 才改檔。
@@ -1646,9 +1650,13 @@ def find_section(sections, name):
 # 中文和英文字母、數字之間的半形空白：每支檢查逐字相同的一段（各技能自己帶一份，不跨技能匯入）。
 # 改這一段要每一份一起改；各技能的測試用這一段的雜湊與同一張案例表把關。
 # 規則：中文字緊貼英文字母或數字（兩個方向、隔著 ** 粗體記號也算）就是一處；全形英數先當成半形再判，訊息用原文。
-# 不算的：``` 程式碼區塊、> 引用行、反引號、$…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、
-# 〔？聽不準的詞〕、<!-- 註解 -->、網址、信箱、@帳號與 #標籤（只到中文字前）、路徑、檔名與網域。
-# 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML 這類斜線並列的詞。
+# 不算的：成對的 ``` 程式碼區塊（落單的一行 ``` 不當程式碼，用 spacing_lone_fence 找出來提醒）、> 引用行、反引號、
+# $…$ 與 \(…\) 算式、{{樣板}}、{欄位}、「」『』裡照抄的原話、〔？聽不準的詞〕、<!-- 註解 -->、Markdown 裡的 HTML 標籤、信箱，
+# 以及下面這些「整個本體連同裡面的中文」：網址（到空白或全形標點為止；example.com/… 這種沒寫協定的也算）、
+# Markdown 連結與圖片的目標 (…)、[[雙鏈]]、#標籤（不是數字開頭）、前面不是字的 @帳號、~/ ./ ../ 或 / 開頭的路徑（到空白或全形標點為止）、
+# 其他路徑（中文那一段後面還有 / 或有副檔名才算路徑的一部分）、檔名與網域。
+# 要報的：日期與比例（3/31、24/7）、量詞（共3堂）、一般引號 "…" 裡的字、AI/ML、pull/push 這類斜線並列的詞、
+# 1.AI、Mr.Wang 這種不是檔名的寫法、連結文字兩側（[ 與 ](…) 當成透明的）、排名#1 這種數字開頭的、緊貼在中文後面的 @帳號 後面的中文。
 # 每一步都只往前掃一次，長而沒有空白的輸入不會變慢。
 import bisect as _sp_bisect
 import re as _sp_re
@@ -1669,70 +1677,102 @@ SP_SPANS = _sp_re.compile(
     r"|\$?\{\{[^{}\n]*\}\}|\$\{[^{}\n]*\}|\{[^{}\s]+\}"
     r"|「[^「」\n]*」|『[^『』\n]*』|〔？[^〔〕\n]*〕"
     r"|<!--[^<\-]*(?:(?:-(?!->)|<(?!!--))[^<\-]*)*-->"
-    r"|(?:https?://|www\.)[^\s" + SP_WIDE + SP_CJK + r"]+", _sp_re.I)
+    r"|\[\[[^\[\]\n]*\]\]"
+    r"|\[(?=[^\[\]\n]*\]\()"
+    r"|\]\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)"
+    r"|</?[A-Za-z][A-Za-z0-9:\-]*(?:[ \t][^<>\n]*)?/?>"
+    r"|(?:https?://|www\.)(?:[^\s<>\"()\x00\x01" + SP_WIDE + r"]+|\([^\s<>\"()\x00\x01" + SP_WIDE + r"]*\))+"
+    r"|#(?<![A-Za-z0-9_/&#@].)[A-Za-z_" + SP_CJK + r"][A-Za-z0-9_" + SP_CJK + r"]*(?:[.\-/][A-Za-z0-9_" + SP_CJK + r"]+)*"
+    r"|@(?<![A-Za-z0-9_/&#@" + SP_CJK + r"].)[A-Za-z0-9_" + SP_CJK + r"]+(?:[.\-/][A-Za-z0-9_" + SP_CJK + r"]+)*"
+    r"|@(?<=[" + SP_CJK + r"].)[A-Za-z0-9_]+(?:[.\-][A-Za-z0-9_]+)*", _sp_re.I)
 SP_CHUNK = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%]+")
 SP_MAIL = _sp_re.compile(r"[A-Za-z0-9_.%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+\Z")
-SP_TAG = _sp_re.compile(r"[@#][A-Za-z0-9_.\-]+\Z")
+SP_HASH = _sp_re.compile(r"#[A-Za-z0-9_.\-]+\Z")
 SP_SEGMENT = _sp_re.compile(r"[a-z][a-z0-9\-]{2,}\Z")
-SP_EXT = _sp_re.compile(r"[A-Za-z][A-Za-z0-9]{1,4}\Z")
+SP_EXT = _sp_re.compile(r"(?:[a-z][a-z0-9]{1,4}|[A-Z][A-Z0-9]{1,4})\Z")
 SP_STEM = _sp_re.compile(r"[A-Za-z0-9_\-" + SP_CJK + r"]")
-SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"]\*{0,3}[A-Za-z0-9]|[A-Za-z0-9]\*{0,3}[" + SP_CJK + r"]))")
+SP_ROOT = _sp_re.compile(r"~/|\.\.?/")
+SP_DOMAIN = _sp_re.compile(r"(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}/")
+SP_TAIL = _sp_re.compile(r"[A-Za-z0-9_.~+\-/@#%?=&:" + SP_CJK + r"]*")
+SP_TAIL_FILE = _sp_re.compile(r"[^/]*?\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9_\-])")
+SP_BEFORE_ROOT = _sp_re.compile(r"[A-Za-z0-9_" + SP_CJK + r"]")
+# [ 與 ](…) 蓋成 \x01：交界照樣隔著它們判（連結文字兩側要留空白），其餘蓋成 \x00。
+SP_GAP = _sp_re.compile(r"(?=([" + SP_CJK + r"](?:[A-Za-z0-9]|[*\x01]\*{0,2}\x01*\*{0,3}[A-Za-z0-9])"
+                        r"|[A-Za-z0-9](?:[" + SP_CJK + r"]|[*\x01]\*{0,2}\x01*\*{0,3}[" + SP_CJK + r"])))")
 SP_STOP = "\x00，。；：！？、,;:!?（）()「」『』｜|"
 
 
 def _sp_exempt(chunk):
-    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、@帳號、#標籤、路徑、檔名、網域）；0 是照常判斷。"""
+    """一串英數與 . / @ # 這類符號裡，開頭幾個字不用補空白（信箱、路徑、檔名、網域）；0 是照常判斷。"""
     core = chunk.rstrip(".")
-    if not core:
+    if not core or core[0] == "@":
         return 0
-    if core[0] in "@#":
-        return len(core) if SP_TAG.match(core) else 0
+    if core[0] == "#":  # 數字開頭的色碼與標籤（#4AB897）；只有數字的 #1 是排名，照常判斷
+        return len(core) if SP_HASH.match(core) and core.upper() != core.lower() else 0
     if "@" in core:
         return len(core) if SP_MAIL.match(core) else 0
     if "/" in core:
         # 路徑至少要有英文字母（3/31、2027/1/2、24/7 是日期與比例），而且看得出是路徑：
-        # / ~ . 開頭、/ 結尾、含 . 或 _，或有一段是三個字以上的小寫字（AI/ML、A/B、iOS/Android 是並列的詞）。
+        # / ~ . 開頭、/ 結尾、含 . 或 _，或有兩個以上的 / 而且有一段是三個字以上的小寫字
+        # （AI/ML、A/B、iOS/Android、pull/push 是並列的詞）。
         if core.upper() == core.lower():
             return 0
         if core[0] in "/~." or core[-1] == "/" or "." in core or "_" in core:
             return len(core)
-        return len(core) if any(SP_SEGMENT.match(part) for part in core.split("/", 8)[:8]) else 0
+        parts = core.split("/", 8)[:8]
+        return len(core) if len(parts) > 2 and any(SP_SEGMENT.match(part) for part in parts) else 0
     if "~" in core or "+" in core or "#" in core or "%" in core or ".." in core:
         return 0
-    # 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字）；.env 這類點開頭的檔名也算。
+    # 檔名與網域：名稱.副檔名（副檔名是字母開頭的 2 到 5 個英數字，全小寫或全大寫；名稱要有字母）。
+    # 1.AI、2.GPT 是編號，Mr.Wang 是稱呼，vs.AI 是兩個詞；.env 這類點開頭的檔名要全小寫（.NET 不算）。
     cut = core.rfind(".")
-    if cut < 0:
+    if cut < 0 or not SP_EXT.match(core, cut + 1):
         return 0
     if cut == 0:
-        return len(core) if core.upper() != core.lower() else 0
-    return len(core) if SP_EXT.match(core, cut + 1) else 0
+        return len(core) if core[1:].islower() else 0
+    stem = core[:cut]
+    if stem.upper() == stem.lower() or (core[cut + 1].isupper() and stem != stem.upper()):
+        return 0  # 名稱沒有字母，或小寫名稱配大寫副檔名（vs.AI）
+    return len(core)
 
 
-def _sp_masked(text, spans):
-    """把 spans（(起, 迄)，照起點排好）蓋成等長的 \\x00。"""
+def _sp_path_end(masked, end, rooted):
+    """路徑的英數那一串到 end：連同後面的中文一起算到哪裡。rooted 是 ~/ ./ ../ / 開頭或網域開頭（整串到空白為止）。"""
+    tail = SP_TAIL.match(masked, end).group(0)
+    if rooted:
+        return end + len(tail.rstrip("."))
+    keep = tail.rfind("/") + 1  # 中文那一段後面還有 / 才算路徑的一部分
+    named = SP_TAIL_FILE.match(tail, keep)  # 或最後一段有副檔名
+    return end + (named.end() if named else keep)
+
+
+def _sp_masked(text, spans, fill="\x00"):
+    """把 spans（(起, 迄)，照起點排好）蓋成等長的 fill。"""
     out, at = [], 0
     for lo, hi in spans:
         if hi <= at:
             continue
         lo = max(lo, at)
         out.append(text[at:lo])
-        out.append("\x00" * (hi - lo))
+        out.append(fill * (hi - lo))
         at = hi
     out.append(text[at:])
     return "".join(out)
 
 
-def spacing_points(text, hide=(), allow=()):
+def spacing_points(text, hide=(), allow=(), quote_lines=True, used=None):
     """(蓋掉不算的片段之後的文字, 每一處交界 [(起點, 長度, 該插入空白的位置)])。
 
-    hide：另外不看的 (起, 迄)。allow：放行的片段，出現的地方（連同它前後緊貼的交界）都不算。"""
+    hide：另外不看的 (起, 迄)。allow：放行的片段，整個落在某一次出現裡面的交界不算（片段邊上的交界照算）。
+    quote_lines=False：行首的 > 不是引用行（HTML 的文字節點）。
+    used 給一個 list 就記下放行掉的 (第幾個片段, 那一次出現的位置)；同一次出現放掉幾個交界都只記一筆。"""
     masked = text.translate(SP_HALF)
-    spans = list(hide)
-    for piece in allow:
+    spans, allowed = list(hide), []
+    for index, piece in enumerate(allow):
         piece = piece.translate(SP_HALF)
         at = masked.find(piece) if piece else -1
         while at >= 0:
-            spans.append((at, at + len(piece)))
+            allowed.append((at, at + len(piece), index))
             at = masked.find(piece, at + len(piece))
     fence = None
     for match in SP_FENCE.finditer(masked):
@@ -1741,32 +1781,74 @@ def spacing_points(text, hide=(), allow=()):
         elif match.group(1) == fence[0]:
             spans.append((fence[1], match.end()))
             fence = None
-    if fence is not None:
-        spans.append((fence[1], len(masked)))
-    spans.extend(match.span() for match in SP_QUOTE_LINE.finditer(masked))
+    if quote_lines:
+        spans.extend(match.span() for match in SP_QUOTE_LINE.finditer(masked))
     if spans:
         masked = _sp_masked(masked, sorted(spans))
-    spans = [match.span() for match in SP_SPANS.finditer(masked)]
+    spans, clear = [], []
+    for match in SP_SPANS.finditer(masked):
+        first = masked[match.start()]
+        link = first == "]" or (first == "[" and match.end() - match.start() == 1)
+        (clear if link else spans).append(match.span())
     if spans:
         masked = _sp_masked(masked, spans)
-    spans = []
+    if clear:
+        masked = _sp_masked(masked, clear, "\x01")
+    spans, done = [], 0
     for match in SP_CHUNK.finditer(masked):
-        size = _sp_exempt(match.group(0))
-        if size:
-            lo = match.start()
+        lo, end, chunk = match.start(), match.end(), match.group(0)
+        if lo < done or ("/" not in chunk and "." not in chunk and "@" not in chunk and chunk[0] != "#"):
+            continue
+        size = _sp_exempt(chunk)
+        rooted = SP_ROOT.match(chunk) or (chunk[0] == "/" and not (lo and SP_BEFORE_ROOT.match(masked[lo - 1])))
+        if "/" in chunk and (size == len(chunk) or (rooted and not size)):
+            hi = _sp_path_end(masked, end, rooted or SP_DOMAIN.match(chunk))
+            if not size and hi == end:
+                continue  # 只有 ./ ../ / 而後面沒有東西：不是路徑
+        elif size:
+            hi = lo + size
             if masked[lo] == "." and lo:
                 # 「第3章.md」「報告v2.md」：副檔名前面緊貼的中英數字是檔名的一部分
                 floor = max(0, lo - 40)
                 while lo > floor and SP_STEM.match(masked[lo - 1]):
                     lo -= 1
-            spans.append((lo, match.start() + size))
+        else:
+            continue
+        spans.append((lo, hi))
+        done = hi
     if spans:
         masked = _sp_masked(masked, spans)
     points = []
     for match in SP_GAP.finditer(masked):
-        at, size = match.start(), len(match.group(1))
-        points.append((at, size, at + 1 if masked[at] > "\u2fff" else at + size - 1))
+        at, stop = match.span(1)
+        points.append((at, stop - at, at + 1 if masked[at] > "\u2fff" else stop - 1))
+    if allowed and points:
+        allowed.sort()
+        starts, widest = [], []
+        for span in allowed:
+            starts.append(span[0])
+            widest.append(span if not widest or span[1] > widest[-1][1] else widest[-1])
+        kept = []
+        for point in points:
+            k = _sp_bisect.bisect_right(starts, point[0]) - 1
+            if k >= 0 and widest[k][1] >= point[0] + point[1]:
+                if used is not None and (not used or used[-1] != (widest[k][2], widest[k][0])):
+                    used.append((widest[k][2], widest[k][0]))
+            else:
+                kept.append(point)
+        points = kept
     return masked, points
+
+
+def spacing_lone_fence(text):
+    """落單的 ``` 或 ~~~（沒有成對的那一行）在第幾行；都成對回 0。落單的不當程式碼，後面的字照常檢查。"""
+    fence = None
+    for match in SP_FENCE.finditer(text):
+        if fence is None:
+            fence = (match.group(1), match.start())
+        elif match.group(1) == fence[0]:
+            fence = None
+    return text.count("\n", 0, fence[1]) + 1 if fence else 0
 
 
 def _sp_snippets(text, masked, points):
@@ -1791,9 +1873,12 @@ def _sp_snippets(text, masked, points):
     return found
 
 
-def spacing_gaps(text, hide=(), allow=()):
-    """[(位置, 前後一小段原文)]：擠在一起的幾個交界（「用AI做圖」）合成一處。"""
-    masked, points = spacing_points(text, hide, allow)
+def spacing_gaps(text, hide=(), allow=(), used=None):
+    """[(位置, 前後一小段原文)]：擠在一起的幾個交界（「用AI做圖」）合成一處。used 給一個 list 就記下放行掉的 (第幾個片段, 行號)。"""
+    dropped = None if used is None else []
+    masked, points = spacing_points(text, hide, allow, True, dropped)
+    if dropped:
+        used.extend(zip((which for which, _ in dropped), spacing_lines(text, [at for _, at in dropped])))
     return _sp_snippets(text, masked, points)
 
 
@@ -1822,14 +1907,29 @@ def spacing_listed(spots, joiner="、"):
 
 
 def spacing_allowances(pairs):
-    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的不放行。"""
+    """放行參數 [(片段, 理由)] → (放行的片段, 說不通的參數)。片段或理由是空的、片段本身沒有緊貼處（只寫 AI、3）不放行。"""
     fine, wrong = [], []
     for piece, reason in pairs:
-        if piece and piece.strip() and reason and reason.strip():
-            fine.append(piece)
+        if not (piece and piece.strip()):
+            wrong.append("放行參數沒有寫片段")
+        elif not (reason and reason.strip()):
+            wrong.append(f"「{piece}」的放行理由是空的")
+        elif not spacing_points(piece)[1]:
+            wrong.append(f"「{piece}」太短：片段要照檢查訊息列出的那一處寫，至少含交界兩側各一個字（例如「用AI」），只寫「AI」「3」不放行")
         else:
-            wrong.append(f"「{piece}」的放行理由是空的" if piece and piece.strip() else "放行參數沒有寫片段")
+            fine.append(piece)
     return fine, wrong
+
+
+def spacing_allowed(pieces, used):
+    """每個放行片段放掉幾處（片段出現而且真的放掉交界的地方，一次出現算一處）、在哪：[(片段, 幾處, 「第 3、7 行」或空字串)]。
+    used 是 spacing_gaps／spacing_html_scan 記下的 (第幾個片段, 行號)。"""
+    out = []
+    for index, piece in enumerate(pieces):
+        lines = [line for which, line in used if which == index]
+        shown = sorted(set(lines))
+        out.append((piece, len(lines), "第 " + "、".join(str(line) for line in shown[:SP_SHOWN]) + " 行" if shown else ""))
+    return out
 # ==== spacing-core:text end ====
 
 FRONTMATTER_SPAN = re.compile(r"\A\ufeff?---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|\Z)")
@@ -1840,9 +1940,9 @@ def _spacing_hidden(text: str) -> list:
     return [front.span()] if front else []
 
 
-def missing_spaces(body: str, allow=()) -> list[str]:
-    """本文裡中文和英文字母、數字之間沒有半形空白的每一小段（body 不含 frontmatter）。"""
-    return [piece for _, piece in spacing_gaps(body, (), allow)]
+def missing_spaces(body: str, allow=(), used=None) -> list[str]:
+    """本文裡中文和英文字母、數字之間沒有半形空白的每一小段（body 不含 frontmatter）。used：記下放行掉的 (第幾個片段, 本文行號)。"""
+    return [piece for _, piece in spacing_gaps(body, (), allow, used)]
 
 
 def fix_spaces(text: str, allow=()) -> tuple:
@@ -1921,13 +2021,19 @@ def check(text: str, expect_status: str | None = None, allow_spacing=()):
         warnings.append(f"已確認有 {len(untagged)} 條沒標來源象限（行尾加（Ⅰ）／（Ⅱ）／（Ⅲ））")
     allowed, wrong = spacing_allowances(allow_spacing)
     errors.extend(f"--allow-spacing：{why}，不放行" for why in wrong)
-    gaps = missing_spaces("\n".join(body), allowed)
+    used: list = []
+    gaps = missing_spaces("\n".join(body), allowed, used)
+    lone = spacing_lone_fence("\n".join(body))
+    if lone:
+        warnings.append(f"本文第 {lone} 行的 ``` 沒有成對，不當成程式碼，後面的字照常檢查了中英空白")
     if gaps:
         errors.append(f"中文和英文、數字之間沒有半形空白 {len(gaps)} 處：" + spacing_listed(f"「{g}」" for g in gaps)
                       + "（加 --fix-spacing 會直接補進規格卡；使用者的原話放進「」就不算，程式碼、網址、檔名也不算；"
                         "確定要照原樣留的加 --allow-spacing 片段 理由）")
-    warnings.extend(f"中英緊貼照原樣放行：「{piece}」（理由：{reason.strip()}）"
-                    for piece, reason in allow_spacing if piece in allowed)
+    reasons = [reason.strip() for piece, reason in allow_spacing if not spacing_allowances([(piece, reason)])[1]]
+    warnings.extend(f"中英緊貼照原樣放行：「{piece}」（理由：{reason}）："
+                    + (f"放行 {count} 處（本文{where}）" if count else "沒有對到任何一處，片段要和 ERROR 訊息列出的那一處相同")
+                    for (piece, count, where), reason in zip(spacing_allowed(allowed, used), reasons))
     return errors, warnings
 
 
@@ -1938,9 +2044,9 @@ def main(argv=None) -> int:
                     help="要求 status 必須是這個值（交棒或產出計劃前用 confirmed）")
     ap.add_argument("--fix-spacing", action="store_true",
                     help="先把本文裡中文緊貼英文、數字的地方補上半形空白（只插入空白）：給檔案就寫回檔案再檢查；"
-                         "用 - 時只把補好的全文印到標準輸出")
+                         "用 - 時把補好的全文印到標準輸出，檢查結果印到標準錯誤")
     ap.add_argument("--allow-spacing", nargs=2, action="append", default=[], metavar=("片段", "理由"),
-                    help="這一段中英緊貼的字確定要照原樣留（例如正式名稱）；理由不能是空的，可重複")
+                    help="這一段中英緊貼的字確定要照原樣留（例如正式名稱）；片段要含緊貼處、理由不能是空的，可重複")
     args = ap.parse_args(argv)
     try:
         if args.path == "-":
@@ -1950,24 +2056,29 @@ def main(argv=None) -> int:
     except (OSError, UnicodeDecodeError) as exc:
         print(f"ERROR: 讀不到規格卡：{exc}", file=sys.stderr)
         return 2
+    report = sys.stdout
     if args.fix_spacing:
-        text, added = fix_spaces(text, spacing_allowances(args.allow_spacing)[0])
+        allowed, refused = spacing_allowances(args.allow_spacing)
+        text, added = (text, 0) if refused else fix_spaces(text, allowed)   # 放行參數不算時不補：想留的那一段也會被補上空白
         if args.path == "-":
-            sys.stdout.write(text)
-            return 0
-        if added:
+            sys.stdout.write(text)  # 補好的全文給呼叫的人替換；檢查結果另外印到標準錯誤，不混進全文
+            sys.stdout.flush()
+            report = sys.stderr
+        elif added:
             try:
                 Path(args.path).write_bytes(text.encode("utf-8"))
             except OSError as exc:
                 print(f"ERROR: 寫不回規格卡：{exc}", file=sys.stderr)
                 return 2
-        print(f"FIXED: 補了 {added} 處半形空白" + (f"，已寫回 {args.path}" if added else "，檔案沒有改"))
+        print(f"FIXED: 沒有補：有放行參數不算，先改好再補（不然想留的那一段也會被補上空白）" if refused else
+              f"FIXED: 補了 {added} 處半形空白" + ("" if args.path == "-" else f"，已寫回 {args.path}" if added else "，檔案沒有改"),
+              file=report)
     errors, warnings = check(text.replace("\r\n", "\n").replace("\r", "\n"), args.expect_status, args.allow_spacing)
     for e in errors:
-        print(f"ERROR: {e}")
+        print(f"ERROR: {e}", file=report)
     for w in warnings:
-        print(f"WARN: {w}")
-    print(f"RESULT {'fail' if errors else 'ok'} errors={len(errors)} warnings={len(warnings)}")
+        print(f"WARN: {w}", file=report)
+    print(f"RESULT {'fail' if errors else 'ok'} errors={len(errors)} warnings={len(warnings)}", file=report)
     return 1 if errors else 0
 
 
@@ -3229,7 +3340,7 @@ class SpacingTests(unittest.TestCase):
         self.assertEqual((piped.returncode, piped.stdout), (0, GOOD))
 
     def test_allow_needs_a_reason(self):
-        card = GOOD.replace("做一個讓社區居民", "配合iPhone15發表會，做一個讓社區居民")
+        card = GOOD.replace("做一個讓社區居民", "配合 iPhone15發表會，做一個讓社區居民")
         self.assertEqual(run_cli("-", stdin=card).returncode, 1)
         empty = run_cli("-", "--allow-spacing", "iPhone15發表會", " ", stdin=card)
         self.assertEqual(empty.returncode, 1)
@@ -3237,7 +3348,69 @@ class SpacingTests(unittest.TestCase):
         self.assertIn("半形空白 1 處", empty.stdout)
         fine = run_cli("-", "--allow-spacing", "iPhone15發表會", "活動的正式名稱", stdin=card)
         self.assertEqual(fine.returncode, 0, fine.stdout)
-        self.assertIn("WARN: 中英緊貼照原樣放行：「iPhone15發表會」（理由：活動的正式名稱）", fine.stdout)
+        self.assertRegex(fine.stdout, r"WARN: 中英緊貼照原樣放行：「iPhone15發表會」（理由：活動的正式名稱）：放行 1 處（本文第 \d+ 行）")
+
+    def test_links_tags_and_paths_with_chinese_are_left_alone(self):
+        """複驗 N1：含中文的網址、連結目標、雙鏈、標籤與路徑以前會被擋，--fix-spacing 還會把它們拆開。"""
+        sentence = ("見 <https://example.com/第3章> 與 ![圖](../素材/第3週/)，筆記在 [[第3章筆記]]，標籤 #第3週 ，"
+                    "檔案 ~/Documents/第3章/a.txt ，網站 www.example.com/第3章 ，名額20人。")
+        self.assertEqual(self.hits(sentence), ["名額20人"])
+        card = GOOD.replace("做一個讓社區居民報名每月讀書會的單頁表單。", sentence)
+        self.assertEqual(crs.fix_spaces(card)[0], card.replace("名額20人", "名額 20 人"))
+
+    def test_ordinary_words_with_a_slash_or_a_dot_are_still_reported(self):
+        """複驗 N5，以及上一輪修好的 AI/ML、3/31 不能因為路徑的豁免又漏掉。"""
+        for sentence in ("用AI/ML工具", "報名到3/31止", "1.AI工具很好用", "Mr.Wang說好", "用pull/push模式", "排名#1的工具",
+                         "用[Google](https://example.com)表單", "我們用AI寫.NET程式"):
+            self.assertTrue(self.hits(sentence), sentence)
+
+    def test_an_allowance_must_hold_a_gap_and_says_what_it_let_through(self):
+        """複驗 N3：只寫「AI」會把每個 AI 兩側都放掉，也不說放了幾處。"""
+        card = GOOD.replace("做一個讓社區居民", "先用AI整理，AI很快，共13頁，做一個讓社區居民")
+        short = run_cli("-", "--allow-spacing", "AI", "縮寫", stdin=card)
+        self.assertEqual(short.returncode, 1)
+        self.assertIn("「AI」太短", short.stdout)
+        self.assertIn("半形空白 3 處", short.stdout)
+        fine = run_cli("-", "--allow-spacing", "先用AI整", "使用者的說法", "--allow-spacing", "第9章", "沒有這一段", stdin=card)
+        self.assertRegex(fine.stdout, r"「先用AI整」（理由：使用者的說法）：放行 1 處（本文第 \d+ 行）")
+        self.assertIn("「第9章」（理由：沒有這一段）：沒有對到任何一處", fine.stdout)
+        self.assertIn("半形空白 2 處", fine.stdout)
+
+    def test_a_refused_allowance_stops_the_fix(self):
+        card = GOOD.replace("做一個讓社區居民", "先用AI整理，做一個讓社區居民")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "card.md"
+            path.write_text(card, encoding="utf-8")
+            done = run_cli(str(path), "--fix-spacing", "--allow-spacing", "AI", "縮寫")
+            self.assertEqual(done.returncode, 1, done.stdout)
+            self.assertIn("FIXED: 沒有補", done.stdout)
+            self.assertEqual(path.read_text(encoding="utf-8"), card, "想留的那一段不能被補上空白")
+
+    def test_a_lone_fence_hides_nothing_and_is_pointed_out(self):
+        """複驗 N6：一行落單的 ``` 之後整份不查也不說。"""
+        card = GOOD.replace("做一個讓社區居民報名每月讀書會的單頁表單。", "第一段用AI\n```\n第二段用AI做圖")
+        self.assertEqual(crs.missing_spaces(card.split("---", 2)[2]), ["第一段用AI", "第二段用AI做圖"])
+        errors, warnings = crs.check(card)
+        self.assertTrue(any("半形空白 2 處" in e for e in errors), errors)
+        self.assertTrue(any("``` 沒有成對" in w for w in warnings), warnings)
+        closed = GOOD.replace("做一個讓社區居民報名每月讀書會的單頁表單。", "做一個表單。\n```\n用AI\n```")
+        self.assertEqual(crs.check(closed), ([], []))
+
+    def test_fix_on_stdin_still_runs_every_other_check(self):
+        """複驗 N10：從標準輸入補空白時只印全文、結束代碼 0，別的檢查都沒做。"""
+        gap = GOOD.replace("名額 **20** 人（Ⅰ）", "名額**20**人（Ⅰ）")
+        fine = run_cli("-", "--fix-spacing", stdin=gap)
+        self.assertEqual((fine.returncode, fine.stdout), (0, GOOD))
+        self.assertIn("RESULT ok", fine.stderr)
+        broken = gap.replace("status: confirmed", "status: done") if "status: confirmed" in gap else gap.replace("status: draft", "status: done")
+        bad = run_cli("-", "--fix-spacing", stdin=broken)
+        self.assertEqual(bad.returncode, 1, "補得了空白，但別的檢查沒過，結束代碼不能是 0")
+        self.assertEqual(bad.stdout, broken.replace("名額**20**人（Ⅰ）", "名額 **20** 人（Ⅰ）"))
+        self.assertIn("ERROR: status `done`", bad.stderr)
+        self.assertIn("RESULT fail", bad.stderr)
+
+    def test_the_skill_s_own_template_has_no_gap(self):
+        self.assertEqual(crs.missing_spaces(template_block().split("---", 2)[2]), [])
 
 
 class CheckTests(unittest.TestCase):
@@ -3430,8 +3603,8 @@ mod = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = mod
 _spec.loader.exec_module(mod)
 
-TEXT_CORE_SHA256 = "2df7dffc46e7c886b4076a356605fbe2718c678e3382950ac9f68e695324ab4f"
-HTML_CORE_SHA256 = "77b959320bbc7c79b8510a1b88cb4880b2695e46465e593758976f30bce03511"
+TEXT_CORE_SHA256 = "16419bc9305a42154886be43c4a999fa2d72d6e1b666b0e7c6e12595ca832ca6"
+HTML_CORE_SHA256 = "36e3674811b4ce5995cfd0d978140dc492362cbfa7e9afea8bfb0e1b456c8fc4"
 HAS_HTML = False
 # [輸入, 該列出的片段, 補好空白的結果]
 TEXT_CASES = json.loads(r'''[
@@ -3535,10 +3708,8 @@ TEXT_CASES = json.loads(r'''[
 ],
 [
 "#AI工具用AI做圖第3章都沒空白",
-[
-"工具用AI做圖第3章"
-],
-"#AI工具用 AI 做圖第 3 章都沒空白"
+[],
+"#AI工具用AI做圖第3章都沒空白"
 ],
 [
 "#AI工具 很好用",
@@ -3548,9 +3719,9 @@ TEXT_CASES = json.loads(r'''[
 [
 "排名#1的AI工具用AI做圖",
 [
-"的AI工具用AI做"
+"排名#1的AI工具用AI做"
 ],
-"排名#1的 AI 工具用 AI 做圖"
+"排名#1 的 AI 工具用 AI 做圖"
 ],
 [
 "追蹤@arry老師用AI",
@@ -3614,8 +3785,11 @@ TEXT_CASES = json.loads(r'''[
 ],
 [
 "在knowledge/REPOS裡",
-[],
-"在knowledge/REPOS裡"
+[
+"在knowledge",
+"/REPOS裡"
+],
+"在 knowledge/REPOS 裡"
 ],
 [
 "看report.md裡",
@@ -3749,13 +3923,276 @@ TEXT_CASES = json.loads(r'''[
 "第二行用AI"
 ],
 "第一行\n第二行用 AI"
+],
+[
+"<https://example.com/第3章>",
+[],
+"<https://example.com/第3章>"
+],
+[
+"看 https://example.com/第3章 的說明",
+[],
+"看 https://example.com/第3章 的說明"
+],
+[
+"(https://example.com/a)用AI",
+[
+"用AI"
+],
+"(https://example.com/a)用 AI"
+],
+[
+"https://zh.example.org/wiki/AI_(第3版)",
+[],
+"https://zh.example.org/wiki/AI_(第3版)"
+],
+[
+"www.example.com/第3章",
+[],
+"www.example.com/第3章"
+],
+[
+"example.com/第3章",
+[],
+"example.com/第3章"
+],
+[
+"![圖](../素材/第3週/)",
+[],
+"![圖](../素材/第3週/)"
+],
+[
+"[說明](第3章/筆記.md)",
+[],
+"[說明](第3章/筆記.md)"
+],
+[
+"[[第3章筆記]]",
+[],
+"[[第3章筆記]]"
+],
+[
+"[[筆記#第3節|看這裡]]",
+[],
+"[[筆記#第3節|看這裡]]"
+],
+[
+"#第3週",
+[],
+"#第3週"
+],
+[
+"#AI工具 很好用，用AI做圖",
+[
+"用AI做圖"
+],
+"#AI工具 很好用，用 AI 做圖"
+],
+[
+"加上#AI標籤",
+[],
+"加上#AI標籤"
+],
+[
+"看#第3週的筆記 ，用AI",
+[
+"用AI"
+],
+"看#第3週的筆記 ，用 AI"
+],
+[
+"請 @王小明3號 看",
+[],
+"請 @王小明3號 看"
+],
+[
+"C#很好用，寄 a@b.com用AI",
+[
+"用AI"
+],
+"C#很好用，寄 a@b.com用 AI"
+],
+[
+"色碼#4AB897很亮，#E27F2E也亮",
+[],
+"色碼#4AB897很亮，#E27F2E也亮"
+],
+[
+"排名#123的工具",
+[
+"排名#123的工具"
+],
+"排名#123 的工具"
+],
+[
+"~/Documents/第3章/a.txt",
+[],
+"~/Documents/第3章/a.txt"
+],
+[
+"請看 ./第3章/筆記 這份",
+[],
+"請看 ./第3章/筆記 這份"
+],
+[
+"../素材/第3週/",
+[],
+"../素材/第3週/"
+],
+[
+"看 /素材/第3週/ 裡",
+[],
+"看 /素材/第3週/ 裡"
+],
+[
+"scripts/第3章/run.py裡",
+[],
+"scripts/第3章/run.py裡"
+],
+[
+"docs/第3章.md裡面",
+[],
+"docs/第3章.md裡面"
+],
+[
+"放在drive/quotes/底下用AI",
+[
+"底下用AI"
+],
+"放在drive/quotes/底下用 AI"
+],
+[
+"在/usr/local/第3章/裡用AI",
+[
+"裡用AI"
+],
+"在/usr/local/第3章/裡用 AI"
+],
+[
+"看<span title=\"第3章\">這裡</span>用AI",
+[
+"用AI"
+],
+"看<span title=\"第3章\">這裡</span>用 AI"
+],
+[
+"A / B測試",
+[
+"B測試"
+],
+"A / B 測試"
+],
+[
+"和/或3天",
+[
+"和/或3天"
+],
+"和/或 3 天"
+],
+[
+"1.AI工具很好用",
+[
+"1.AI工具很好用"
+],
+"1.AI 工具很好用"
+],
+[
+"2.GPT很強",
+[
+"2.GPT很強"
+],
+"2.GPT 很強"
+],
+[
+"Mr.Wang說好",
+[
+"r.Wang說好"
+],
+"Mr.Wang 說好"
+],
+[
+"用pull/push模式",
+[
+"用pull/push模"
+],
+"用 pull/push 模式"
+],
+[
+"用input/output裝置",
+[
+"用input/output裝"
+],
+"用 input/output 裝置"
+],
+[
+"排名#1的工具",
+[
+"排名#1的工具"
+],
+"排名#1 的工具"
+],
+[
+"用[Claude](https://claude.ai)做圖",
+[
+"用[Claude"
+],
+"用 [Claude](https://claude.ai) 做圖"
+],
+[
+"用**[Claude](https://claude.ai)**做圖",
+[
+"用**[Claude"
+],
+"用 **[Claude](https://claude.ai)** 做圖"
+],
+[
+"參考[1]的做法",
+[],
+"參考[1]的做法"
+],
+[
+"我們公司用AI寫.NET程式",
+[
+"我們公司用AI寫.NET程"
+],
+"我們公司用 AI 寫.NET 程式"
+],
+[
+"vs.AI的差別",
+[
+"vs.AI的差別"
+],
+"vs.AI 的差別"
+],
+[
+"讀README.MD裡",
+[],
+"讀README.MD裡"
+],
+[
+"第一段用AI\n```\n第二段用AI做圖",
+[
+"第一段用AI",
+"第二段用AI做圖"
+],
+"第一段用 AI\n```\n第二段用 AI 做圖"
+],
+[
+"```\n用AI\n```\n中間用AI\n```\n後面用AI",
+[
+"中間用AI",
+"後面用AI"
+],
+"```\n用AI\n```\n中間用 AI\n```\n後面用 AI"
 ]
 ]''')
 # [輸入, [[行號, 片段]], 補好空白的結果, 沒關上的略過元素]
 HTML_CASES = json.loads(r'''[]''')
 # 長而沒有空白的輸入：以前會平方級變慢的樣式
-LONG_TEXT = ["a", "中", "a.", "_", "{", "\\(", "中a", "「", "$", "#a", "a@", "中.md", "a*中", "/"]
-LONG_HTML = ["<a ", "<a \"", "<li>x", "<b>", "<", "&#x41;", "<p class=\"a b\" data-x>中a"]
+LONG_TEXT = ["a", "中", "a.", "_", "{", "\\(", "中a", "「", "$", "#a", "a@", "中.md", "a*中", "/",
+             "[a](", " #中a", "../中a/", "www.a(中", "[中](a)b", "\n```"]
+LONG_HTML = ["<a ", "<a \"", "<li>x", "<b>", "<", "&#x41;", "<p class=\"a b\" data-x>中a",
+             "<span class=\"n\">1</span>中", "<b>中</b>a"]
 LIMITS = ((50_000, 0.2), (2_000_000, 2.0))
 # 這個技能自己的入口（整支檢查實際會呼叫的那一個）也要一樣快
 ENTRIES = {"missing_spaces": (mod.missing_spaces, "{}"), "fix_spaces": (mod.fix_spaces, "---\\ntask: x\\n---\\n{}"), "check": (mod.check, "---\\nrdq_version: 1\\n---\\n## 一句話任務\\n{}")}
@@ -3822,6 +4259,26 @@ class SameAnswers(unittest.TestCase):
         self.assertEqual(fine, ["iPhone15發表會"])
         self.assertEqual(len(wrong), 3)
 
+    def test_a_piece_with_no_gap_of_its_own_is_not_an_allowance(self):
+        fine, wrong = mod.spacing_allowances([("AI", "縮寫"), ("3", "數字"), ("用AI", "原話")])
+        self.assertEqual(fine, ["用AI"])
+        self.assertEqual(len(wrong), 2)
+        self.assertIn("太短", wrong[0])
+
+    def test_an_allowance_only_covers_the_gaps_inside_it_and_says_where(self):
+        text = "我們用AI做圖\n第二行也用AI做圖，13頁"
+        used = []
+        self.assertEqual(len(mod.spacing_gaps(text, (), ["用AI"], used)), 3, "片段邊上的「I做」與別處的「13頁」照報")
+        self.assertEqual(used, [(0, 1), (0, 2)])
+        self.assertEqual(mod.spacing_allowed(["用AI", "第3章"], used), [("用AI", 2, "第 1、2 行"), ("第3章", 0, "")])
+        self.assertEqual(mod.spacing_fix(text, (), ["用AI"])[0], "我們用AI 做圖\n第二行也用AI 做圖，13 頁")
+
+    def test_a_lone_fence_is_not_code_and_is_pointed_out(self):
+        text = "第一段\n```\n第二段用AI"
+        self.assertEqual(mod.spacing_lone_fence(text), 2)
+        self.assertEqual(mod.spacing_lone_fence("```\n用AI\n```\n好"), 0)
+        self.assertEqual([piece for _, piece in mod.spacing_gaps(text)], ["第二段用AI"])
+
     def test_the_list_stops_at_the_limit_and_says_how_many_more(self):
         spots = [f"「第{n}章」" for n in range(mod.SP_SHOWN + 5)]
         listed = mod.spacing_listed(spots)
@@ -3851,7 +4308,9 @@ class SameAnswers(unittest.TestCase):
 
     @unittest.skipUnless(HAS_HTML, "這個技能沒有 HTML 那一段")
     def test_html_allowance(self):
-        self.assertEqual(mod.spacing_html_scan("<p>我們用<b>AI</b>做圖，第3章</p>", ["用AI做"])[0], [(1, "第3章")])
+        used = []
+        self.assertEqual(mod.spacing_html_scan("<p>第一行</p>\n<p>我們用<b>AI</b>做圖，第3章</p>", ["用AI做"], used)[0], [(2, "第3章")])
+        self.assertEqual(used, [(0, 2)], "一次出現放掉兩個交界，只算一處")
 
 
 class LongLines(unittest.TestCase):

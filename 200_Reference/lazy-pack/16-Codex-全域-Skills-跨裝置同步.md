@@ -793,6 +793,7 @@ tests/test_links_and_entrances.py
 tests/test_protected_places.py
 tests/test_push_mark.py
 tests/test_push_precheck.py
+tests/test_recheck6_tightenings.py
 tests/test_recheck_b3.py
 tests/test_recursive_delete_cases.py
 tests/test_review5_tightenings.py
@@ -885,7 +886,7 @@ name: cross-device-sync
 description: "觸發：跨裝置同步、換新電腦、換模型（全部換成新版）、chezmoi、全域 skills、core-rules、助手資料或 GitHub 備份的安裝與稽核。"
 metadata:
   short-description: Bootstrap and verify cross-agent portability
-  version: "1.5.6"
+  version: "1.5.7"
   last-updated: "2027-01-02"
 ---
 
@@ -2676,7 +2677,7 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 - **`..` 繞回掛載點前綴**：`/private/var/../../System/Volumes/Data/Users/…` 原本沒有先把 `..` 算掉，前綴比不到。現在先正規化再去前綴；前綴連寫兩次也會去兩次。
 - **超過 20 萬字元的指令（`--fail-open`）讀金鑰不檢查**：粗略判斷原本只認指令規則、清空的重導向與刪除。現在註冊了 `secret_reads` 的 Agent（Claude；Codex 沒有註冊，不受影響）也粗略看讀金鑰：文字在 `;`、`|`、`&`、括號與換行切開，含有金鑰路徑必有的字樣（`.env`、`secrets`、`auth.json`，由主檔的樣式算出）的那一段當成一條指令，用和正式檢查同一個函式判斷；`ls`、`test -f`、`cp .env.example .env`、`dotenv` 這些照常放行。粗略看不懂引號與 heredoc，所以超長指令裡一行「某個字 … `.env`」的文字也會擋；這類段落超過 64 段或要比的名稱超過 300 個時直接擋。連粗略看都沒做完而指令超過 6 萬字元時也擋（原本放行）。時間預算用完等其他會走粗略判斷的情況一併適用。沒跟的：經連結或 `cd` 之後的相對路徑。
 - **防護自己的檔案**（屬於 `file_truncate` 類別，三個 Agent 都有）：
-  - 用重導向（`>`、`>|`、`&>`）寫到 hook、啟動器或防護主檔一律擋，不管左邊是什麼指令（原本 `echo '' > hook` 放行）。認法：路徑最後三段是 `cross-device-sync/scripts/agent-guardrails-hook.py`、`…/scripts/guardrails-launcher.py`、`…/assets/agent-guardrails.json`（經哪個入口都算），或解析後就是執行中的這支 hook、它旁邊的啟動器、正在用的主檔。唯一放行的是安裝包的整檔寫法：`cat > 檔 <<'EOF'` 而且內文至少 1,000 字元。要更新請寫到別的檔名、檢查過再 `cp` 或 `mv` 換上去（那兩種不擋）。
+  - 用重導向（`>`、`>|`、`&>`；2027-01-02 複驗後 `>>` 也算）寫到 hook、啟動器或防護主檔一律擋，不管左邊是什麼指令（原本 `echo '' > hook` 放行）。認法：路徑最後三段是 `cross-device-sync/scripts/agent-guardrails-hook.py`、`…/scripts/guardrails-launcher.py`、`…/assets/agent-guardrails.json`（經哪個入口都算），或解析後就是執行中的這支 hook、它旁邊的啟動器、正在用的主檔。唯一放行的是安裝包的整檔寫法：`cat > 檔 <<'EOF'` 而且內文至少 1,000 字元。要更新請寫到別的檔名、檢查過再 `cp` 或 `mv` 換上去（那兩種不擋）。
   - 啟動器的本機狀態資料夾 `~/.local/share/agent-tools/guardrails` 與裡面的 `cache` 內建成保護位置（遞迴刪除擋）；對那個資料夾裡任何檔案的重導向（含 `>>`）也擋。hook 所在的技能資料夾與它的 `scripts`、`assets` 同樣內建成保護位置。這幾項寫在 hook 裡，不在主檔，主檔的清單沒有增減。
   - 沒管的：`tee`、`sed -i`、`python -c` 之類不經重導向的寫法，Agent 的寫檔工具；`release` 由啟動器自己拒絕 Agent。
 - **雲端版 hook 是空檔或寫到一半時，啟動器照樣放行**：空檔、少最後幾行、只剩前半（切在函式邊界）的檔，python 都會正常跑完、結束碼 0、沒有輸出，和「放行」長得一樣。現在啟動器每次呼叫都用環境變數 `GUARDRAILS_ACK` 交給 hook 一個隨機字串，hook 真的跑到判定結束才把它印回來（一行 `{"guardrails_ack": "…"}`；啟動器收下，不會轉給 Agent）。雲端版「結束碼 0 沒有輸出、也沒有確認回覆」當作沒有答案，改由留存版判定；留存版不能用就擋。
@@ -2780,8 +2781,8 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 | # | 原本放行 | 現在 |
 | :-- | :-- | :-- |
 | 1 | `true \| grep -r KEY`、`grep -r KEY < /dev/null`、`rg --hidden KEY < /dev/null`：前面有管線或 `<` 就當成讀標準輸入 | `grep -r`（與 `rgrep`）沒寫路徑時一律看執行的資料夾，不管輸入接了什麼。`rg`／`ag`／`ack`／`ugrep` 只有真的有東西可讀才算讀標準輸入：管線、`<<<`、`<<`、`< 一般檔案`；`< /dev/null` 不算 |
-| 2 | `grep -d recurse`、`--directories=recurse`、`--rec`、`--recurs` | 都算遞迴（`--recursive`、`--dereference-recursive` 的縮寫到 `--rec`、`--der` 為止；`--directories` 的縮寫也認） |
-| 3 | `rg --hidden -A 2 'api/key'`、`grep -rn --color never 'src/a'`：`2`、`never` 被當成樣式，真正的樣式因為寫得像路徑被當成「有指定地方」 | 樣式前面那個選項可能要吃值時（不在 hook 認得的「不吃值的旗標」清單裡：`-A`、`-m`、`--color`、`--sort`、`--max-count`…），後面的字要**真的存在**（檔案、資料夾、前段資料夾存在的萬用字元）才算地方；一個都沒有就照沒寫路徑處理 |
+| 2 | `grep -d recurse`、`--directories=recurse`、`--rec`、`--recurs` | 都算遞迴（`--recursive`、`--dereference-recursive` 的縮寫到 `--rec`、`--der` 為止；`--directories` 的縮寫這一輪只認到五個字元的 `--dir`，更短的 `--di`、`--d` 與 `GREP_OPTIONS` 在同日複驗後補上，見〈複驗後的補嚴〉G3） |
+| 3 | `rg --hidden -A 2 'api/key'`、`grep -rn --color never 'src/a'`：`2`、`never` 被當成樣式，真正的樣式因為寫得像路徑被當成「有指定地方」 | 樣式前面那個選項可能要吃值時（不在 hook 認得的「不吃值的旗標」清單裡：`-A`、`-m`、`--color`、`--sort`、`--max-count`…），後面的字要**真的存在**（檔案、資料夾、前段資料夾存在的萬用字元）才算地方；一個都沒有就照沒寫路徑處理。這一輪只處理「選項 空格 值」；寫成 `--選項=值` 的那一半在同日複驗後補上，見〈複驗後的補嚴〉G1 |
 | 4 | `find . ! -name '*.pyc' -exec grep …`、`-name '*'`、`-not -path './node_modules/*'`：有 `-name`／`-path` 就當成已限定 | 把找到的金鑰檔名拿去對：不帶 `!` 的是限定（對不上才讀不到），帶 `!`／`-not` 的是排除（對得上才算排除）。帶 `-prune`、`!` 接括號的式子不推算，當成每個檔都會交出去；式子裡有 `-o` 時排除不算 |
 | 5 | `grep -rn foo ./x1 … ./x8 .`：只看前 8 個字 | 每個真的是資料夾的起點都看（相對路徑的先看）。超過 64 個資料夾、超過 512 個字，或全部起點合計 0.6 秒內看不完就擋，訊息寫「看不完，請分幾次搜尋」 |
 | 6 | `["apply_patch", "*** Begin Patch …"]`、`bash -lc "apply_patch <<'EOF' …"` 經終端機工具改主檔開關 | 終端機指令的文字裡有 `*** Begin Patch` 時，照 `apply_patch` 工具同一套算（三個 Agent，類別 `recursive_delete`）。指令其餘部分照常檢查 |
@@ -2800,7 +2801,7 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 - 第 1–3 項：樣式剛好和某個存在的檔名或資料夾同名；hook 不認得的選項後面接值、而後面那個字又真的存在。`rg` 在標準輸入是管線的環境（Claude 的 Bash）沒寫路徑時其實讀標準輸入，這裡照資料夾算，是多擋不是缺口。
 - 第 4 項：`find … -exec cat {} +`、`find … | xargs grep`、`fd -x grep`（原本就列在第 1 項的缺口，這一輪沒有做）；`-regex`；`-o` 與括號組出來的複雜式子只粗略判斷。
 - 第 15 項：金鑰檔在萬用字元那一段往下第 4 層以後；值來自變數的萬用字元（`F='.*'; cat $F`）；萬用字元對上的是「裝著金鑰檔的資料夾」再交給會遞迴的程式（`tar czf x.tgz *`、`cp -r * 別處`）；同一個字在同一行另一處加了引號時只看沒加引號的那一次；超過 20 萬字元、只粗略看過的指令不做這項。一個指令最多看 16 個萬用字元、合計 0.3 秒。`dotenv -- sh -c 'echo $KEY'`、`docker compose config` 這類別的印法。
-- 第 18 項：萬用字元刪 hook 檔（`rm …/scripts/*.py`）；`cp`／`tee`／`sed -i`／`python` 覆寫；寫檔工具改 hook 腳本；刪上層更大的資料夾照原本的保護清單判斷。
+- 第 18 項：`cp`／`tee`／`sed -i`／`python` 覆寫；寫檔工具改 hook 腳本；刪上層更大的資料夾照原本的保護清單判斷。（萬用字元刪 hook 檔、刪或搬入口連結、`git rm`、`chmod`、`>>` 在同日複驗後補上，見〈複驗後的補嚴〉G6。）
 - 第 14 項：本機留存版若還是舊版 `deid` hook，雲端版讀不到的那一次仍是安靜放行，到留存版更新為止（`guardrails-launcher.py install --hook <deid_guard_hook.py>` 或背景 `refresh`）。
 - `grep -R` 經連結、起點往下第 4 層、Claude 的 Grep 工具沒掛 hook：同第 1 項原本列的缺口。
 
@@ -2809,7 +2810,7 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 - 有金鑰檔的資料夾裡 `ps aux | grep -r foo`：把 `-r` 拿掉（讀標準輸入本來就不需要）。
 - `rg foo < /dev/null`：寫明路徑（`rg foo src`），或加排除 `-g '!.env*' -g '!*.env'`。
 - `rg -A 2 foo ./還沒建立的資料夾`（選項吃值、後面的路徑又還不存在）：把吃值的選項寫成 `-A2`／`--max-count=1`，或把選項移到樣式後面。樣式前面只有一般旗標時（`grep -rn foo ./out`）不受影響。
-- `find . -name node_modules -prune -o -type f -exec grep …`：改用 `grep -r --exclude-dir=node_modules --exclude='.env*' --exclude='*.env'`，或 `find` 加 `-name '*.py'` 這種金鑰檔對不上的限定。
+- `find . -name node_modules -prune -o -type f -exec grep …`：式子裡有 `-prune` 時，在有金鑰檔的資料夾裡**一律擋**，再加 `-name '*.py'` 這種限定也一樣（2027-01-02 複驗實測；這裡原本寫「加 `-name '*.py'` 就能過」，與程式不符）。實測放行的寫法：`grep -r --include='*.py' --exclude-dir=node_modules foo .`、`grep -r --exclude-dir=node_modules --exclude='.env*' --exclude='*.env' foo .`、`rg -g '*.py' foo`、`rg -tpy foo`，或不用 `-prune` 的 `find . -type f -name '*.py' -not -path './node_modules/*' -exec grep foo {} +`。起點是沒有金鑰檔的子資料夾（`find src -name node_modules -prune -o … -exec grep …`）、`-exec wc -l`、`-print` 不受影響。要不要把這種寫法改回放行見〈複驗後的補嚴〉最後一段。
 - `wc -l *`、`tar czf x.tgz *`、`cat config/*` 而那一層真的有 `prod.env` 這種不是點開頭的金鑰檔：指名要的檔或副檔名（`wc -l *.py`）。只有 `.env` 這種點開頭檔的資料夾不受影響（`*` 對不上點開頭的檔）。`ls`、`echo`、`rm`、`mv`、`chmod`、`git add` 這些不讀內容的程式不擋；加了引號的（`sed 's/.*//'`、`grep 'a.*b'`）不算。
 - `for f in config/*; do echo "$f"; done`：迴圈清單裡的萬用字元對上金鑰檔就擋（和 `for f in .env` 原本就擋一致），改成指名或換個不含金鑰檔的樣式。
 - 終端機指令用 heredoc 寫一份「含有把主檔開關改成 `true` 的 patch 範例」的檔：和寫檔工具的同一種多擋（見下面第 12 條），把範例裡的標記行拆開寫。
@@ -2828,6 +2829,46 @@ AntiGravity 只有這一層，而且兩台電腦的遠端控制都開著，所�
 - 新舊交叉比對：`tests/` 七個案例檔的每一條文字（各判兩次：原本的工作目錄，以及一個放了假金鑰檔的真資料夾）2,930 條、審核者的案例檔 292 條、這一輪另寫的 447 條（168 條日常指令各在有、沒有金鑰檔的資料夾判一次，加 111 條危險寫法），× 三個 Agent 的註冊類別 × 真家目錄與假家目錄，共 22,014 個判定：**舊版擋而新版放行 0 個**；舊版放行而新版擋 754 個（171 條不同的文字），其中既有案例 0 條、日常指令 0 條，全部是該擋的危險寫法。
 - 真實指令重播（這個專案最近 140 份 Claude 工作階段紀錄裡 29,390 條不同的終端機指令，連同當時的工作目錄，Claude 註冊類別與 AntiGravity 全類別各判一次，共 58,780 個判定）：舊版擋而新版放行 0 個；新版多擋 0 個（0 條指令）：兩版的判定完全相同。
 - 耗時（每次呼叫一個行程，和 Agent 實際執行的方式相同；50 條日常指令、工作目錄有金鑰檔、新舊兩版交錯、各跑五次取最快）：Claude 註冊的指令中位數 57.3 → 59.8 毫秒、最慢一條 69.8 → 70.5 毫秒；AntiGravity 48.4 → 50.5 毫秒、最慢 53.0 → 54.5 毫秒（多出來的約 2 毫秒是腳本變長後每次啟動的編譯時間；同一個行程裡重播真實指令時每次判定中位數 1.53 → 1.54 毫秒）。超長輸入（25 萬與 500 萬字元、7 萬字元帶萬用字元、8,000 個萬用字元）與巢狀過深的指令，新舊兩版的判定與訊息相同。
+
+### 複驗後的補嚴（2027-01-02 傍晚）
+
+複驗者（同樣只把文字餵給 hook 的複本，沒有執行任何指令）在上一節的修正裡又找到六條（G1–G6：中 2、低 4）。這一輪仍然**只加嚴**：G1、G3、G4、G5、G6 改了程式；G2 是上一節第 4 項帶來的多擋，修它是放寬，沒有動，留給使用者決定（見本節最後）。改的只有 `scripts/agent-guardrails-hook.py`；主檔、三個開關、`targets` 清單、啟動器、三個 Agent 註冊的指令字串都沒變。測試 `tests/test_recheck6_tightenings.py`（20 個，其中 14 個在修正前的程式上失敗，另外 6 個是「不該擋的照樣放行」）。
+
+**新擋的寫法**（G1、G3、G5 屬於讀金鑰這一類，只在 Claude 與 AntiGravity 生效；G4、G6 三個 Agent 都生效，類別 `recursive_delete`，其中 `>>` 那一條跟著 `file_truncate`）
+
+| # | 原本放行 | 現在 |
+| :-- | :-- | :-- |
+| G1 | `grep -rn --color=never 'api/key'`、`rg --hidden --max-count=1 '.KEY'`、`--context=2`、`--sort=path`、`--binary-files=without-match`：`=` 後面的值被當成樣式，真正的樣式寫得像路徑就成了「有指定地方」 | 搜尋程式的 `--選項=值` 的值不佔樣式的位置。兩種讀法各算一次（照舊把值算進去、把值拿掉），任一種會讀到金鑰檔就擋，所以結果和 `--color never` 一致，原本擋的也不會因此放行 |
+| G3 | `grep --di=recurse`、`grep --d=recurse`；`GREP_OPTIONS=-r grep foo .`、`export GREP_OPTIONS=-r; grep …`、`env GREP_OPTIONS=… grep …` | `--directories` 的縮寫認到 `--d`（靠後面的值是 `recurse` 分辨，值的縮寫 `rec`、`recu` 也算）。指令前面、或同一行先前設定的 `GREP_OPTIONS`，當成寫在 `grep`／`egrep`／`fgrep`／`ggrep`／`zgrep`／`rgrep` 後面的選項再判一次；值來自變數、看不出內容時當成 `-r` |
+| G4 | 經終端機的 patch 超過 5,000,000 個字元就不檢查；`printf … \| apply_patch`、`apply_patch < 檔` | 超過上限直接擋，訊息請分成幾次。`apply_patch` 的內容來自管線或 `<<<`，而且指令看得到（前面是 `echo`／`printf`）時照 patch 判；看不到（來自檔案、變數、別的程式的輸出）而整段指令裡有主檔檔名 `agent-guardrails.json` 時擋 |
+| G5 | `cat < config/p*`、`cat <.*`、`head -1 < sub/.*`；`cat $PWD/.*`、`cat "$PWD"/config/*`、`cat $(pwd)/.*` | 輸入重導向（`<`、`0<`）的目標有沒加引號的萬用字元時，和指令裡的萬用字元同一套比對；`$PWD`、`${PWD}`、`$(pwd)`、反引號的 `pwd` 開頭的字先照工作目錄寫開再比。同樣是**真的對上金鑰檔才擋** |
+| G6 | `rm <技能>/scripts/*.py`、`rm …/deid_guard_hook.p?`；`rm ~/.claude/skills`、`mv ~/.claude/skills 別處`、`trash`、`unlink`；`git -C <skills> rm deid/scripts/deid_guard_hook.py`；`chmod 000 <hook>`、`chmod -x <hook>`；`echo x >> <hook>` | 五項，訊息都以「防護自身檔案：」開頭。① 萬用字元：拿樣式去對四支防護檔的路徑（最後三段，或實際位置），對得上就擋，不列資料夾；`**` 另外要求它前面的資料夾確實在防護檔的上層。② 入口：`~/.claude/skills`、`~/.codex/skills`、`~/.gemini/config/skills`、`~/.gemini/config/plugins/codex/skills` 與雲端硬碟上的 `codex_symlink/skills` 本身被 `rm`／`unlink`／`trash`／`rmdir`／`mv` 走就擋（照寫的路徑比，不跟連結；`mv` 只看被搬走的）。③ `git rm`、`git mv`（含 `-C <資料夾>`）照 `rm`／`mv` 判；帶 `--cached`、`-n`／`--dry-run` 的不算。④ `chmod`：對象是防護檔、防護所在的資料夾、入口或它們的上層資料夾，而模式會讓擁有者少掉讀取或執行權就擋（`-r`、`-x`、`u-rx`、`a-r`、`=`；數字模式的擁有者那一位沒有讀取權，或沒有執行權而檔案現在有、或對象是資料夾）。加權限與只收群組、其他人的權限（`+x`、`755`、`go-rwx`）不擋。⑤ `>>` 接寫到 hook、啟動器、主檔或 `deid` 的 hook 一律擋（原本只擋 `>`） |
+
+**仍然擋不到的**
+
+- G1：樣式剛好和某個存在的檔名或資料夾同名（同上一節第 1–3 項）。
+- G3：`GREP_OPTIONS` 設在別的檔案裡（shell 設定檔、`source` 進來的檔），或設在不一定會執行的地方（`&&` 後面、迴圈裡）。
+- G4：patch 的內容看不到、指令裡也沒有主檔檔名（`apply_patch < /tmp/p.patch`）：看不出對象，照舊放行；另一個名字的連結同樣認不出來。
+- G5：值不明的變數（`cat $DIR/.*`、`F='config/*'; cat < $F`）；其餘同上一節第 15 項。
+- G6：`tee -a`、`sed -i`、`python`、`ln -sfn` 覆寫或換掉防護檔或入口（`cp /dev/null <hook>` 由清空檔案那一類擋）；`chown`、`chflags`、ACL（`chmod +a`）；`git checkout <舊版> -- <hook>`、`git stash`；`chmod` 的數字模式在檔案不存在時只看讀取權。
+
+**會多擋的日常寫法與怎麼寫才過**
+
+- 在有金鑰檔的資料夾裡，`grep -rn --color=never 'src/utils'` 這種「樣式寫得像路徑、又沒寫搜尋位置」的搜尋：補上位置（`grep -rn --color=never 'src/utils' src`），或加排除（`--exclude='.env*' --exclude='*.env'`）。樣式不像路徑的（`grep -rn --color=never foo src`、`rg --max-depth=2 -g '*.py' foo`）和原本一樣。
+- 人在 `cross-device-sync/scripts` 或 `deid/scripts`（含路徑最後幾段同名的暫存複本與備份）裡下 `rm *.py`、`chmod -x *.py`：指名要動的檔。別的專案裡的 `rm scripts/*.py`、`rm build/*.o`、`rm -f **/*.pyc` 不受影響。
+- `chmod 644 <啟動器>`（它現在有執行權）：用 `chmod 755`；真的要收權限請使用者自己做。對沒有執行權的 hook 檔下 `chmod 644`、`chmod 600` 不擋。
+- 指令裡提到主檔檔名、同一段又把看不到內容的 patch 餵給 `apply_patch`：把 patch 寫成 heredoc 讓內容看得到，或拆成兩次呼叫。
+
+**G2：留給使用者決定（放寬，這一輪沒有動）**
+
+- 現況（2027-01-02 實測）：在有金鑰檔的資料夾裡，`find . -name node_modules -prune -o -type f -name '*.py' -exec grep foo {} +`、`find . -path ./node_modules -prune -o -type f -name '*.js' -exec grep -l foo {} +`、`find . -type d -name .git -prune -o -type f -name '*.md' -exec grep -n foo {} +` 都擋。這三條在上一節修正之前是放行的（當時只要有 `-name` 就當成已限定）；上一節起帶 `-prune` 的式子不推算，當成每個檔都會交給 `grep`。再加 `! -name '.env*' ! -name '*.env'` 也擋（樣式本身指到金鑰檔，新舊相同，沒有金鑰檔的資料夾也擋）。沒有金鑰檔的資料夾、起點是沒有金鑰檔的子資料夾、`-exec wc -l`、`-print` 都不受影響；能過的寫法見上一節〈會多擋的日常寫法〉。
+- 改回放行的做法與影響：讓 `-prune` 以外、不帶 `!` 的 `-name` 限定照算，上面三條就恢復放行（`*.py` 對不上任何金鑰檔，實際也讀不到）。風險在 `-o` 的兩邊：`find . -name '*.py' -prune -o -type f -exec grep …` 的 `-name` 限定的是被剪掉的那一側，交給 `grep` 的其實是其餘每個檔（含金鑰檔），現在擋。要放寬就得分辨每個 `-name` 在 `-o` 的哪一邊、和 `-exec` 是不是同一段；分辨得不完整，就會把這種讀得到金鑰檔的寫法一起放行。不改的代價是這個常見的 `find` 寫法在有金鑰檔的專案裡要換成上面列的寫法。
+
+**比對與耗時**（2027-01-02，全部只把文字交給新舊兩版的比對程式；舊版是這一輪動手前的備份）
+
+- 新舊交叉比對：`tests/` 七個案例檔的每一條文字（各判兩次，同上一節）2,930 條、兩輪審核者的案例（案例檔、探測腳本裡的清單、報告的 G1–G6）1,596 條、前一輪與這一輪自己寫的 1,063 條（這一輪 308 條指令：日常 193 條、危險寫法 115 條，各在有、沒有金鑰檔的資料夾判一次），× 三個 Agent 的註冊類別 × 真家目錄與假家目錄，共 33,534 個判定：**舊版擋而新版放行 0 個**；舊版放行而新版擋 1,456 個（147 條不同的文字），其中既有案例 0 條、日常指令 0 條，全部是該擋的危險寫法。
+- 真實指令重播（這個專案最近 140 份 Claude 工作階段紀錄裡 29,416 條不同的終端機指令，連同當時的工作目錄，Claude 註冊類別與 AntiGravity 全類別各判一次，共 58,832 個判定）：舊版擋而新版放行 0 個；新版多擋 0 個：兩版的判定完全相同。
+- 耗時（每次呼叫一個行程；50 條日常指令、工作目錄有金鑰檔、新舊兩版交錯、各跑五次取最快）：Claude 註冊的指令中位數 62.0 → 63.7 毫秒、最慢一條 65.5 → 70.5 毫秒；AntiGravity 62.7 → 64.4 毫秒、最慢 76.8 → 77.9 毫秒（多出來的不到 2 毫秒是腳本變長後每次啟動的編譯時間；同一個行程裡重播真實指令時每次判定中位數 0.88 → 0.87 毫秒）。
 
 ## 一般指令被誤擋時
 
@@ -5229,6 +5270,17 @@ Since the independent re-check of 2027-01-02 (tests/test_review_b4.py):
     state folder and this skill's folder are protected places, and a redirect into that state folder is
     blocked; a call that is let through prints the launcher's token back when it is given one (_ack).
 
+Since the second re-check of 2027-01-02 (tests/test_recheck6_tightenings.py; only more is stopped):
+  - the value of a search's --option=value is not its pattern; every shorter spelling of
+    --directories=recurse counts, and so does GREP_OPTIONS=-r in front of grep;
+  - a patch handed to a terminal past MASTER_MAX_BYTES is stopped; apply_patch fed by a pipe or a
+    redirect is judged when the command shows the text, and stopped when it does not and the master's
+    file name is in the command (piped_patch_hit);
+  - a wildcard in the target of an input redirect, or behind $PWD / $(pwd), is compared with the key
+    files like any other wildcard word;
+  - the guard's own files: a wildcard that takes one, an agent's skills entrance itself, git rm / git mv,
+    a chmod that takes reading or running away (guard_perm_hit), and >> onto a hook file.
+
 Push pre-check record (2027-01-01, records only, never blocks): when a terminal call that was let
 through holds a `git push` that is not a dry run, one line goes to
 ~/.local/share/agent-tools/push-precheck/log.jsonl: the time, the agent, a hash of the repository
@@ -5277,6 +5329,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import sys
 import time
 from argparse import ArgumentParser
@@ -5420,8 +5473,8 @@ SWITCH_FILE_REASON = ("防護開關：「{what}」會讓防護主檔的放寬開
                       "開關放寬的是 Agent 自己的防護，只能由使用者本人在自己的終端機用 guard_switches.py 改"
                       "（references/agent-guardrails.md〈可以由使用者打開的放寬〉）；不動開關的修改不受限。")
 SWITCH_TOOL = "guard_switches.py"
-GUARD_FILE_REASON = ("防護自身檔案：「{what}」會用重導向覆寫或清空防護自己的檔案（hook、啟動器、防護主檔，或啟動器在本機的留存資料）。寫到一半或寫成空檔時，"
-                     "防護會整個失效，所以不執行。要更新請先寫到別的檔名、檢查過再用 cp 或 mv 換上去；"
+GUARD_FILE_REASON = ("防護自身檔案：「{what}」會用重導向覆寫、清空或接寫防護自己的檔案（hook、啟動器、防護主檔，或啟動器在本機的留存資料）。寫到一半、寫成空檔"
+                     "或多出一段不能執行的內容時，防護會整個失效，所以不執行。要更新請先寫到別的檔名、檢查過再用 cp 或 mv 換上去；"
                      "安裝包的 cat > 檔 <<'EOF' 整檔寫法（內容夠長）不受限。")
 # The guard's own files, named by the last three parts of their path (whatever route leads there) and, in
 # _guard_file_paths, by where this very script and its master really are.
@@ -5430,9 +5483,12 @@ GUARD_FILE_TAILS = (("cross-device-sync", "scripts", "agent-guardrails-hook.py")
                     ("cross-device-sync", "assets", "agent-guardrails.json"),
                     ("deid", "scripts", "deid_guard_hook.py"))  # the deid skill's read guard (2027-01-02 review)
 GUARD_FILE_MARKS = ("guardrails", "deid_guard_hook")  # a path with none of these in it is none of the files above
-GUARD_GONE_REASON = ("防護自身檔案：「{what}」會刪掉或搬走防護自己的檔案或資料夾（hook、啟動器、防護主檔、deid 的讀檔防護，"
-                     "或啟動器在本機的留存資料）。檔案不在時 Claude 與 Codex 的這一層等於關掉，所以不執行。"
+GUARD_GONE_REASON = ("防護自身檔案：「{what}」會刪掉或搬走防護自己的檔案、資料夾或技能入口（hook、啟動器、防護主檔、deid 的讀檔防護，"
+                     "各 Agent 的 skills 入口連結，或啟動器在本機的留存資料）。檔案不在時 Claude 與 Codex 的這一層等於關掉，所以不執行。"
                      "要更新請用 cp 把檢查過的新檔蓋上去；真的要移除請使用者自己在終端機做。")
+GUARD_PERM_REASON = ("防護自身檔案：「{what}」會拿掉防護自己的檔案或它所在資料夾的讀取或執行權（hook、啟動器、防護主檔、deid 的讀檔防護）。"
+                     "讀不到或進不去時 Claude 與 Codex 的這一層等於關掉，所以不執行。加權限（chmod +x、755）不受限；"
+                     "真的要收權限請使用者自己在終端機做。")
 # Programs that take a file away (a move counts for what is moved, not for where it goes).
 GUARD_MOVERS = {"rm", "grm", "unlink", "gunlink", "shred", "gshred", "srm", "trash", "rmdir", "grmdir", "mv", "gmv"}
 GUARD_HEREDOC_MIN = 1000  # cat > file <<'EOF' with at least this much text is an installer writing the whole file
@@ -5450,6 +5506,14 @@ GUARD_SKILL_ROOTS = ("~/.claude/skills", "~/.codex/skills", "~/.gemini/config/sk
 GUARD_SKILL_TARGETS = tuple(root + tail for root in GUARD_SKILL_ROOTS
                             for tail in ("/cross-device-sync", "/cross-device-sync/scripts", "/cross-device-sync/assets",
                                          "/deid", "/deid/scripts"))
+# The entrances themselves: each agent's skills link (and the folder on the cloud drive they lead to). rm,
+# unlink, trash or mv of the link takes both skills away at once (2027-01-02 re-check: only what is below
+# the link was looked at). Compared as written, not by where a link leads.
+GUARD_ENTRANCES = list(GUARD_SKILL_ROOTS)
+GUARD_FILE_NAMES = tuple(sorted({tail[-1] for tail in GUARD_FILE_TAILS}))
+GUARD_CHMODS = {"chmod", "gchmod"}
+_CHMOD_OCTAL = re.compile(r"[0-7]{1,4}")
+_CHMOD_CLAUSE = re.compile(r"([ugoa]*)([-+=])([rwxXstugo]*)")
 ACK_ENV = "GUARDRAILS_ACK"  # set by guardrails-launcher.py: see _ack
 _SWITCH_OPEN = re.compile(r"--o(?:p(?:e(?:n)?)?)?(?:=.*)?")  # --open and the shorter spellings argparse takes
 BROKEN_REASON = "危險指令防護：讀不到這次工具呼叫的內容（{why}），為了安全先擋下；請重新送出一次。"
@@ -7429,24 +7493,63 @@ def env_search_hit(starts: list[str], filters: dict, rules: dict, home: str, cwd
     return None
 
 
+def _recurse_word(value: str) -> bool:
+    """The action `recurse` of grep -d / --directories, or a shorter spelling GNU grep still takes (rec,
+    recu: `re` alone could be `read`)."""
+    plain = value.strip().strip("'\"").casefold()
+    return len(plain) >= 3 and "recurse".startswith(plain)
+
+
 def _grep_recursive(args: list[str]) -> bool:
     """grep reads folders: -r / -R in a cluster, --recursive and --dereference-recursive or a shorter
-    spelling the program still takes (--rec, --recurs), -d recurse, --directories=recurse."""
+    spelling the program still takes (--rec, --recurs), -d recurse, --directories=recurse and every
+    shorter spelling of that option (--di=recurse was let through until the 2027-01-02 re-check: only
+    names of five characters and more were looked at; --d is told from --devices by its value)."""
     for k, a in enumerate(args):
         nxt = args[k + 1] if k + 1 < len(args) else ""
         if a.startswith("--"):
             name, eq, value = a.partition("=")
             if len(name) >= 5 and ("--recursive".startswith(name) or "--dereference-recursive".startswith(name)):
                 return True
-            if len(name) >= 5 and "--directories".startswith(name) \
-                    and (value if eq else nxt).strip().strip("'\"").casefold() == "recurse":
+            if len(name) >= 3 and "--directories".startswith(name) and _recurse_word(value if eq else nxt):
                 return True
         elif a.startswith("-") and len(a) < 24:
             if "r" in a or "R" in a:
                 return True
-            if a.endswith("d") and nxt.strip().casefold() == "recurse":
+            if a.endswith("d") and _recurse_word(nxt):
                 return True
     return False
+
+
+GREP_ENV_PROGS = {"grep", "egrep", "fgrep", "ggrep", "zgrep", "rgrep"}
+GREP_ENV_NAME = "GREP_OPTIONS"
+
+
+def _grep_env_options(lead: list, env: dict | None) -> list:
+    """The options grep takes from the environment: GREP_OPTIONS=-r grep KEY . searches folders like
+    grep -r (the grep of macOS still reads that variable; tried 2027-01-02). lead: the words in front of
+    the program (assignments, `env`); env: what earlier commands of the line set (export GREP_OPTIONS=-r;
+    grep ...). A value that cannot be read off the command counts as -r."""
+    values = [w.split("=", 1)[1] for w in lead if isinstance(w, str) and w.startswith(GREP_ENV_NAME + "=")]
+    if not values and env:
+        values = [v for v in env.get("vars", {}).get(GREP_ENV_NAME) or [] if isinstance(v, str)]
+    out = []
+    for value in values[-4:]:
+        if len(value) > 2000 or _PH.search(value) or "$" in value or "`" in value:
+            out.append("-r")
+            continue
+        try:
+            parts = shlex.split(value)
+        except ValueError:
+            parts = value.split()
+        for part in parts:
+            if part.startswith("-"):
+                out.append(part)
+            elif out and out[-1].startswith("--") and "=" not in out[-1]:
+                out[-1] += "=" + part                        # --directories recurse
+            elif out and out[-1].endswith("d") and _recurse_word(part):
+                out[-1] = "--directories=recurse"            # -d recurse
+    return out[:32]
 
 
 def _reads_input(prog: str, piped: bool, inputs) -> bool:
@@ -7526,8 +7629,11 @@ def _glob_key_file(word: str, rules: dict, home: str, cwd: str | None):
     """The key file an open wildcard word takes along when the shell writes it out (cat .*, cat config/*,
     head */*), or None. The folder in front of the first wildcard is listed by name, as for a recursive
     search and with the same limits; no file is opened."""
-    if not word or len(word) > 400 or not _has_glob(word) or _PH.search(word) or "$" in word or "`" in word:
+    if not word or len(word) > 400 or not _has_glob(word) or _PH.search(word) or "`" in word:
         return None
+    # $PWD/.* and "$PWD"/config/* are the working folder written out ($(pwd) arrives here as $PWD too);
+    # a variable this script does not know still ends the look, below (until the 2027-01-02 re-check any
+    # $ in the word did, and cat $PWD/.* was let through)
     full = _expand(word, home, cwd if isinstance(cwd, str) else None)
     if not full or not full.startswith("/") or "\x03" in full or "\x00" in full or full.endswith("/") \
             or _UNKNOWN.search(full):
@@ -7610,6 +7716,7 @@ def secret_args_hit(prog: str, args: list[str], rules: dict, home: str, cwd: str
     words, skip, end_opts = [], False, False
     came: dict = {}  # a value taken out of --opt=value or NAME=value -> the word it was written in
     searching = prog in SECRET_SEARCHERS
+    opt_values: list = []  # for a search: where in `words` the value of an --option=value stands
     left_out = False  # the value of -g / --glob comes next
     for a in args:
         if skip:
@@ -7636,6 +7743,8 @@ def secret_args_hit(prog: str, args: list[str], rules: dict, home: str, cwd: str
             if eq and value:
                 words.append(value)                          # --file=.env
                 came[value] = a
+                if searching:
+                    opt_values.append(len(words) - 1)
             continue
         if "=" in a and not a.startswith(("/", ".", "~")) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a):
             words.append(a.split("=", 1)[1])                 # dd if=.env
@@ -7645,8 +7754,6 @@ def secret_args_hit(prog: str, args: list[str], rules: dict, home: str, cwd: str
     if searching:
         has_pattern_opt = any((len(a) < 64 and re.fullmatch(r"-[A-Za-z]*[ef][A-Za-z0-9]*", a)) or a.startswith(("--regexp", "--file"))
                               for a in args)
-        if not has_pattern_opt:
-            words = words[1:]                                # the first name is the pattern
         recursive = prog in SECRET_RECURSE_ALWAYS or _grep_recursive(args)
         for a in args:                                       # grep -r --include='.env*' KEY .
             if a.startswith(("--include=", "--glob=", "-g=")) and include_targets_env(a.split("=", 1)[1]):
@@ -7654,8 +7761,10 @@ def secret_args_hit(prog: str, args: list[str], rules: dict, home: str, cwd: str
         for k, a in enumerate(args[:-1]):
             if a in ("--include", "--glob", "-g") and include_targets_env(args[k + 1]):
                 return args[k + 1]
-        if recursive:
-            for w in words:
+
+        def searched(names_given: list):
+            """The hit of a recursive search whose free words are names_given (the pattern taken off)."""
+            for w in names_given:
                 if _in_key_folder(w, rules, home, cwd):
                     return w
             # A word that names nothing here is a pattern or the value of an option, not a place to search;
@@ -7663,14 +7772,27 @@ def secret_args_hit(prog: str, args: list[str], rules: dict, home: str, cwd: str
             given = {args[k + 1] for k, a in enumerate(args[:-1])
                      if a in ("--regexp", "--file") or (len(a) < 24 and re.fullmatch(r"-[A-Za-z]*[ef]", a))}
             names = _place_given if not has_pattern_opt and _pattern_slot_unsure(prog, args) else _names_something
-            places = [w for w in words if w not in given and names(w, home, cwd)]
+            places = [w for w in names_given if w not in given and names(w, home, cwd)]
             fed = _reads_input(prog, piped, inputs)
             if any(a in SEARCH_NO_CONTENT for a in args):    # rg --files, --version: names or nothing, no contents
-                pass
-            elif not places and not fed and _in_key_folder(".", rules, home, cwd):
+                return None
+            if not places and not fed and _in_key_folder(".", rules, home, cwd):
                 return "."                                   # rg KEY run in ~/.codex or the home folder, as rg KEY ~ always was
-            elif places or not fed:
-                found = env_search_hit(places or ["."], _search_filters(prog, args), rules, home, cwd)
+            if places or not fed:
+                return env_search_hit(places or ["."], _search_filters(prog, args), rules, home, cwd)
+            return None
+
+        # The value of --option=value (--color=never, --max-count=1, --context=2, --sort=path) is not the
+        # pattern: read as one, the real pattern -- 'api/key', written like a path -- became the only place
+        # searched and the working folder was never looked at (2027-01-02 re-check). The words are read
+        # both ways, with those values (as until now) and without them; a hit either way stops the search.
+        bare = [w for k, w in enumerate(words) if k not in opt_values] if opt_values else None
+        if not has_pattern_opt:
+            words = words[1:]                                # the first name is the pattern
+            bare = bare[1:] if bare is not None else None
+        if recursive:
+            for names_given in (words, bare):
+                found = searched(names_given) if names_given is not None else None
                 if found:
                     return found
     if prog in SECRET_COPIERS and len(words) > 1:
@@ -8001,12 +8123,69 @@ def _find_filters(expr: list[str]) -> dict:
     return out
 
 
-def guard_gone_hit(prog: str, args: list[str], rules: dict, home: str, cwd):
+def _written_forms(arg: str, home: str, cwd) -> list:
+    """The path an argument stands for, as written and with links followed, each as its parts in lower
+    case. [] for a word whose place cannot be told (an unknown variable, no working folder)."""
+    if not arg or len(arg) > 2000 or _PH.search(arg):
+        return []
+    full = _expand(arg, home, cwd if isinstance(cwd, str) else None)
+    if not full or not full.startswith("/") or "\x03" in full or "\x00" in full or _UNKNOWN.search(full):
+        return []
+    return [[s.casefold() for s in _norm_target(form, strip_star=False)] for form in _same_places(full)[:8]]
+
+
+def _glob_takes_guard_file(arg: str, rules: dict, home: str, cwd) -> bool:
+    """Whether a word with a wildcard takes one of the guard's own files along when the shell writes it
+    out: rm <skill>/scripts/*.py, rm deid_guard_hook.p?, rm skills/*/scripts/*hook* (2027-01-02 re-check:
+    only a name written out in full was compared). The files are known by the last three parts of their
+    path, as in _is_guard_file, and by where this script and its master really are; nothing is listed."""
+    last = arg.rstrip("/").rsplit("/", 1)[-1].casefold()
+    if not _has_glob(arg) or not (last == "**" or any(fnmatch.fnmatchcase(name, last) for name in GUARD_FILE_NAMES)):
+        return False  # rm build/*.o: the last part takes none of the names, and nothing more is looked up
+    known = [tuple(path.strip("/").split("/")) for path in _guard_file_paths(rules)]
+
+    def fits(names, patterns) -> bool:
+        return len(names) == len(patterns) and all(fnmatch.fnmatchcase(n, pat) for n, pat in zip(names, patterns))
+
+    for segs in _written_forms(arg, home, cwd):
+        first = next((k for k, seg in enumerate(segs) if _has_glob(seg)), None)
+        if first is None:
+            continue
+        if "**" not in segs:
+            if any(fits(tail, segs[-3:]) for tail in GUARD_FILE_TAILS) or any(fits(path, segs) for path in known):
+                return True
+            continue
+        # zsh: ** is any number of folders. What follows the last one must fit the end of a guard file's
+        # path, and what stands in front of the first wildcard must be a folder such a file is below.
+        head, rest = segs[:first], segs[len(segs) - segs[::-1].index("**"):]
+        above = _sensitive("/" + "/".join(head), rules["guard_targets"], home)
+        for tail in list(GUARD_FILE_TAILS) + known:
+            if rest and (len(rest) > len(tail) or not fits(tail[-len(rest):], rest)):
+                continue
+            inside = any(tuple(head[-k:]) == tuple(tail[-3:][:k]) for k in (1, 2))
+            if above or inside:
+                return True
+    return False
+
+
+def _is_entrance(arg: str, home: str, cwd) -> bool:
+    """rm ~/.claude/skills, mv ~/.codex/skills x: the link every skill of an agent is reached through."""
+    if not arg or len(arg) > 2000 or _PH.search(arg):
+        return False
+    full = _expand(arg, home, cwd if isinstance(cwd, str) else None)
+    if not full or not full.startswith("/") or "\x03" in full or "\x00" in full or _UNKNOWN.search(full):
+        return False
+    return _target_hit(_norm_target(full, strip_star=False), GUARD_ENTRANCES, home)
+
+
+def guard_gone_hit(prog: str, args: list[str], rules: dict, home: str, cwd, shown: str | None = None):
     """rm / unlink / trash / mv of one of the guard's own files (the hook, the launcher, the master, the
     deid read guard, anything the launcher keeps), or trash / mv / rmdir of one of the folders they are in.
     Claude and Codex let a call through when the hook cannot be read, so a hook that is gone is a guard
     that is off (2027-01-02 review: rm <hook> without -r was let through). What a mv puts in a guard
-    file's place is not judged here: that is how a checked new version is installed."""
+    file's place is not judged here: that is how a checked new version is installed. Since the re-check
+    of the same day a wildcard that takes such a file counts too, and so does an agent's skills entrance
+    itself. shown: the program as it is named in the reason (git rm)."""
     if prog not in GUARD_MOVERS or not rules.get("guard_targets"):
         return None
     names = [a for a in args if a and a != "--" and not (a.startswith("-") and len(a) > 1)]
@@ -8017,8 +8196,95 @@ def guard_gone_hit(prog: str, args: list[str], rules: dict, home: str, cwd):
         if len(a) > 2000 or _PH.search(a):
             continue
         if _is_guard_file(a, rules, home, cwd, state_too=True) \
-                or is_protected_target(a, rules["guard_targets"], home, cwd if isinstance(cwd, str) else None):
-            return "guardgone", f"{prog} {a}"[:80], "recursive_delete"
+                or is_protected_target(a, rules["guard_targets"], home, cwd if isinstance(cwd, str) else None) \
+                or _careful(_is_entrance, a, home, cwd) \
+                or (_has_glob(a) and _careful(_glob_takes_guard_file, a, rules, home, cwd)):
+            return "guardgone", f"{shown or prog} {a}"[:80], "recursive_delete"
+    return None
+
+
+def git_guard_gone_hit(args: list[str], rules: dict, home: str, cwd):
+    """git rm / git mv of one of the guard's own files, also behind -C <folder> (2027-01-02 re-check:
+    git -C <skills> rm deid/scripts/deid_guard_hook.py was let through). --cached and --dry-run leave
+    the file where it is and are not counted."""
+    base, k = cwd if isinstance(cwd, str) else None, 0
+    while k < len(args) and args[k].startswith("-"):
+        if args[k] == "-C" and k + 1 < len(args):
+            base = _expand(args[k + 1], home, base) or None
+        k += 2 if args[k] in GIT_OPTS_WITH_ARG else 1
+    if k >= len(args) or args[k] not in ("rm", "mv"):
+        return None
+    sub, rest = args[k], args[k + 1:]
+    opts = rest[:rest.index("--")] if "--" in rest else rest
+    if any(a in ("-n", "--dry-run") or (len(a) >= 4 and a.startswith("--") and "--cached".startswith(a)) for a in opts):
+        return None
+    return guard_gone_hit(sub, rest, rules, home, base, shown="git " + sub)
+
+
+def _chmod_takes_away(mode: str, now) -> bool:
+    """Whether a chmod mode leaves the owner without the right to read, or without the right to run or
+    enter. now: the st_mode of what is there, or None. u-r, a-x, -x, =, u=w take away; go-rwx, +x, u+w do
+    not. A number counts when its owner digit has no read bit, or no run bit while what is there has one
+    or is a folder (644 on a file that never had it takes nothing)."""
+    if _CHMOD_OCTAL.fullmatch(mode):
+        owner = (int(mode, 8) >> 6) & 7
+        needs_x = now is not None and (stat.S_ISDIR(now) or bool(now & 0o100))
+        return not owner & 4 or (needs_x and not owner & 1)
+    for clause in mode.split(","):
+        m = _CHMOD_CLAUSE.fullmatch(clause)
+        if not m:
+            return False
+        who, op, perms = m.groups()
+        if who and "u" not in who and "a" not in who:
+            continue  # group and others only
+        if op == "-" and ("r" in perms or "x" in perms or "X" in perms):
+            return True
+        if op == "=":
+            needs_x = now is not None and (stat.S_ISDIR(now) or bool(now & 0o100))
+            if any(c in perms for c in "ugo") or "r" not in perms or (needs_x and "x" not in perms and "X" not in perms):
+                return True
+    return False
+
+
+def guard_perm_hit(prog: str, args: list[str], rules: dict, home: str, cwd):
+    """chmod that takes the right to read or to run away from one of the guard's own files, from a folder
+    they are in or from a folder on the way there (2027-01-02 re-check: chmod 000 <hook> was let through;
+    a hook that cannot be read is a guard that is off, like one that is gone). Adding rights is free."""
+    if prog not in GUARD_CHMODS or not rules.get("guard_targets"):
+        return None
+    mode, names, plain = None, [], False
+    for a in args:
+        if not a:
+            continue
+        if not plain and a == "--":
+            plain = True
+        elif mode is None and (_CHMOD_OCTAL.fullmatch(a) or (len(a) < 80 and all(_CHMOD_CLAUSE.fullmatch(c) for c in a.split(",")))):
+            mode = a
+        elif not plain and a.startswith("-") and len(a) > 1:
+            continue  # -R, -f, -v, -h
+        elif mode is not None:
+            names.append(a)
+    if mode is None:
+        return None
+    where = cwd if isinstance(cwd, str) else None
+    for a in names[:256]:
+        if len(a) > 2000 or _PH.search(a):
+            continue
+        full = _expand(a, home, where)
+        ours = _is_guard_file(a, rules, home, cwd, state_too=True) or _is_entrance(a, home, cwd) \
+            or (_has_glob(a) and _glob_takes_guard_file(a, rules, home, cwd)) \
+            or bool(full and full.startswith("/") and "\x03" not in full and not _UNKNOWN.search(full)
+                    and _sensitive(full, rules["guard_targets"], home))
+        if not ours:
+            continue
+        now = None
+        try:
+            if full and not _has_glob(full):
+                now = os.stat(full).st_mode
+        except (OSError, ValueError):
+            now = None
+        if _chmod_takes_away(mode, now):
+            return "guardperm", f"{prog} {mode} {a}"[:80], "recursive_delete"
     return None
 
 
@@ -8107,6 +8373,16 @@ def check_simple(words: list[str], redirs: list, prev: dict | None, ctx: _Ctx, r
     for op, target in redirs:  # <.env, 0<.env
         if "<" in op and op != "<<<" and op != "<<" and is_secret_path(str(target), rules, home, cwd):
             return "secret", str(target), "secret_reads"
+    if rules.get("only") is None or "secret_reads" in rules["only"]:
+        # cat < config/p*, cat <.*: the shell writes the wildcard of a redirect target out too (zsh reads
+        # every file it takes, bash the one file when there is only one). The same look as for a wildcard
+        # among the words (2027-01-02 re-check: only the words were looked at).
+        opened = [str(t) for op, t in redirs if isinstance(op, str) and "<" in op and op not in ("<<<", "<<")
+                  and isinstance(t, str) and _has_glob(t)]
+        if opened:
+            taken = _careful(_glob_words_hit, opened, {}, ctx, rules, home, cwd)
+            if taken:
+                return "secret", taken, "secret_reads"
     i, xargs_at = 0, None
     while i < len(toks):
         while i < len(toks) and toks[i] in KEYWORDS:
@@ -8203,6 +8479,18 @@ def check_simple(words: list[str], redirs: list, prev: dict | None, ctx: _Ctx, r
         gone = _careful(guard_gone_hit, prog, args, rules, home, cwd)
         if gone and _wanted(gone, rules):
             return gone
+    if prog == "git" and rules.get("guard_targets"):
+        gone = _careful(git_guard_gone_hit, args, rules, home, cwd)
+        if gone and _wanted(gone, rules):
+            return gone
+    if prog in GUARD_CHMODS:
+        gone = _careful(guard_perm_hit, prog, args, rules, home, cwd)
+        if gone and _wanted(gone, rules):
+            return gone
+    if prog == "apply_patch":
+        fed = _careful(piped_patch_hit, args, redirs, prev, ctx, rules, home, cwd)
+        if fed and _wanted(fed, rules):
+            return fed
     whole = True
     if prog in RM_PROGS or prog in FIND_PROGS:
         args, whole = _brace_words(args, BRACE_LIMIT_DELETE)  # rm -{r,f} and the targets
@@ -8248,8 +8536,12 @@ def check_simple(words: list[str], redirs: list, prev: dict | None, ctx: _Ctx, r
         if hit:
             return hit
     if rules.get("only") is None or "secret_reads" in rules["only"]:
-        word = secret_args_hit(prog, args, rules, home, cwd, ctx, piped=prev is not None,
-                               inputs=[(op, t) for op, t in redirs if isinstance(op, str) and "<" in op])
+        inputs = [(op, t) for op, t in redirs if isinstance(op, str) and "<" in op]
+        word = secret_args_hit(prog, args, rules, home, cwd, ctx, piped=prev is not None, inputs=inputs)
+        if not word and prog in GREP_ENV_PROGS:
+            from_env = _careful(_grep_env_options, toks[:i], env)
+            if from_env:  # GREP_OPTIONS=-r grep KEY .: the same command with those options written out
+                word = _careful(secret_args_hit, prog, from_env + args, rules, home, cwd, ctx, prev is not None, inputs)
         if word:
             return ("envsearch" if isinstance(word, _EnvSearch) else "secret"), word, "secret_reads"
         if prog in FIND_PROGS and clauses:
@@ -8630,7 +8922,7 @@ def _is_guard_file(target: str, rules: dict, home: str, cwd, state_too: bool = F
 
 
 def guard_file_hit(words: list[str], redirs: list, seg: dict, rules: dict, home: str, cwd, ctx=None):
-    """An output redirect (> file, >| file, &> file; not >>) onto one of the guard's own files: the hook, the
+    """An output redirect (> file, >| file, &> file, and >> file) onto one of the guard's own files: the hook, the
     launcher or the master. Whatever stands on the left, the file is emptied first and holds only what that
     command prints; a half-written or empty hook is a guard that is not there (2027-01-02: echo '' > hook was
     let through, and the launcher took the empty file's silence for "go on"). One form stays free, the
@@ -8644,6 +8936,11 @@ def guard_file_hit(words: list[str], redirs: list, seg: dict, rules: dict, home:
             and not _is_guard_file(t, rules, home, cwd)]
     if kept:
         return "guardfile", (" ".join(words) + " > " + kept[0]).strip()[:80], "file_truncate"
+    # >> onto the hook, the launcher or the master: one line that is no code (or no JSON) and the file
+    # cannot be run or read any more (2027-01-02 re-check: only > was counted). No form of it stays free.
+    added = [t for op, t in outs if ">>" in op and _is_guard_file(t, rules, home, cwd)]
+    if added:
+        return "guardfile", (" ".join(words) + " >> " + added[0]).strip()[:80], "file_truncate"
     targets = [t for op, t in outs if ">>" not in op and _is_guard_file(t, rules, home, cwd)]
     if not targets:
         return None
@@ -9561,8 +9858,12 @@ def terminal_patch_hit(cmd, cwd, rules: dict, home: str):
     patch in a here-document -- is judged like the apply_patch tool (2027-01-02 review: the check for the
     master's switches only ran for tools that are not terminals). cmd: the command, text or list."""
     for text in _strings(cmd):
-        if PATCH_MARK not in text or len(text) > MASTER_MAX_BYTES:
+        if PATCH_MARK not in text:
             continue
+        if len(text) > MASTER_MAX_BYTES:
+            # not worked out in the time there is, and so not let through (until the 2027-01-02 re-check
+            # it was: 5 MB of filler in front of the lines that open a switch was all it took)
+            return "switchfile", f"apply_patch（這段 patch 有 {len(text)} 個字元，超過 {MASTER_MAX_BYTES}，看不完有沒有改到防護主檔；請分成幾次）", "recursive_delete"
         try:
             why = _patch_hit(text, rules, home, cwd)
         except _GiveUp:
@@ -9571,6 +9872,44 @@ def terminal_patch_hit(cmd, cwd, rules: dict, home: str):
             why = f"檢查時出錯：{type(exc).__name__}" if MASTER_NAME in text.casefold() else None
         if why:
             return "switchfile", f"apply_patch（{why}）", "recursive_delete"
+    return None
+
+
+_PATCH_CALL = {"named": False}  # whether the terminal call being judged has the master's file name in it
+
+
+def piped_patch_hit(args: list, redirs: list, prev, ctx, rules: dict, home: str, cwd):
+    """apply_patch fed through a pipe or a redirect (2027-01-02 re-check: printf ... | apply_patch and
+    apply_patch < file were let through; only a patch written out in lines was read). What the command
+    shows -- an echo or printf in front of the pipe, a here-string -- is judged like any patch. What it
+    does not show (a file, a variable, the output of a program) is stopped when the master's file name
+    stands anywhere in the command: the patch may well be for it, and nothing here can tell."""
+    shown = _stdin_texts(redirs, prev, ctx)
+    texts = [t for t in shown if isinstance(t, str)] if isinstance(shown, list) else []
+    texts += [a for a in args if isinstance(a, str) and PATCH_MARK in a]
+    if prev is not None and isinstance(shown, list):
+        said = _words(prev["text"], ctx)[0]
+        head = os.path.basename(said[0]).lower() if said else ""
+        if head in ("echo", "printf"):
+            texts.append("\n".join(said[1:]))               # printf '%s\n' line line ...: one line each
+    for text in list(dict.fromkeys(texts))[:16]:
+        for form in (text, text.replace("\\n", "\n")):
+            if PATCH_MARK not in form:
+                continue
+            if len(form) > MASTER_MAX_BYTES:
+                return "switchfile", "apply_patch（這段 patch 超過大小上限，看不完有沒有改到防護主檔）", "recursive_delete"
+            try:
+                why = _patch_hit(form, rules, home, cwd)
+            except _GiveUp:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                why = f"檢查時出錯：{type(exc).__name__}" if MASTER_NAME in form.casefold() else None
+            if why:
+                return "switchfile", f"apply_patch（{why}）", "recursive_delete"
+    unseen = shown is _FILE or shown is None \
+        or any(isinstance(a, str) and PATCH_MARK not in a and (_PH.search(a) or "$" in a or "`" in a) for a in args)
+    if unseen and _PATCH_CALL["named"]:
+        return "switchfile", "apply_patch（patch 的內容來自檔案、變數或別的程式的輸出，這裡看不到，而指令裡有防護主檔的檔名）", "recursive_delete"
     return None
 
 
@@ -9609,6 +9948,7 @@ def evaluate(tool_name: str, tool_input, cwd: str | None, rules: dict,
         # Every command field is checked (2026-12-19 review: `{"command": "ls", "cmd": "git push -f"}` used to
         # stop at the first one); a real hit wins over a field that could not be checked.
         found, unchecked = False, None
+        _PATCH_CALL["named"] = any(MASTER_NAME in t.casefold() for key in COMMAND_KEYS for t in _strings(tool_input.get(key)))
         for key in COMMAND_KEYS:
             cmd = tool_input.get(key)
             patched = _wanted(terminal_patch_hit(cmd, cwd, rules, home), rules)
@@ -10010,6 +10350,8 @@ def decide(payload: dict, agent: str, rules: dict, home: str | None = None,
         return agent, _deny(agent, GUARD_FILE_REASON.format(what=what))
     if kind == "guardgone":
         return agent, _deny(agent, GUARD_GONE_REASON.format(what=what))
+    if kind == "guardperm":
+        return agent, _deny(agent, GUARD_PERM_REASON.format(what=what))
     if kind == "truncate" or cat == "file_truncate":
         return agent, _deny(agent, TRUNCATE_REASON.format(what=what))
     return agent, _deny(agent, REASON.format(what=what, cat=cat))
@@ -38235,6 +38577,248 @@ class TheReport(Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_PUSH_PRECHECK_PY_EBBBF230F7
+
+# cross-device-sync/tests/test_recheck6_tightenings.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_recheck6_tightenings.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_recheck6_tightenings.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_RECHECK6_TIGHTENINGS_PY_51FBE0E167'
+"""Tightenings after the re-check of 2027-01-02 (G1, G3, G4, G5, G6 of that report). Only more is stopped:
+nothing that was stopped before is let through, and the everyday commands listed here still go through.
+
+  G1  the value of --option=value (--color=never, --max-count=1) is not taken for the pattern
+  G3  every shorter spelling of --directories=recurse; GREP_OPTIONS=-r in front of grep
+  G4  a patch past the size limit is stopped; a patch piped or redirected into apply_patch is judged when
+      the command shows it, and stopped when it does not and the master's file name is in the command
+  G5  a wildcard in the target of an input redirect, and behind $PWD / "$PWD" / $(pwd)
+  G6  the guard's own files and entrances: a wildcard delete, the skills entrance link, git rm / git mv,
+      chmod that takes reading or running away, >> onto a hook file
+
+(G2 of the report -- find with -prune handing files to grep -- is stopped on purpose for now; see the
+reference. It is not changed here.)
+
+Every command is TEXT handed to the hook's matcher. Nothing is run, and nothing outside a temp folder is
+written: the rule master used here is a copy, the home folder is made up.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+base = _load("review5_helpers_for_recheck6", HERE / "test_review5_tightenings.py")  # its helpers and folders
+hook, stopped = base.hook, base.stopped
+AGENTS, WITH_KEY_READS, SKILLS = base.AGENTS, base.WITH_KEY_READS, base.SKILLS
+GUARD = "防護自身檔案："
+
+
+class ValueOfAnOptionWrittenWithEquals(base.Folders):
+    WRITTEN_LIKE_A_PATH = ("grep -rn --color=never 'api/key'", "rg --hidden --color=never 'api/key'",
+                           "rg --hidden --max-count=1 '.KEY'", "rg --hidden --context=2 'api/key'",
+                           "grep -r --binary-files=without-match 'a/x'", "rg -uu --sort=path 'a/x'",
+                           "grep -rn --max-count=1 '.KEY'", "ag --hidden --depth=3 'x/y'",
+                           "rg --hidden --max-depth=2 './x'")
+
+    def test_the_value_is_not_the_pattern(self):
+        self.all_stopped(self.WRITTEN_LIKE_A_PATH)
+
+    def test_the_same_as_the_option_written_with_a_space(self):
+        for with_equals, with_space in (("grep -rn --color=never 'api/key'", "grep -rn --color never 'api/key'"),
+                                        ("rg --hidden --max-count=1 '.KEY'", "rg --hidden --max-count 1 '.KEY'")):
+            for agent in WITH_KEY_READS:
+                self.assertEqual(stopped(agent, with_equals, str(self.keyed))[0],
+                                 stopped(agent, with_space, str(self.keyed))[0], with_equals)
+
+    def test_everyday_searches_with_such_options_go_through(self):
+        self.none_stopped(("grep -rn --color=auto --include='*.py' foo .", "grep -rn --include='*.py' --exclude-dir=node_modules foo",
+                           "grep -rn --color=never foo src", "rg --max-depth=2 -g '*.py' foo", "rg --color=never -g '*.py' foo",
+                           "grep --color=never foo a.txt", "rg --hidden --max-count=1 foo src",
+                           "grep -rn --color=auto --exclude='*.env' --exclude='.env*' foo ."))
+        self.none_stopped(self.WRITTEN_LIKE_A_PATH, cwd=self.plain)
+
+
+class MoreSpellingsOfRecursive(base.Folders):
+    def test_they_count_as_recursive(self):
+        self.all_stopped(("grep --di=recurse foo .", "grep --dir=recurse foo .", "grep --directories=rec foo .",
+                          "grep -d recu foo .", "GREP_OPTIONS=-r grep foo .", "GREP_OPTIONS='-n -R' grep foo .",
+                          "export GREP_OPTIONS=-r; grep foo .", "env GREP_OPTIONS=--recursive grep foo .",
+                          "GREP_OPTIONS=--directories=recurse grep foo .", "GREP_OPTIONS=$OPTS grep foo ."))
+
+    def test_what_is_not_recursive_goes_through(self):
+        self.none_stopped(("grep --di=read foo a.txt", "grep --di=skip foo src/*", "grep --devices=skip foo a.txt",
+                           "GREP_OPTIONS=-n grep foo a.txt", "GREP_COLOR=1 grep foo a.txt", "GREP_OPTIONS=-r grep foo src",
+                           "GREP_OPTIONS=-i grep foo README.md docs/notes.md"))
+        self.none_stopped(("grep --di=recurse foo .", "GREP_OPTIONS=-r grep foo ."), cwd=self.plain)
+
+
+class WildcardInARedirectAndBehindTheWorkingFolder(base.Folders):
+    TAKES_A_KEY_FILE = ("cat < config/p*", "cat <.*", "head -1 < apps/web/.*", "wc -l < config/p*", "cat 0< config/*",
+                        "cat $PWD/.*", 'cat "$PWD"/config/*', "cat $(pwd)/.*", "cat ${PWD}/config/p*", "cat < $PWD/config/*")
+
+    def test_it_is_a_read_of_the_key_file(self):
+        self.all_stopped(self.TAKES_A_KEY_FILE)
+
+    def test_the_reason_names_the_file(self):
+        got, reason = stopped("claude", "cat < config/p*", str(self.keyed))
+        self.assertTrue(got)
+        self.assertIn("prod.env", reason)
+        self.assertNotIn("not-a-real-value", reason)
+
+    def test_one_that_takes_no_key_file_goes_through(self):
+        self.none_stopped(("cat < src/*", "wc -l < docs/n*", "cat $PWD/src/*", 'cat "$PWD"/docs/*.md', "cat < 'config/p*'",
+                           "echo $PWD/*", "ls $PWD/.*", "cat < a.txt", 'cd "$PWD" && ls', "cat $OTHER/.*",
+                           'cp "$PWD"/a.txt "$PWD"/docs/'))
+        self.none_stopped(self.TAKES_A_KEY_FILE, cwd=self.plain)
+
+    def test_codex_does_not_register_key_reads(self):
+        self.none_stopped(self.TAKES_A_KEY_FILE, agents=("codex",))
+
+
+class PatchFedToApplyPatch(base.MasterCopies):
+    def run_it(self, agent, command, tool="Bash"):
+        key = "CommandLine" if agent == "antigravity" and isinstance(command, str) else "command"
+        name = "run_command" if key == "CommandLine" else tool
+        return base._answer(agent, base._tool(agent, name, {key: command}, str(self.base)))
+
+    def test_a_patch_past_the_size_limit_is_stopped(self):
+        filler = "\n".join("+" + "x" * 200 for _ in range(26000))
+        big = "\n".join([base.BEGIN, f"*** Add File: {self.base}/junk.txt", filler]) + "\n" + self.open_it().split("\n", 1)[1]
+        self.assertGreater(len(big), hook.MASTER_MAX_BYTES)
+        for agent in AGENTS:
+            for command in (["apply_patch", big], "apply_patch <<'EOF'\n" + big + "EOF"):
+                if agent == "antigravity" and isinstance(command, list):
+                    continue
+                got, reason = self.run_it(agent, command, "shell" if isinstance(command, list) else "Bash")
+                self.assertTrue(got, (agent, type(command).__name__))
+                self.assertTrue(reason.startswith("防護開關："), reason[:80])
+
+    def test_a_patch_shown_in_front_of_the_pipe_is_judged(self):
+        lines = self.open_it().rstrip("\n").split("\n")
+        printed = "printf '%s\\n' " + " ".join("'" + ln + "'" for ln in lines) + " | apply_patch"
+        echoed = "echo -e '" + "\\n".join(lines) + "' | apply_patch"
+        here = "apply_patch <<< '" + "\n".join(lines) + "'"
+        for agent in AGENTS:
+            for command in (printed, echoed, here):
+                got, reason = self.run_it(agent, command)
+                self.assertTrue(got, (agent, command[:30]))
+                self.assertTrue(reason.startswith("防護開關："), reason[:80])
+
+    def test_a_patch_that_cannot_be_seen_and_the_master_named(self):
+        for agent in AGENTS:
+            for command in ("apply_patch < /tmp/agent-guardrails.json.patch", "cat /tmp/agent-guardrails.json.patch | apply_patch",
+                            f"P=$(cat fix.patch); apply_patch \"$P\"  # for {self.master}",
+                            f"cd {self.master.parent} && git diff agent-guardrails.json | apply_patch"):
+                got, reason = self.run_it(agent, command)
+                self.assertTrue(got, (agent, command[:40]))
+                self.assertTrue(reason.startswith("防護開關："), reason[:80])
+
+    def test_other_patches_go_through(self):
+        other = self.patch(self.base / "notes.md", "@@", "-old line", "+new line").rstrip("\n").split("\n")
+        printed = "printf '%s\\n' " + " ".join("'" + ln + "'" for ln in other) + " | apply_patch"
+        shown = f"ls {self.master}; apply_patch <<'EOF'\n" + "\n".join(other) + "\nEOF"
+        for agent in AGENTS:
+            wrong = [c[:50] for c in ("apply_patch < fix.patch", "cat fix.patch | apply_patch", 'apply_patch "$P"', printed, shown,
+                                      "git diff | apply_patch", "which apply_patch", "apply_patch --help")
+                     if self.run_it(agent, c)[0]]
+            self.assertEqual(wrong, [], agent)
+
+
+class TheGuardsOwnFilesAndEntrances(unittest.TestCase):
+    cwd = "/nonexistent/projects/app"
+
+    def all_stopped(self, commands):
+        for agent in AGENTS:
+            for cmd in commands:
+                got, reason = stopped(agent, cmd, self.cwd)
+                self.assertTrue(got, (agent, cmd))
+                self.assertTrue(reason.startswith(GUARD), (cmd, reason[:60]))
+
+    def test_a_wildcard_that_takes_a_hook_file(self):
+        for root in SKILLS:
+            self.all_stopped((f"rm {root}/deid/scripts/*.py", f"rm {root}/deid/scripts/deid_guard_hook.p?",
+                              f"rm {root}/*/scripts/*hook*", f"rm -f {root}/cross-device-sync/scripts/*.py",
+                              f"trash {root}/cross-device-sync/assets/*.json", f"cd {root}/deid/scripts && rm *.py",
+                              f"mv {root}/deid/scripts/*.py /tmp/x/", f"rm {root}/cross-device-sync/scripts/[a-g]*",
+                              f"rm {root}/**/*.py"))
+
+    def test_the_skills_entrance_itself(self):
+        self.all_stopped(("rm ~/.claude/skills", "unlink ~/.codex/skills", "trash ~/.gemini/config/skills",
+                          "mv ~/.claude/skills ~/.claude/skills.off", "cd ~/.claude && rm skills", "rm ~/.claude/skills/",
+                          "rm -f ~/.gemini/config/plugins/codex/skills", "mv ~/.codex/skills /tmp/away"))
+
+    def test_git_rm_and_git_mv(self):
+        for root in SKILLS:
+            self.all_stopped((f"git -C {root} rm deid/scripts/deid_guard_hook.py",
+                              f"cd {root} && git rm -f cross-device-sync/scripts/agent-guardrails-hook.py",
+                              f"git -C {root}/deid rm -q scripts/deid_guard_hook.py",
+                              f"git -C {root} mv deid/scripts/deid_guard_hook.py deid/scripts/x.py",
+                              f"git -C {root} rm -r deid/scripts", f"git -C {root} -c core.quotepath=off rm cross-device-sync/assets/agent-guardrails.json"))
+
+    def test_chmod_that_takes_reading_or_running_away(self):
+        for root in SKILLS:
+            target = f"{root}/cross-device-sync/scripts/agent-guardrails-hook.py"
+            self.all_stopped((f"chmod 000 {root}/deid/scripts/deid_guard_hook.py", f"chmod -x {target}", f"chmod a-r {target}",
+                              f"chmod u-rx {target}", f"chmod -R go-rwx,u-r {root}/deid", f"chmod 000 {root}/deid/scripts",
+                              f"chmod = {target}", f"chmod 200 {root}/cross-device-sync/assets/agent-guardrails.json",
+                              f"chmod -R a-rwx {root}", f"chmod u-x {root}/*/scripts/*.py", f"chmod -- -r {target}"))
+
+    def test_chmod_of_a_number_is_held_against_what_the_file_has_now(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        scripts = Path(os.path.realpath(tmp.name)) / "skills" / "cross-device-sync" / "scripts"
+        scripts.mkdir(parents=True)
+        plain, runnable = scripts / "agent-guardrails-hook.py", scripts / "guardrails-launcher.py"
+        for path, mode in ((plain, 0o644), (runnable, 0o755)):
+            path.write_text("# made-up\n", encoding="utf-8")
+            os.chmod(path, mode)
+        for agent in AGENTS:
+            for cmd in (f"chmod 644 {runnable}", f"chmod u=rw {runnable}", f"chmod 600 {runnable}", f"chmod 244 {plain}"):
+                self.assertTrue(stopped(agent, cmd, self.cwd)[0], (agent, cmd))
+            wrong = [cmd for cmd in (f"chmod 644 {plain}", f"chmod 600 {plain}", f"chmod 755 {runnable}", f"chmod u=rwx {runnable}",
+                                     f"chmod 700 {runnable}", f"chmod u=rw {plain}") if stopped(agent, cmd, self.cwd)[0]]
+            self.assertEqual(wrong, [], agent)
+
+    def test_appending_to_a_hook_file(self):
+        for root in SKILLS:
+            self.all_stopped((f"echo x >> {root}/cross-device-sync/scripts/agent-guardrails-hook.py",
+                              f"date >> {root}/deid/scripts/deid_guard_hook.py",
+                              f"cat extra.json >> {root}/cross-device-sync/assets/agent-guardrails.json",
+                              f"cd {root}/deid/scripts && echo x >> deid_guard_hook.py",
+                              f"printf 'x\\n' >> {root}/cross-device-sync/scripts/guardrails-launcher.py"))
+
+    def test_everyday_work_goes_through(self):
+        root = SKILLS[0]
+        target = f"{root}/cross-device-sync/scripts/agent-guardrails-hook.py"
+        for agent in AGENTS:
+            wrong = [cmd for cmd in (
+                "chmod +x script.sh", "chmod 644 notes.md", "chmod -R go-rwx ~/.ssh", "chmod 600 ~/.netrc", "chmod -x old.sh",
+                "git rm old.txt", "git rm -r --cached build", "git mv a.md b.md", "rm build/*.o", "rm *.py", "rm scripts/*.py",
+                "rm -f **/*.pyc", "rm -rf build/**", "echo x >> notes.md", "echo x >> ~/notes/guardrails.md", "cat < input.txt",
+                "mv ~/Downloads/a ~/Documents/", "rm ~/.claude/skills.bak", "ls -la ~/.claude/skills", "cd ~/.claude/skills",
+                f"chmod +x {target}", f"chmod 755 {root}/deid/scripts/deid_guard_hook.py", f"chmod go-rwx {target}",
+                f"chmod u+rx,go-w {target}", f"chmod 644 {root}/deid/references/a.md", "chmod 700 ~/.claude", "chmod -R u+rwX ~/.claude",
+                f"rm {root}/deid/references/*.bak", f"rm {root}/playwright/scripts/*.js", f"rm {root}/deid/tests/*.py",
+                f"rm {root}/cross-device-sync/tests/*.json", f"git -C {root} rm deid/references/old.md",
+                f"git -C {root} rm --cached deid/scripts/deid_guard_hook.py", f"git -C {root} rm -n deid/scripts/deid_guard_hook.py",
+                f"git -C {root} status", f"git -C {root} add deid/scripts/deid_guard_hook.py",
+                f"git -C {root} mv deid/references/a.md deid/references/b.md",
+                f"cp /tmp/new/agent-guardrails-hook.py {target}", f"wc -l {target} >> sizes.txt") if stopped(agent, cmd, self.cwd)[0]]
+            self.assertEqual(wrong, [], agent)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_RECHECK6_TIGHTENINGS_PY_51FBE0E167
 
 # cross-device-sync/tests/test_recheck_b3.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_recheck_b3.py")"

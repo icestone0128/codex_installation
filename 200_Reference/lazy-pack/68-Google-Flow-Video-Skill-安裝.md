@@ -1323,7 +1323,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.7.0"
+  version: "0.7.1"
   last-updated: "2027-01-02"
 ---
 
@@ -2395,23 +2395,55 @@ LATIN = "A-Za-z0-9\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u00b2\u00b3\u00b9\u207
 MASK, EDGE = "\ue001", "\ue002"       # where something exempt was; the first and last character of a URL, path, flag or colour
 HAS_CJK = re.compile(f"[{CJK}]")
 MISSING = re.compile(f"(?=[{CJK}][{LATIN}{EDGE}]|[{LATIN}{EDGE}][{CJK}])")
+SEG = f"A-Za-z0-9_.@{CJK}-"            # what a folder or file name is made of here (Chinese included)
 SPANS = re.compile(
     r"(?P<hide>`[^`\n]*`"                                                       # inline code
     rf"|\$[^$\n{CJK}]+\$"                                                       # $math$: no Chinese inside
     r"|\\\([^\n]{1,200}?\\\)"                                                   # \(math\)
-    r"|\{\{[^{}\n]*\}\})"                                                       # {{placeholder}}
-    r"|(?P<unit>(?:https?://|www\.)[!#-&(-;=?-~]+"                              # URL
-    r"|(?:~|\.{1,2})?(?:/[A-Za-z0-9_.@-]+){2,}/?|(?:~|\.{1,2})/[A-Za-z0-9_.@-]+"  # path
-    r"|(?<![A-Za-z0-9_-])--?[A-Za-z][A-Za-z0-9_-]*"                             # command flag
+    r"|\{\{[^{}\n]*\}\}"                                                        # {{placeholder}}
+    r"|\[\[[^\[\]\n]+\]\]"                                                      # [[wiki link]]
+    r"|(?<=\])\([^()\n]*\))"                                                    # the target of [a link](...) or ![a picture](...)
+    rf"|(?P<loose>(?:https?://|www\.)[!#-&(-;=?-~{CJK}]+"                       # URL
+    rf"|(?:~|\.{{1,2}})(?:/[{SEG}]+)+/?"                                        # path: ~/a ./a ../a
+    rf"|(?<![A-Za-z0-9_.~/-])(?:/[{SEG}]+){{2,}}/?)"                            # path: /a/b
+    rf"|(?P<rel>(?<![A-Za-z0-9_.~/@-])[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:/[{SEG}]+)+/?)"   # a/b: a path when it ends in .ext or /
+    r"|(?P<unit>(?<![A-Za-z0-9_-])(?:--[A-Za-z][A-Za-z0-9_-]*|-(?:[A-Za-z][0-9]*|[a-z]{2,3})(?![A-Za-z0-9_-]))"   # command flag (-v -O2 -rf --strict)
     rf"|#(?:[0-9A-Fa-f]{{8}}|[0-9A-Fa-f]{{6}})(?![0-9A-Za-z])|#[0-9A-Fa-f]{{3,4}}(?![0-9A-Za-z{CJK}]))"   # colour code
-    r"|(?P<tag>(?<![\w&])#\w+)")                                                # hashtag
+    r"|(?P<tag>(?<![\w&])[#@]\w+)")                                             # #hashtag, @handle
+GOES_ON = "的了是在和與或及裡嗎呢吧啊就也都這那"
+EXT_END = re.compile(rf"\.(?=[0-9]{{0,4}}[A-Za-z])[A-Za-z0-9]{{1,5}}(?=$|[{CJK}])")
+FILE_END = re.compile(r"(?:/|\.(?=[0-9]{0,4}[A-Za-z])[A-Za-z0-9]{1,5})$")
+
+
+def _name_end(s: str) -> int:
+    """Where a URL or path that was matched with Chinese allowed really ends. Chinese belongs to it as the name of a
+    folder or a file (/課程/第3章, 第3章.md); behind an English name it is the sentence going on (~/Desktop看,
+    example.com的, a.txt看), and so is what follows a file ending (docs/第3章.md的說明)."""
+    start = max(s.rfind(c) for c in "/?=&#") + 1
+    last = s[start:]
+    if not HAS_CJK.search(last):
+        return len(s)
+    ends = [m.end() for m in EXT_END.finditer(last)]
+    if ends:
+        return start + ends[-1]
+    if HAS_CJK.match(last):                       # a name in Chinese (/課程), unless it begins like the sentence going on (/a/的設定)
+        return start if last[0] in GOES_ON and not re.search("[A-Za-z0-9]", last) else len(s)
+    return start + HAS_CJK.search(last).start()
 
 
 def _masked(text: str) -> str:
     """`text` with what is exempt masked, the same length: every regular expression here runs in linear time."""
     def put(m):
-        s = m.group(0)
-        return (EDGE + s[1:-1] + EDGE if len(s) > 1 else EDGE) if m.lastgroup == "unit" else MASK * len(s)
+        s, kind = m.group(0), m.lastgroup
+        if kind in ("hide", "tag"):
+            return MASK * len(s)
+        rest = ""
+        if kind in ("loose", "rel"):
+            end = _name_end(s)
+            if kind == "rel" and not FILE_END.search(s[max(0, end - 7):end]):
+                return s                          # AI/ML工具, 2026/12/31截止: words with a slash, not a path
+            s, rest = s[:end], s[end:]
+        return (EDGE + MASK * (len(s) - 2) + EDGE if len(s) > 1 else EDGE) + rest
     return SPANS.sub(put, text)
 
 
@@ -2450,10 +2482,16 @@ def unspaced(text: str) -> list[str]:
     return out
 
 
+NO_REASON = frozenset("ok okay todo tbd tba na none null nil fixme wip test temp why reason because yes same ditto "
+                      "同上 如上 同前 略 無 沒有 待補 待定 待填 理由 原因 不知道 測試 隨便".split())
+
+
 def spacing_reason(shot: dict) -> str:
-    """Why this shot's words stay as given (`"spacing_ok": "<reason>"`), or "": a reason has two letters or more."""
+    """Why this shot's words stay as given (`"spacing_ok": "<reason>"`), or "". A reason says why: at least 4 letters
+    or characters, 3 of them different, and not a word that only holds the place (ok, TODO, n/a, 同上)."""
     why = str(shot.get("spacing_ok") or "").strip()
-    return why if sum(1 for c in why if c.isalpha()) >= 2 else ""
+    letters = [c for c in why if c.isalpha()]
+    return why if len(letters) >= 4 and len(set(letters)) >= 3 and "".join(letters).lower() not in NO_REASON else ""
 
 
 def spacing_note(shot: dict) -> str | None:
@@ -2466,37 +2504,122 @@ def spacing_note(shot: dict) -> str | None:
     if not found or spacing_reason(shot):
         return None
     empty = "（spacing_ok 是空的，不算理由）" if "spacing_ok" in shot else ""
+    if empty and any(c.isalpha() for c in str(shot.get("spacing_ok") or "")):
+        empty = "（spacing_ok 寫的理由太短或只是佔位的字：ok、TODO、同上這類不算，至少 4 個字）"
     return ("字幕裡中文和英文、數字之間沒有半形空白：" + "、".join(f"「{piece}」" for piece in found[:3]) + ("…" if len(found) > 3 else "")
             + f"{empty}；自己寫的字補上（plan 加 --fix-spacing 會直接補進分鏡檔，prompt 裡照念的那一句一起改），"
             "使用者指定的原句在這一鏡加 \"spacing_ok\": \"<理由>\" 照原樣")
 
 
+JSON_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"]+')
+JSON_UNIT = re.compile(r"\\u[0-9a-fA-F]{4}|\\.|[^\\]", re.S)
+JSON_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f"}
+LATIN_CHAR = re.compile(f"[{LATIN}]")
+
+
+def string_spans(raw: str) -> dict:
+    """{(key or index, ...): (start, end)} of every string value of a JSON text, quotes included: where each one
+    stands in the file. A key written twice keeps the last one, as json.loads does."""
+    found, stack = {}, []                 # a frame: ["o", a key comes next, the key being read] or ["a", index]
+    for m in JSON_TOKEN.finditer(raw):
+        token = m.group(0)
+        top = stack[-1] if stack else None
+        if token == "{":
+            stack.append(["o", True, ""])
+        elif token == "[":
+            stack.append(["a", 0])
+        elif token in "}]":
+            if stack:
+                stack.pop()
+        elif token == ",":
+            if top and top[0] == "o":
+                top[1] = True
+            elif top:
+                top[1] += 1
+        elif token == ":" or token[0] != '"':
+            continue
+        elif top and top[0] == "o" and top[1]:
+            try:
+                top[1], top[2] = False, str(json.loads(token))
+            except ValueError:
+                top[1], top[2] = False, ""
+        else:
+            found[tuple(frame[2] if frame[0] == "o" else frame[1] for frame in stack)] = m.span()
+    return found
+
+
+def spaced_token(token: str) -> str:
+    """One JSON string as it is written (quotes included) with the missing spaces put in: every escape stays as written."""
+    chars, ends = [], []
+    for unit in JSON_UNIT.finditer(token, 1, len(token) - 1):
+        written = unit.group(0)
+        chars.append(chr(int(written[2:], 16)) if len(written) == 6 else JSON_ESCAPES.get(written[1], written[1]) if len(written) == 2 else written)
+        ends.append(unit.end())
+    out, last = [], 0
+    for start, _ in find("".join(chars)):
+        out.append(token[last:ends[start]] + " ")
+        last = ends[start]
+    return "".join(out) + token[last:]
+
+
+def quoted_again(prompt: str, was: str, now: str) -> str:
+    """`prompt` (a JSON string as written) with the sentence `was` replaced by `now` where it stands as a sentence of
+    its own: not where it is the inside of a longer English word or number (「用AI」 inside 「使用AIGC工具」)."""
+    out, last, at = [], 0, prompt.find(was)
+    while at >= 0:
+        end = at + len(was)
+        inside = (LATIN_CHAR.match(was[0]) and at > 0 and LATIN_CHAR.match(prompt[at - 1])) or \
+                 (LATIN_CHAR.match(was[-1]) and end < len(prompt) and LATIN_CHAR.match(prompt[end]))
+        if inside:
+            at = prompt.find(was, at + 1)
+            continue
+        out.append(prompt[last:at] + now)
+        last = end
+        at = prompt.find(was, end)
+    return "".join(out) + prompt[last:]
+
+
 def fix_spacing_file(path: Path) -> list[str]:
     """Put the missing spaces into the dialogue and caption of a shots file; what was changed, one line a shot.
 
-    Only those two strings change, and the same sentence where the prompt quotes it; a shot with a `spacing_ok`
-    reason is left as given. The file is changed as text, so every other byte (layout, key order, escapes) stays; a
-    string that is not in the file the way JSON writes it is left for `plan` to list."""
+    Only the value of that shot's `dialogue` (or `line`) and `caption` changes, and the same sentence where that
+    shot's own `prompt` quotes it. Nothing else: not another shot that happens to hold the same words, not a path
+    (`first_frame`), a note or a key; a shot with a `spacing_ok` reason is left as given. Each value is changed where
+    it stands in the file, so every other byte (layout, key order, escapes) stays. Until 2027-01-02 the whole file was
+    searched for the words, which renamed `frames/第3章.png` and rewrote a shot marked `spacing_ok`."""
     path = Path(path)
     raw = path.read_bytes().decode("utf-8")
     data = json.loads(raw.lstrip("\ufeff"))
+    top = ("shots",) if isinstance(data, dict) else ()
     shots = data.get("shots") if isinstance(data, dict) else data
-    fresh, said = raw, []
-    for shot in shots if isinstance(shots, list) else []:
+    where, fresh, said = string_spans(raw), {}, []            # fresh: {(start, end): what is written there now}
+    for n, shot in enumerate(shots if isinstance(shots, list) else []):
         if not isinstance(shot, dict) or spacing_reason(shot):
             continue
-        for key in ("dialogue", "caption"):
-            old = shot.get(key)
-            if not isinstance(old, str) or fix(old) == old:
+        for key in ("line" if "dialogue" not in shot else "dialogue", "caption"):
+            old, span = shot.get(key), where.get(top + (n, key))
+            if not isinstance(old, str) or fix(old) == old or span is None:
                 continue
-            was, now = json.dumps(old, ensure_ascii=False)[1:-1], json.dumps(fix(old), ensure_ascii=False)[1:-1]
-            if was not in fresh:
+            token = raw[span[0]:span[1]]
+            spaced = spaced_token(token)
+            try:
+                if json.loads(spaced) != fix(old):
+                    continue                                   # not in the file the way it reads: left for `plan` to list
+            except ValueError:
                 continue
-            fresh = fresh.replace(was, now)
+            fresh[span] = spaced
+            quote = where.get(top + (n, "prompt"))
+            if quote and isinstance(shot.get("prompt"), str):
+                fresh[quote] = quoted_again(fresh.get(quote, raw[quote[0]:quote[1]]), token[1:-1], spaced[1:-1])
             said.append(f"{shot.get('shot_id') or '?'} {key}：「{old}」→「{fix(old)}」")
-    if fresh != raw:
-        json.loads(fresh.lstrip("\ufeff"))            # still JSON, or nothing is written
-        path.write_bytes(fresh.encode("utf-8"))
+    out, last = [], 0
+    for (start, end), text in sorted(fresh.items()):
+        out.append(raw[last:start] + text)
+        last = end
+    new = "".join(out) + raw[last:]
+    if new != raw:
+        json.loads(new.lstrip("\ufeff"))              # still JSON, or nothing is written
+        path.write_bytes(new.encode("utf-8"))
     return said
 
 
@@ -8291,6 +8414,59 @@ class SpacingTests(unittest.TestCase):
         self.assertEqual(path.read_text(encoding="utf-8"), before.replace("今天用AI做第3集", "今天用 AI 做第 3 集"))      # prompt 裡同一句也改了，其他不動
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["shots"][1], shots[1])
         self.assertNotIn("[FIXED]", call("plan", str(path), "--fix-spacing")[1])
+
+    def test_fix_spacing_touches_no_other_shot_no_path_no_note_and_no_key(self):
+        """N1（2027-01-02 複驗）：以前是整個檔的字串取代，同樣的字在首幀路徑、標了 spacing_ok 的別鏡、note、鍵名裡一起被改。"""
+        text = json.dumps({"project": "demo", "第3章": "最上層的鍵名", "shots": [
+            {"shot_id": "S01", "video_mode": "frames", "caption": "第3章", "prompt": "a title card, nobody speaks", "first_frame": "frames/第3章.png", "note": "第3章的片頭"},
+            {"shot_id": "S02", "video_mode": "ingredients", "dialogue": "歡迎來到第3章的內容", "spacing_ok": "使用者給的原句，照原樣",
+             "prompt": "@teacher says 歡迎來到第3章的內容 with @Voice"},
+            {"shot_id": "S03", "video_mode": "ingredients", "dialogue": "用AI", "prompt": "@teacher says 用AI with @Voice, 使用AIGC工具的人", "note": "用AI"},
+            {"shot_id": "S04", "video_mode": "ingredients", "caption": "caf\u00e9的3個人", "prompt": "a desk by a window, nobody speaks"}]},
+            ensure_ascii=False, indent=1).replace("café", "caf\\u00e9")
+        path = self.tmp / "shots.json"
+        path.write_bytes(text.encode("utf-8"))
+        code, out, _ = call("plan", str(path), "--fix-spacing")
+        fixed = [line for line in out.splitlines() if line.startswith("[FIXED]")]
+        self.assertEqual([line.split()[2] for line in fixed], ["S01", "S03", "S04"], out)
+        want = (text.replace('"caption": "第3章"', '"caption": "第 3 章"').replace('"dialogue": "用AI"', '"dialogue": "用 AI"')
+                .replace("says 用AI with", "says 用 AI with").replace("caf\\u00e9的3個人", "caf\\u00e9 的 3 個人"))
+        self.assertEqual(path.read_bytes().decode("utf-8"), want)                      # 其餘位元組不變，跳脫寫法也照舊
+        after = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(after["shots"][0]["first_frame"], "frames/第3章.png")
+        self.assertEqual(after["shots"][1]["dialogue"], "歡迎來到第3章的內容")
+        self.assertIn("使用AIGC工具", after["shots"][2]["prompt"])
+        self.assertIn("第3章", after)
+
+    def test_fix_spacing_in_a_file_that_is_a_bare_list_and_a_line_key(self):
+        path = self.tmp / "list.json"
+        path.write_text(json.dumps([{"shot_id": "S01", "line": "第3集好", "prompt": "says 第3集好", "first_frame": "第3集好.png"}], ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(len(assemble_flow.fix_spacing_file(path)), 1)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
+                         [{"shot_id": "S01", "line": "第 3 集好", "prompt": "says 第 3 集好", "first_frame": "第3集好.png"}])
+
+    def test_a_url_or_a_path_is_one_word_with_chinese_inside_and_a_hyphen_is_no_flag(self):
+        """2027-01-02 追加與 N7：網址、路徑的豁免遇到中文字就停；「中文-English的」被補成「中文 -English 的」。"""
+        whole = ("<https://example.com/第3章>", "https://example.com/課程/第3章?x=1", "![圖](../素材/第3週/)", "[說明](docs/第3章.md)", "[[第3章筆記]]",
+                 "#第3週", "@王小明3號", "~/Documents/第3章/a.txt", "assets/第3章/bg.png", "frames/第3章.png")  # secret-scan: allow (made-up test value)
+        sides = {"看https://example.com/課程/第3章?x=1的說明": "看 https://example.com/課程/第3章?x=1 的說明", "放在assets/第3章/bg.png裡": "放在 assets/第3章/bg.png 裡",
+                 "打開docs/第3章.md的說明": "打開 docs/第3章.md 的說明", "AI/ML工具": "AI/ML 工具", "2026/12/31截止": "2026/12/31 截止",
+                 "中文-English的": "中文-English 的", "加-v參數": "加 -v 參數"}
+        for text in whole:
+            with self.subTest(text=text):
+                self.assertEqual(assemble_flow.fix(text), text)
+                self.assertEqual(self.plan(caption="看 " + text + " 這裡"), (0, []))
+        for tight, right in sides.items():
+            with self.subTest(tight=tight):
+                self.assertEqual(assemble_flow.fix(tight), right)
+                self.assertEqual(self.plan(caption=tight)[0], 1)
+
+    def test_a_word_that_only_holds_the_place_is_no_reason(self):
+        for why in ("ok", "TODO", "n/a", "同上"):
+            with self.subTest(why=why):
+                code, found = self.plan(caption="打開Claude的設定", spacing_ok=why)
+                self.assertEqual(code, 1)
+                self.assertIn("太短或只是佔位的字", found[0])
 
 
 if __name__ == "__main__":
