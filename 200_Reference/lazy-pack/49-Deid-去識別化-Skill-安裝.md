@@ -31340,6 +31340,18 @@ def decide(payload: dict, agent: str = "auto") -> tuple[str, dict | None]:
     }}
 
 
+def _ack() -> None:
+    """Only for cross-device-sync's guardrails-launcher.py (AntiGravity registers this hook through it so
+    that a hook that fails is not taken for "go on"). "Let through" is no output at all, which is also what
+    an empty or half-synced copy of this file produces. The launcher sets GUARDRAILS_ACK to a fresh token for
+    each call; a hook that really judged the call and lets it through prints the token back as one JSON
+    line, which the launcher keeps to itself. Without the variable (every direct registration) nothing is
+    printed, as before."""
+    token = os.environ.get("GUARDRAILS_ACK", "")
+    if re.fullmatch(r"[0-9a-f]{8,64}", token):
+        sys.stdout.write(json.dumps({"guardrails_ack": token}) + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="deid_guard_hook",
@@ -31359,6 +31371,8 @@ def main(argv: list[str] | None = None) -> int:
     if out is not None:
         sys.stdout.write(json.dumps(out, ensure_ascii=False))
         sys.stdout.write("\n")
+    else:
+        _ack()
     return 0
 
 

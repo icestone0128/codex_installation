@@ -207,8 +207,8 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.10"
-  last-updated: "2027-01-01"
+  version: "0.3.11"
+  last-updated: "2027-01-02"
 ---
 
 # 一頁報告（report-page）
@@ -323,6 +323,8 @@ metadata:
 **紀錄不見時**：頁面上的紀錄不見了、但 `_history/` 或上一次 git commit 的版本還有，檢查會拿那一份來比：數量變少是 FAIL，沒少也印 WARN。看到 NOTE（頁面與舊版都沒有紀錄）時，先想這頁是不是記過、被蓋掉了（記錄前就開著的分頁存檔、整頁重寫沒帶上），查清楚再重記，不要直接重跑 `--record`。新頁沿用了舊頁的檔名、`_history/` 又留著舊頁的紀錄時，新頁一開始就會被拿去和舊頁比而 FAIL，第一次記錄也要 `--accept-fewer`；檔名照〈回覆與檔案〉帶日期就很少遇到，遇到時先確認 `_history/` 裡的確是另一份舊頁。
 
 **腳本擋不到的切壞**：沒跑過 `--record` 的頁，`<main>` 中間少了一段、但前後標籤剛好還成對，只有在頁面有目錄（`.jump` 那類站內連結）而且連結指進那一段時才抓得到。跑過的頁也有幾種抓不到：只挖掉字、換行（`br`）或不計數的元素（表單欄位、數學式、`<svg>` 裡的 `defs` 與漸層這類定義）、切壞發生在 `--record` 之前、同一次修改又補進同樣多的同種元素，以及紀錄被蓋掉又沒有任何舊版留著。記錄和檢查最好用同一個 Python。用取代改過檔之後，自己把頁面從頭捲到尾看一次。
+
+**主色還是範本的**：頁面的 `--accent` 和 `assets/report-shell.html` 的一樣時（淺色或深色其中一個就算），腳本印 WARN「還是範本預設色」，不擋、結束代碼不變。個人風格檔有定義主色就照〈個人風格優先序〉換掉；使用者當次指定用預設色就不用理會，回報時說一句。
 
 **腳本看不到、要自己看的**：
 
@@ -1361,6 +1363,9 @@ WARN:
     text, not in scripts or styles): 報告標題, 項目 A, 方案名稱, YYYY, ＿＿, and the sample
     figure 0.9s when its sample caption (量 5 次取中位數) is there too. A real 0.9s alone, or
     a word such as 方案名稱對照, is not reported
+  - the page's --accent is still the colour of assets/report-shell.html (read from the shell
+    each time, light or dark): the shell default was never swapped. Swap it when the personal
+    style file defines a colour; ignore this line when the user asked for the default this time
   - a recorded outline with pieces that are not kind=number for a known kind, or name a
     kind twice (those pieces are not compared), or a page with more than one record
   - a record that is gone from the page while an earlier copy still has one, and no
@@ -2205,7 +2210,33 @@ def examine(path: Path, raw: str = None) -> tuple[list[str], list[str], list[str
     left = shell_samples_left(text)
     if left:
         warns.append(f"sample words of the shell are still on the page ({'、'.join(left)}); replace them or remove that block")
+    same = shell_accent_left(text)
+    if same:
+        warns.append(f"--accent is {SHELL_ACCENT_MARK} ({'、'.join(same)})：還是範本預設色；個人風格檔有定義就照它換"
+                     "（使用者當次指定用預設色就不用理會）")
     return fails, warns, notes
+
+
+# The shell's own main colour is read from the shell, so it is written in one place only.
+SHELL_FILE = Path(__file__).resolve().parent.parent / "assets" / "report-shell.html"
+SHELL_ACCENT_MARK = "still the shell default"
+ACCENT = re.compile(r"(?<![\w-])--accent\s*:\s*([^;}]+)", re.I)
+
+
+def accent_values(text: str) -> list[str]:
+    """Every value given to --accent, lower case and without spaces, in the order written (no repeats)."""
+    found = ["".join(value.split()).lower() for value in ACCENT.findall(text)]
+    return list(dict.fromkeys(value for value in found if value))
+
+
+def shell_accent_left(text: str, shell: Path = None) -> list[str]:
+    """The --accent values of a page (comments gone already) that are the shell's own. [] when the shell
+    cannot be read: then there is nothing to compare with, and nothing is said."""
+    try:
+        default = accent_values(strip_comments((shell or SHELL_FILE).read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError):
+        return []
+    return [value for value in accent_values(text) if value in default]
 
 
 # The sample words of assets/report-shell.html that a finished page must not keep. Each is matched as it stands in
@@ -2748,13 +2779,70 @@ BASE = """<!doctype html><html><head><meta charset="utf-8"><title>測試報告</
 
 
 def calm(result):
-    """(fails, warns) 去掉「範本範例字還在」那一條：這些測試拿範本本身當頁面，那一條另有 ShellSamplesTest 管。"""
+    """(fails, warns) 去掉「範本範例字還在」「還是範本預設色」兩條：這些測試拿範本本身當頁面，
+    那兩條另有 ShellSamplesTest、ShellAccentTest 管。"""
     fails, warns = result
-    return fails, [w for w in warns if "sample words of the shell" not in w]
+    return fails, [w for w in warns if "sample words of the shell" not in w and cr.SHELL_ACCENT_MARK not in w]
 
 
 def page(css: str = "", body: str = "") -> str:
     return BASE % (css, body)
+
+
+class ShellAccentTest(unittest.TestCase):
+    """主色還是範本的預設色：只提醒，不擋、結束代碼不變。"""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="accent-"))
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        self.light, self.dark = cr.accent_values(cr.strip_comments(SHELL.read_text(encoding="utf-8")))
+
+    def run_page(self, css: str):
+        path = self.folder / "r.html"
+        path.write_text(page(css=css, body="<main><h1>三月載入速度比較</h1><p>內容</p></main>"), encoding="utf-8")
+        run = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True, text=True)
+        return run.returncode, [line for line in run.stdout.splitlines() if cr.SHELL_ACCENT_MARK in line], run.stdout
+
+    def test_the_shell_colour_is_read_from_the_shell(self):
+        self.assertTrue(self.light.startswith("#") and self.dark.startswith("#") and self.light != self.dark)
+        _, warns = cr.check(SHELL)
+        self.assertEqual(len([w for w in warns if cr.SHELL_ACCENT_MARK in w]), 1, warns)
+
+    def test_default_accent_warns_and_the_exit_code_stays_zero(self):
+        code, lines, out = self.run_page(":root{--accent: %s ; --x:1}" % self.light.upper())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(lines), 1, out)
+        self.assertTrue(lines[0].startswith("WARN "), lines)
+        for words in (self.light, "還是範本預設色", "個人風格檔有定義就照它換", "當次指定用預設色就不用理會"):
+            self.assertIn(words, lines[0])
+        self.assertNotIn("FAIL", out)
+
+    def test_only_the_dark_colour_left_still_warns(self):
+        code, lines, out = self.run_page(":root{--accent:#7a3b1d}:root[data-theme=\"dark\"]{--accent:%s}" % self.dark)
+        self.assertEqual((code, len(lines)), (0, 1), out)
+        self.assertIn(self.dark, lines[0])
+        self.assertNotIn("#7a3b1d", lines[0])
+
+    def test_a_swapped_accent_is_quiet(self):
+        code, lines, out = self.run_page(":root{--accent:#7a3b1d}:root[data-theme=\"dark\"]{--accent:#e0a37d}")
+        self.assertEqual((code, lines), (0, []), out)
+        self.assertIn("OK", out)
+
+    def test_no_accent_a_comment_or_another_name_is_quiet(self):
+        for css in ("", "/* --accent:%s */" % self.light, ":root{--my-accent:%s; --accent-soft:%s}" % (self.light, self.light)):
+            with self.subTest(css=css):
+                self.assertEqual(self.run_page(css)[:2], (0, []))
+
+    def test_a_failing_page_still_fails_with_the_same_code(self):
+        path = self.folder / "bad.html"
+        for accent in (self.light, "#7a3b1d"):
+            path.write_text(page(css=":root{--accent:%s}" % accent,
+                                 body='<main><p>內容</p></main><script src="https://cdn.example/x.js"></script>'), encoding="utf-8")
+            run = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stdout)
+
+    def test_a_shell_that_cannot_be_read_says_nothing(self):
+        self.assertEqual(cr.shell_accent_left(":root{--accent:%s}" % self.light, self.folder / "沒有這個檔.html"), [])
 
 
 class ShellSamplesTest(unittest.TestCase):
@@ -3466,7 +3554,8 @@ class OutlineTest(unittest.TestCase):
         self.assertIn("NOTE", run.stdout)
         self.assertIn("--record", run.stdout)
         self.assertNotIn("FAIL", run.stdout)
-        self.assertEqual([line for line in run.stdout.splitlines() if line.startswith("WARN") and "sample words of the shell" not in line], [])
+        self.assertEqual([line for line in run.stdout.splitlines() if line.startswith("WARN")
+                          and "sample words of the shell" not in line and cr.SHELL_ACCENT_MARK not in line], [])
 
     def test_record_refuses_a_page_that_fails_something_else(self):
         bad = page(body='<main><p>內容</p></main><script src="https://cdn.example/x.js"></script>')

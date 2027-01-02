@@ -255,8 +255,8 @@ name: diary-interview-assistant
 description: "觸發：寫今天的日記、每日日記、日記訪談助手、間歇式日記訪談、learning journal。收足跡寫成日記存進筆記庫，或訪談出寫作亮點。"
 metadata:
   short-description: Write the day's diary from its footprint, or interview a diary into writing insights
-  version: "0.5.2"
-  last-updated: "2027-01-01"
+  version: "0.5.3"
+  last-updated: "2027-01-02"
 ---
 
 # 日記訪談助手
@@ -712,7 +712,7 @@ python3 scripts/save_diary.py --vault "{{OBSIDIAN_VAULT}}" --date 2026-03-02 \
 - 當天筆記不存在：新建一篇再放日記。筆記庫有每日筆記範本時加 `--template <範本檔>`，範本裡的 `YYYY-MM-DD` 會換成日期（筆記已存在時這個參數沒有作用）。範本去哪找照 `references/footprint-sources.md`〈每日筆記的位置與範本〉的順序。新建時沒有原檔可備份，腳本印 `BACKUP none (new note, there was no earlier file to copy)`，這是正常的。
 - 當天筆記已存在：先把原檔複製到 `--backup-dir`，再**只在檔尾追加**一個「## 日記（自動整理）」段落。原有的內容一個字都不改，腳本寫完會自己核對，印 `VERIFIED`。
 - 每一版的最後一行是結束標記 `<!-- 日記（自動整理）到這裡結束 -->`（閱讀模式看不到），腳本自己加，內文不用寫。沒有標記、又停在檔尾一行的中間的段落是寫到一半斷掉的，不算一版：`collect_day.py` 會提醒，照常重寫，來源段註明，那半段留給本人決定要不要刪。標記出現以前寫的舊日記沒有標記，只要是完整的一行結尾就照樣算一版。
-- 寫入前先看筆記庫所在磁碟的可用空間，不夠就不寫（結束碼 1，訊息寫差多少）。寫到一半失敗（磁碟滿、同步中斷）時腳本會把筆記還原成寫入前的樣子並印 `RESTORED`，錯誤訊息裡有「已還原」；新建到一半的檔不會留下。沒有 `ACTION` 就是沒寫成。
+- 寫入前先看筆記庫所在磁碟的可用空間，不夠就不寫（結束碼 1，訊息寫差多少）。寫到一半失敗（磁碟滿、同步中斷）時腳本會把筆記還原成寫入前的樣子並印 `RESTORED`，錯誤訊息裡有「已還原」；新建到一半的檔不會留下。沒有 `ACTION` 就是沒寫成。還原是把檔案截回寫入前的長度，截之前會先確認檔案開頭仍然是寫入前的內容；不是（這段時間本人或同步改過這篇）就不截、不動檔案，印 `NOT-RESTORED`、結束碼 1，錯誤訊息寫「沒有截回、沒有動檔案」並附備份路徑：這時筆記裡可能留著寫到一半的日記，告訴使用者、請他對照備份，不要自己再動那篇筆記。
 - 同一天再跑一次（互動模式）：不取代舊的那一段，改成追加「## 日記（自動整理）第 2 版 HH:MM」，兩版並存，由本人決定留哪一版。（要取代就得刪改既有內容；追加比較保守，也不會誤傷本人在那一段手寫補的字。）寫第 2 版前先告訴使用者當天已經有一版；舊版「我自己說的」三格可以拿給他看、問要不要沿用，其餘內容不讀回來當足跡。
 - 無人值守遇到當天已經有寫完的一版：不會走到這一段，在第一段結尾就結束了（沒有人能補那三格，再寫只會多一篇比較薄的）。只有「未完成」那一行時照常寫。
 - 內文出現一級或二級標題時腳本會拒絕（結束碼 2）：改成三級再存。一般文字的下一行是 `---` 或 `===` 也算（那會把上一行變成標題，粗體行、`#標籤` 行也一樣），在它前面空一行就是分隔線。
@@ -3228,18 +3228,29 @@ def note_target(vault: Path, daily_dir: str, daily_name: str, day: dt.date) -> t
     return note, ""
 
 
-def put_back(note: Path, old_bytes: bytes, existed: bool, created: bool) -> bool:
+RESTORED, CHANGED_MEANWHILE, NOT_RESTORED = "restored", "changed-meanwhile", "not-restored"
+
+
+def put_back(note: Path, old_bytes: bytes, existed: bool, created: bool) -> str:
     """Undo a failed write: cut an existing note back to its old length, or take away the new file this
-    run made. True when the note is exactly as it was. Needs no free space."""
+    run made. RESTORED when the note is exactly as it was. Needs no free space.
+
+    An existing note is cut back only while its first len(old_bytes) bytes are still the old text. When
+    they are not, someone else saved the note during this run; cutting would throw their text away, so
+    the file is left untouched and the answer is CHANGED_MEANWHILE."""
     try:
         if existed:
+            with note.open("rb") as handle:
+                head = handle.read(len(old_bytes))
+            if head != old_bytes:
+                return CHANGED_MEANWHILE
             os.truncate(note, len(old_bytes))
-            return note.read_bytes() == old_bytes
+            return RESTORED if note.read_bytes() == old_bytes else NOT_RESTORED
         if created:
             note.unlink()
-        return not note.exists()
+        return NOT_RESTORED if note.exists() else RESTORED
     except OSError:
-        return False
+        return NOT_RESTORED
 
 
 def new_note_head(day: dt.date, template: Path | None) -> str:
@@ -3403,12 +3414,18 @@ def main(argv: list[str] | None = None) -> int:
             raise OSError("the note does not read back as expected")
     except (OSError, UnicodeDecodeError) as exc:
         # A write that stopped half way must not stay: a torn diary section would read as "already written".
-        undone = put_back(note, old_bytes, exists, created)
-        if undone:
+        result = put_back(note, old_bytes, exists, created)
+        check = f"：請用備份 {backup} 對照" if backup else "，請人工檢查這篇筆記"
+        if result == RESTORED:
             print("RESTORED the note is as it was before this run")
-        print(f"error: {exc}；" + ("筆記已還原成寫入前的樣子（已還原），這次什麼都沒留下" if undone else
-                                   "筆記可能留下寫到一半的內容，而且還原失敗"
-                                   + (f"：請用備份 {backup} 對照" if backup else "，請人工檢查這篇筆記")), file=sys.stderr)
+            said = "筆記已還原成寫入前的樣子（已還原），這次什麼都沒留下"
+        elif result == CHANGED_MEANWHILE:
+            print("NOT-RESTORED the note was changed by someone else during this run; it was left untouched")
+            said = ("筆記開頭已經不是寫入前的內容，表示這段時間有別人（或同步）改過這篇；"
+                    "為了不截掉那些內容，沒有截回、沒有動檔案，裡面可能留有這次寫到一半的日記" + check)
+        else:
+            said = "筆記可能留下寫到一半的內容，而且還原失敗" + check
+        print(f"error: {exc}；{said}", file=sys.stderr)
         if args.failure is not None:
             keep_failure_line(args.date, reason, note, args.backup_dir, now)
         return 1
@@ -5407,6 +5424,57 @@ class DiskFullTest(TempCase):
         self.assertFalse(self.note.exists())
         self.assertIn("已還原", err)
         self.assertNotIn("ACTION", out)
+
+    def bad_read_back(self, handle, text):
+        """寫進去的不是要寫的那一段，讀回檢查會不符。"""
+        handle.write("寫壞的半段")
+        handle.flush()
+
+    def test_read_back_mismatch_with_the_old_text_still_in_front_is_cut_back(self):
+        original = "# 筆記\n\n手寫的內容。\n"
+        self.note.write_text(original, encoding="utf-8")
+        self.patch(save_diary, "write_text", self.bad_read_back)
+        code, out, err = save(self.base())
+        self.assertEqual(code, 1)
+        self.assertIn("does not read back", err)
+        self.assertEqual(self.note.read_text(encoding="utf-8"), original)
+        self.assertIn("RESTORED the note is as it was", out)
+        self.assertNotIn("NOT-RESTORED", out)
+        self.assertNotIn("ACTION", out)
+
+    def test_read_back_mismatch_after_someone_else_changed_the_front_leaves_the_file_alone(self):
+        original = "# 筆記\n\n手寫的內容。\n"
+        theirs = "# 筆記（別人剛改過標題）\n\n別人同時存進來、比原本長很多的一段，不可以被截掉。\n"
+        self.note.write_text(original, encoding="utf-8")
+
+        def someone_saves_meanwhile(handle, text):
+            handle.flush()
+            self.note.write_text(theirs, encoding="utf-8")
+
+        self.patch(save_diary, "write_text", someone_saves_meanwhile)
+        code, out, err = save(self.base())
+        self.assertEqual(code, 1)
+        self.assertEqual(self.note.read_text(encoding="utf-8"), theirs)   # 一個位元組都沒動
+        self.assertIn("NOT-RESTORED", out)
+        self.assertNotIn("RESTORED the note is as it was", out)
+        self.assertIn("沒有截回、沒有動檔案", err)
+        self.assertNotIn("已還原", err)
+        self.assertNotIn("ACTION", out)
+        backup = next(self.backups.iterdir())
+        self.assertEqual(backup.read_text(encoding="utf-8"), original)
+        self.assertIn(str(backup), err)
+
+    def test_put_back_answers_three_ways(self):
+        self.note.write_bytes(b"old text" + b" torn half")
+        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False), save_diary.RESTORED)
+        self.assertEqual(self.note.read_bytes(), b"old text")
+        self.note.write_bytes(b"new text that is longer")
+        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False), save_diary.CHANGED_MEANWHILE)
+        self.assertEqual(self.note.read_bytes(), b"new text that is longer")
+        self.note.write_bytes(b"old")                                    # 比舊內容還短：也算被改過
+        self.assertEqual(save_diary.put_back(self.note, b"old text", True, False), save_diary.CHANGED_MEANWHILE)
+        self.assertEqual(self.note.read_bytes(), b"old")
+        self.assertEqual(save_diary.put_back(self.tmp / "沒有這個檔.md", b"x", True, False), save_diary.NOT_RESTORED)
 
     def test_not_enough_room_is_refused_before_anything_is_written(self):
         original = "# 筆記\n"

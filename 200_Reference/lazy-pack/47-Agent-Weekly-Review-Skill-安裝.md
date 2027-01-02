@@ -253,7 +253,7 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.9.4
+  version: 0.9.5
   last-updated: 2027-01-02
 ---
 
@@ -314,7 +314,7 @@ metadata:
    - 同一類問題出現 2 次以上 → 先查上次的紀錄為什麼沒擋住（做法已有但入口沒指到，或範圍只在某個專案；判斷方式見 `arry-assistant`〈自我進化觸發條件〉第 2 條），再決定缺的是入口指標、專案規則、skill、全域規則、範例還是防線。全域規則進 `core-rules.md`（C 級，提案）；流程進 skill（由 `codex-skill-creator` 建立）。**缺範例**：規則與流程都在、也讀到了，做出來還是不對，多半是沒看過對的長什麼樣，補一個對的例子（必要時加一個錯的對照）到該技能的參考檔。**缺防線**：靠文字提醒擋不住的，改由腳本或 hook 擋，或在該技能的停止條件加一條「遇到這種情況先問」；會擋住流程的新檢查照 `cross-device-sync/references/shared-agent-helpers.md` 第 4 節先跑只記錄模式。
    - 同一種任務做 3 次以上且跨 2 天以上 → skill 候選，但先過 `codex-skill-creator` 的勸退檢查。
    - 踩坑筆記出現「第 N 次」標記 → 代表只記症狀沒修來源，列為待拍板。
-   - 同一個步驟這週停下來等 Arry 確認 3 次以上、而且每次他都照原樣放行 → 列成候選，提案改成「只把對不上的列給他」。用 `python3 scripts/gate_count.py --days 7` 數（唯讀，只印次數、日期、類別與對話檔名）：「停下來等確認」「照原樣放行」「同一個步驟（分成固定幾類）」的定義寫在它的 `--help`，照那個數，不另外發明；標 `<= 候選` 的那一類再回到它列的對話檔看前後文，確認真的是同一個步驟，附每一次的日期。AntiGravity 的對話它數不到，寫明這一半沒有資料；用提問工具選選項的另外列（`ask_tool`），不算放行。`core-rules.md` 的安全分級、對外發布與 Arry 自己定的關卡不算，不提案拿掉。
+   - 同一個步驟這週停下來等 Arry 確認 3 次以上、而且每次他都照原樣放行 → 列成候選，提案改成「只把對不上的列給他」。用 `python3 scripts/gate_count.py --days 7` 數（唯讀，只印次數、日期、類別與對話檔名）：「停下來等確認」「照原樣放行」「同一個步驟（分成固定幾類）」的定義寫在它的 `--help`，照那個數，不另外發明；標 `<= 候選` 的那一類再回到它列的對話檔看前後文，確認真的是同一個步驟，附每一次的日期。範圍定為 Claude 與 Codex 兩家（2027-01-02 定案），AntiGravity 的對話不列入：週報寫「確認關卡只數 Claude 與 Codex 兩家」，不寫成缺資料、也不列成待辦或待拍板；用提問工具選選項的另外列（`ask_tool`），不算放行。`core-rules.md` 的安全分級、對外發布與 Arry 自己定的關卡不算，不提案拿掉。
    - 可以交給排程或腳本的候選寫成〈輸出格式〉的〈自動化候選〉表，先不動手，等 Arry 挑：頻率要附日期證據；自動化程度三選一（只通知／擬稿等確認／自動跑，定義在 `cross-device-sync/references/shared-agent-helpers.md` 第 4 節〈How far to automate〉）；省多少時間沒有紀錄就寫「沒量過」；「成果送到哪」寫 Arry 本來就會打開的地方與誰會看，寫不出來就先不列成候選。每次至少另外指出一件「先不要自動化」的事並寫理由（次數太少、步驟還在變、做錯代價高，或這件事是 Arry 練判斷、校準品味的來源：交出去省了時間，卻少了看出好壞的練習），放〈不建議現在做的事〉。Arry 挑中某個候選後，註冊排程前先照同一份檔第 4 節〈Spec for a new scheduled job〉把八格填完給他看，填不出的格子先問。
 6. **追上週**：讀 `LAST REPORT` 列出的上週待拍板與三件事，逐項標「完成／沒做／又發生」，三件事照它當時寫的「看什麼知道有做到」去看那個檔、那個數字，不憑印象標完成。`STALLED` 列的 repo 放在這一段後面，每個問一句要收掉還是排進下週（`HANDOFF.md` 的下一步只寫「無」「沒有」或「無（等回覆）」才算沒事；「沒有，但要追某人的回信」算一項）。上週修過的錯這週又出現，比新發現的問題優先進待拍板。沒有上週週報就寫「第一次跑，沒有可比對的上週」。
 7. **資料層健檢**：見下一節。
@@ -979,7 +979,7 @@ python3 "$RUNLOG" finish <排程名> --result ok|warn|fail [--note "<一句話>"
 - 三個定義寫在它的 `--help`，週報照那個數：「停下來等確認」是 Agent 的文字回覆以問號或確認用詞結尾、而且下一則就是使用者；「照原樣放行」是使用者 30 個字以內、以同意用詞開頭而且那個詞後面就是結尾或標點（單字的「對、是、可、行」要整則就是那個字），沒有「但／改成／另外」這類修改，也沒有否定、疑問或要求先看（「好像不對」「可以先看 diff 嗎」都不算）；拿不準的不算，所以這個數字只會偏少；「同一個步驟」先用問句裡的關鍵字粗分成固定幾類。
 - 某一類標 `<= 候選` 才往下做：回到那一行 `files=` 列的對話檔看前後文，確認幾次問的真的是同一個步驟，再寫成提案（附每一次的日期）。分類是粗的，沒看前後文不提案。
 - commit／push、刪除、備份覆寫、對外發布、安裝與花錢這幾類即使每次都放行也只標「安全關卡」，不提案拿掉。
-- `ask_tool` 是用提問工具給選項問的次數，看不出是不是照原樣，不算進去。`skipped=antigravity` 是那邊的對話數不到，週報寫「AntiGravity 沒有資料」。
+- `ask_tool` 是用提問工具給選項問的次數，看不出是不是照原樣，不算進去。`skipped=antigravity` 是這台有 AntiGravity 對話而沒有算進來：確認關卡的範圍定為 Claude 與 Codex 兩家（2027-01-02 定案），週報寫「確認關卡只數 Claude 與 Codex 兩家」，這是已定的範圍，不寫成缺資料，也不列成待辦或待拍板。
 
 ## 三個 Agent
 
@@ -4055,7 +4055,8 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/gate_count.py" <<'AGENT_
 那幾類（SAFETY）不標候選，只註明「安全關卡」：那些關卡不因為每次都放行就提案拿掉。
 
 資料來源：Claude Code（~/.claude/projects/*/*.jsonl）與 Codex（~/.codex/sessions/**/*.jsonl）的主對話。
-AntiGravity 的對話這支讀不到 Agent 問的那一則，輸出會寫 skipped=antigravity，這一半沒數。
+範圍就是這兩家（2027-01-02 定案）：AntiGravity 的對話不列入，這是已定的範圍，不是待補的缺口。這台有 AntiGravity
+對話時輸出會寫 skipped=antigravity，只是交代它沒算進來。
 
   gate_count.py [--days 7] [--home DIR] [--json]
 
@@ -4239,7 +4240,7 @@ def report_lines(result: dict) -> list[str]:
         if part["ask_tool"]:
             lines.append(f"  {agent}  提問工具  ask_tool={part['ask_tool']}  (用選項問的，沒算進 stops，也不算放行)")
     if "antigravity" in result["skipped"]:
-        lines.append("      ? antigravity 沒數：讀不到 Agent 停下來問的那一則，週報要寫明這一半沒有資料")
+        lines.append("      - antigravity 不列入：確認關卡只數 Claude 與 Codex 兩家（已定範圍，不是待辦）；週報照這句寫，不列成待拍板")
     return lines
 
 
@@ -7821,6 +7822,11 @@ class GateCount(Temp):
         self.assertRegex(text, r"claude\s+commit／push\s+stops=3 as_is=2")
         self.assertIn("a.jsonl", text)                       # 哪個對話檔，回去看前後文用
         self.assertIn("antigravity", text)
+        # 只數兩家是已定的範圍（2027-01-02）：輸出不把 AntiGravity 寫成缺資料或待辦
+        self.assertIn("antigravity 不列入：確認關卡只數 Claude 與 Codex 兩家（已定範圍，不是待辦）", text)
+        for stale in ("沒數", "沒有資料", "? antigravity"):
+            self.assertNotIn(stale, text)
+        self.assertIn("已定的範圍，不是待補的缺口", gc.__doc__)
         for private in ("檔案改好了", "訊息改短一點", "移到垃圾桶嗎"):
             self.assertNotIn(private, text + json.dumps(got, ensure_ascii=False))
 

@@ -1639,6 +1639,62 @@ if __name__ == "__main__":
     raise SystemExit(main())
 TAIGI_MAC_PY
 
+cat > "$work/fit_av.py" <<'FIT_AV_PY'
+#!/usr/bin/env python3
+"""Can faster-whisper open a sound file in this venv? If not because of PyAV, go back to a PyAV that fits.
+
+Upstream's local speech recognition (src/stt/generator.py) hands faster-whisper a file path, and faster-whisper
+opens it with PyAV. faster-whisper passes PyAV an argument that PyAV dropped in 19.0 (found 2027-01-02; mended
+upstream, not released then), and after that no file can be read. No version is fixed here: as long as that is
+what fails, PyAV goes back one major version at a time, in this venv only. The first install after the mended
+release keeps the newest. Run with the venv's own python; needs `uv`. Exit 0: a file is read; 1: it is not.
+"""
+import subprocess
+import sys
+
+# One second of silence has to come back as one second of samples.
+READ_CHECK = ("import io, wave\nfrom faster_whisper.audio import decode_audio\nb = io.BytesIO()\nw = wave.open(b, 'wb')\n"
+              "w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(bytes(32000)); w.close(); b.seek(0)\n"
+              "assert len(decode_audio(b)) == 16000, 'faster-whisper reads a sound file wrong'\n")
+STEPS = 4
+
+
+def python(code):
+    """(exit code, stdout, stderr) of a fresh interpreter of this venv: a package that was just replaced is loaded anew."""
+    done = subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=600)
+    return done.returncode, done.stdout.strip(), done.stderr.strip()
+
+
+def go_back(major):
+    return subprocess.run(["uv", "pip", "install", "--python", sys.executable, f"av<{major}"]).returncode == 0
+
+
+def main():
+    why = ""
+    for step in range(STEPS + 1):
+        code, _, err = python(READ_CHECK)
+        if code == 0:
+            print("faster-whisper reads a sound file" + (f" (after going back {step} major version(s) of PyAV)." if step else "."))
+            return 0
+        why = (err.splitlines() or [f"exit {code}"])[-1]
+        if step == STEPS or "unexpected keyword argument" not in err:
+            break
+        code, major, _ = python("import av; print(av.__version__.split('.')[0])")
+        if code != 0 or not major.isdigit():
+            break
+        print(f"PyAV {major} does not fit this faster-whisper (no sound file can be opened); going back one major version.", flush=True)
+        if not go_back(major):
+            why = f"uv could not install a PyAV below {major}"
+            break
+    print(f"faster-whisper cannot read a sound file in this venv: {why[:300]}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+FIT_AV_PY
+
 # Prepare everything beside the working installation: the new upstream in a
 # scratch folder, its packages in a new venv. Any failure up to the switch
 # below leaves the current version as it is.
@@ -1650,6 +1706,11 @@ git archive "$target" | tar -x -C "$work/upstream"
 if ! uv pip install --upgrade -r "$work/upstream/requirements.txt" --python "$TAIGI_HOME/.venv.new/bin/python"; then
   echo "The packages could not be installed; nothing was replaced." >&2
   exit 1
+fi
+# Local speech recognition is not one of the checked routes of this tool (see the guide), so a venv that cannot
+# read a sound file is said loudly but does not stop the install.
+if ! .venv.new/bin/python "$work/fit_av.py"; then
+  echo "WARN: local speech recognition (faster-whisper) will not work in this venv; everything else is unaffected." >&2
 fi
 cp "$work/taigi_mac.py" "$work/upstream/taigi_mac.py"
 if ! .venv.new/bin/python "$work/upstream/taigi_mac.py" selftest; then

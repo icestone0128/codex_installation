@@ -200,7 +200,7 @@ Create one finished raster visual note from one hand-drawn source. Keep the work
 - `references/style-profile-guide.md`: Style Profile schema, precedence, customization, and portability rules.
 - `references/default-style-profile.yaml`: bundled default style: a warm educational hand-drawn look that every LazyPack installation can reproduce without local image assets. It carries no personal name or signature.
 - `references/style-profile-template.yaml`: blank portable starting point for another user's style.
-- `scripts/visual_note_size.py`: measures real pixels. `check` (exactly 16:9 and at least 2560 × 1440), `fit` (pad to 16:9 with the paper colour, then uniform Lanczos upscale; never stretches, never crops), `orient` (bakes EXIF orientation into pixels and rotates a working copy), `split` (a multi-page scan into one PNG per page), `shrink` (an image over the pixel limit to a 12,000-pixel long side).
+- `scripts/visual_note_size.py`: measures real pixels. `check` (exactly 16:9 and at least 2560 × 1440), `fit` (pad to 16:9 with the paper colour, then uniform Lanczos upscale; never stretches, never crops), `orient` (bakes EXIF orientation into pixels and rotates a working copy), `split` (a multi-page scan into one PNG per page, `<name>-page1.png` …; page numbers are zero-padded to the width of the page count, so 12 pages give `-page01` … `-page12` and sort in page order, while 9 pages or fewer keep the unpadded names), `shrink` (an image over the pixel limit to a 12,000-pixel long side).
 - `tests/`: `python3 -m unittest discover -s tests` (without Pillow the Pillow tests are skipped and the rest still pass; run with `python-tools-python` for the full suite).
 - `agents/openai.yaml`: Codex UI metadata only. Never treat it as workflow instructions, output rules, or style data.
 
@@ -800,7 +800,7 @@ cat > "{{SYNC_ROOT}}/skills/visual-note-generator/scripts/visual_note_size.py" <
   fit    <圖> --out <新檔.png>   補成 16:9 再放大：不拉伸、不裁切（--out 也可以是 .jpg）
   orient <圖> --out <新檔.png> [--clockwise 90|180|270]
                                  先把 EXIF 方向寫進像素，再順時針轉；輸出不帶 EXIF 方向
-  split  <多頁檔>                 拆成一頁一個 PNG（放在旁邊，檔名避開既有的檔）
+  split  <多頁檔>                 拆成一頁一個 PNG（放在旁邊，檔名避開既有的檔；10 頁以上頁碼補零：-page01 … -page12）
   shrink <太大的圖> [--out <新檔>]  長邊縮到 12000 以內，其餘子命令才讀得了
 
 fit 的做法（原生輸出不是 16:9 或太小時用；補邊超過 35% 才回頭重生）：
@@ -1639,13 +1639,15 @@ def cmd_split(args) -> int:
                           "請重新掃描或重新匯出；一頁都沒有寫出。", file=sys.stderr)
                     return 2
             n, stem = 2, f"{src.stem}-page"
-            while any((folder / f"{stem}{i}.png").exists() for i in range(1, frames + 1)):
+            digits = len(str(frames))  # 頁碼補零到總頁數的位數，照檔名排序才等於頁序；9 頁以下不變
+            names = [f"{i:0{digits}d}.png" for i in range(1, frames + 1)]
+            while any((folder / f"{stem}{name}").exists() for name in names):
                 stem, n = f"{src.stem}-{n}-page", n + 1
-            for i in range(1, frames + 1):
+            for i, name in enumerate(names, 1):
                 opened.seek(i - 1)
                 page, _ = to_working_mode(ImageOps.exif_transpose(opened.copy()))
-                save_as(page, folder / f"{stem}{i}.png", page.info.get("icc_profile"))
-                print(f"第 {i} 頁 → {folder / f'{stem}{i}.png'}（{page.size[0]}×{page.size[1]}）")
+                save_as(page, folder / f"{stem}{name}", page.info.get("icc_profile"))
+                print(f"第 {i} 頁 → {folder / f'{stem}{name}'}（{page.size[0]}×{page.size[1]}）")
     except (ImageOpenError, OutputError) as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2
@@ -2855,6 +2857,32 @@ class ExistingFilesAndColourTests(_Tmp):
         self.assertEqual(code, 0, log)
         self.assertEqual(len(list((self.tmp / "pages").glob("*.png"))), 2)
         self.assertEqual(run("split", str(self.saved("one.png", self.note())))[0], 0)
+
+    def test_split_pads_page_numbers_so_file_names_sort_in_page_order(self):
+        def pages(count):  # 每頁的灰階就是頁碼 × 10，讀回來才知道是不是那一頁
+            return [Image.new("L", (64, 36), i * 10) for i in range(1, count + 1)]
+        twelve = pages(12)
+        src = self.saved("十二頁.tif", twelve[0], save_all=True, append_images=twelve[1:])
+        code, log = run("split", str(src))
+        self.assertEqual(code, 0, log)
+        names = sorted(p.name for p in self.tmp.glob("十二頁-page*.png"))
+        self.assertEqual(names, [f"十二頁-page{i:02d}.png" for i in range(1, 13)])
+        for order, name in enumerate(names, 1):
+            with Image.open(self.tmp / name) as page:
+                self.assertEqual(page.convert("L").getpixel((5, 5)), order * 10, name)
+        self.assertIn("十二頁-page01.png", log)
+        nine = pages(9)
+        self.assertEqual(run("split", str(self.saved("九頁.tif", nine[0], save_all=True, append_images=nine[1:])))[0], 0)
+        self.assertEqual(sorted(p.name for p in self.tmp.glob("九頁-page*.png")), [f"九頁-page{i}.png" for i in range(1, 10)])
+        hundred = pages(100)
+        self.assertEqual(run("split", str(self.saved("百頁.tif", hundred[0], save_all=True, append_images=hundred[1:])))[0], 0)
+        names = sorted(p.name for p in self.tmp.glob("百頁-page*.png"))
+        self.assertEqual((names[0], names[9], names[-1]), ("百頁-page001.png", "百頁-page010.png", "百頁-page100.png"))
+        (self.tmp / "再拆-page07.png").write_bytes(b"mine")  # 補零後的檔名被佔用：整組換名字
+        again = self.saved("再拆.tif", twelve[0], save_all=True, append_images=twelve[1:])
+        self.assertEqual(run("split", str(again))[0], 0)
+        self.assertEqual((self.tmp / "再拆-page07.png").read_bytes(), b"mine")
+        self.assertEqual(len(list(self.tmp.glob("再拆-2-page??.png"))), 12)
 
     def test_split_applies_each_page_orientation(self):
         pages = [self.note((400, 200)), self.note((400, 200))]

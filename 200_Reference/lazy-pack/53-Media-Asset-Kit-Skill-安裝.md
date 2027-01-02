@@ -1456,6 +1456,7 @@ tests/test_selfcheck_20270102.py
 tests/test_selfcheck_followups.py
 tests/test_sfx_library.py
 tests/test_small_fixes.py
+tests/test_small_inputs_20270102.py
 tests/test_spoken_numbers_shared.py
 tests/test_stale_outputs.py
 tests/test_upstream_20261202.py
@@ -1545,7 +1546,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.43.1"
+  version: "0.43.2"
   last-updated: "2027-01-02"
 ---
 
@@ -1750,6 +1751,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
 - `--lyrics`、`--style`、`--prompt` 這類可以給文字或檔案的參數：寫成路徑或檔名（中間有空格也算）而找不到那個檔，以 2 停下；是一句話、只是裡面或結尾帶檔名的（「請看 README.md」「海報上寫著readme.md」），印 `注意：` 並當成文字用，看到就先確認。
+- 給錯的輸入在開始前就停（結束碼 2，什麼都還沒做）：`stems` 的輸入檔、`lora-dataset --ref` 的定妝照不存在或是資料夾；`tts --jobs` 的清單讀不出來，或裡面有空白台詞（訊息寫明是第幾筆，沒裝 BreezyVoice 也查得到）。
 - 輸出檔已經存在時不拿舊檔交差：`edit`、`image`、`voice-design --out` 做成功才把舊檔移到旁邊的 `_prev/` 換上新的，失敗就不動舊檔並以非 0 結束（mflux 本身不覆蓋，會另存 `_1`）。`tts --out` 只收 `.wav`；`tts --text` 遇到同名舊檔，只有紀錄證明就是這個檔、台詞與參考聲音內容都相同才沿用，否則做成功後舊檔移到 `_prev/`。`--jobs` 批次續跑：只有檔案仍是紀錄的那一份、而台詞或參考聲音內容改了才重做；沒有紀錄、舊格式紀錄、事後被換過的檔一律保留（內容不符時印「注意」，要重做先把檔移走）。`voice-design --film` 照上游沿用既有的角色參考音，要重做先刪檔。
 - 重跑不會弄丟人改過的成品：歌、配樂、分離檔、放大後的片、本機 H3 的片段、`ming`／`drama3` 的聲音、報告與並排圖，和上次做的一模一樣就直接換、不堆檔；改過、別人放的、捷徑、唯讀或沒有紀錄的，先移到旁邊的 `_prev/<時間>/`（文字檔是 `<檔名>.before-<時間>`），印一行 `note:` 與檔案大小（要告訴使用者）。新檔做完才換上，失敗或中斷不動舊檔（被強制結束留下的 `.new-*/` 下次自動清掉，只清自己標記的）。三個素材庫的 `sync` 也一樣：本機剪過、調過音量的檔先移到那一類的 `_prev/<時間>/`，再放回清單上的原檔。自己要複製、搬移檔案時不用 `cp`、`mv`，用 `scripts/keep_edits.py copy <檔> <新位置>`、`move`，規則相同；片段、配樂、字幕放進專案底下的 `out/`、`assets/`、`scenes/` 都照常（帶不帶 `--book` 都一樣）。它只拒絕一件事：把影片或字幕放進成品位置（任何一層叫 `01_Final_Output`，或直接放在 `100_Todo/projects/<片名>/` 這一層）會以 2 停下，因為成片要先過量測與字幕關卡，改用 `video-processing-automation/scripts/outputs.py copy` 或 `code-animation-video/scripts/deliver.py`（這個技能沒有這兩支）。`upscale` 的 `--out` 和輸入是同一個檔會停。
 - **花錢做的一律留**（2026-12-29 起）：`kie_video.py`、`minimax_h3.py` 的片段與 `kie_suno.py` 的歌，重做時不管有沒有改過，舊的都改名成旁邊的 `<檔名>.before-<時間>`，印 `note:` 與大小；取回同一個檔不會多留。不要的由使用者自己刪。
@@ -1847,7 +1849,7 @@ media-asset-kit/
   flashvsr/vpipe（含 build/）, models-root/, data.mdb   FlashVSR+（vpipe 與它的模型登記，只限 Apple Silicon Mac）
 ```
 
-版本策略：一律裝當下最新版，不鎖版本；裝完沒有試做的元件（`separator`、`vcswap`、`loratrain`、`h3facerefine`）會在自己的環境跑幾秒功能檢查（載入套件，前兩個另外用 librosa 量一段音高），試做或檢查沒過就 `STOP`，`status` 列成未安裝並寫原因，修好重跑 `install` 才恢復（和別的元件共用環境時，會列出哪幾個也要重驗）。還沒有完成紀錄的元件，安裝中途停下來（例如套件那一步失敗）一樣列成未安裝；檔案都在、只是沒有紀錄的，列成「已安裝，沒有安裝紀錄」，重跑 `install` 會補上。連不到顯示卡（在沙盒裡跑）或 ACE-Step 伺服器還開著時不試做，以非 0 結束但原本的狀態不變，照訊息換個地方或關掉伺服器再跑一次；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
+版本策略：一律裝當下最新版，不鎖版本；裝完沒有試做的元件（`separator`、`vcswap`、`loratrain`、`h3facerefine`）會在自己的環境跑幾秒功能檢查（載入套件，前兩個另外用 librosa 量一段音高），試做或檢查沒過就 `STOP`，`status` 列成未安裝並寫原因，修好重跑 `install` 才恢復（和別的元件共用環境時，會列出哪幾個也要重驗；修好之前 `status` 也會在那個元件底下列同一行）。還沒有完成紀錄的元件，安裝中途停下來（例如套件那一步失敗）一樣列成未安裝；檔案都在、只是沒有紀錄的，列成「已安裝，沒有安裝紀錄」，重跑 `install` 會補上。連不到顯示卡（在沙盒裡跑）或 ACE-Step 伺服器還開著時不試做，以非 0 結束但原本的狀態不變，照訊息換個地方或關掉伺服器再跑一次；`install-state.json` 記下實際裝到的版本與 commit。唯一指定的是 Python 3.12：BreezyVoice 的理由見下；人聲分離本身只要求 3.10 以上，但 uv 0.13 起遇到開放範圍又沒有合適直譯器時會下載預設的 3.15，torch／onnxruntime 不一定已有 3.15 版本，所以也固定用實測過的 3.12（2026-10-11）。
 
 ## CC0 音效庫
 
@@ -4582,8 +4584,8 @@ _PART_OF_MANY = re.compile(r"([一二三四五六七八九十百]+)點([一二�
 # A transcriber may write simplified characters, and voice-reply's rules look at the traditional ones around a number.
 # These are all the ones it looks at (test_number_compare.py compares them with its file); both sides go through this.
 _TRADITIONAL = str.maketrans(
-    "来个传伤亿儿内两创单国圆场块学专对层师帐币几张后庆战拨摄数于时会条楼机栏欧岁历气温满热当发码礼种笔节约级组统线编圣万号亲订计话诞课请证议负轮连过达镑钟门开间只双电页项预颗题类余验点务标减测叠给习举华论变资选腾体",
-    "來個傳傷億兒內兩創單國圓場塊學專對層師帳幣幾張後慶戰撥攝數於時會條樓機欄歐歲歷氣溫滿熱當發碼禮種筆節約級組統線編聖萬號親訂計話誕課請證議負輪連過達鎊鐘門開間隻雙電頁項預顆題類餘驗點務標減測疊給習舉華論變資選騰體")
+    "来个传伤亿儿内两创单国圆场块学专对层师帐币几张后庆战拨摄数于时会条楼机栏欧岁历气温满热当发码礼种笔节约级组统线编圣万号亲订计话诞课请证议负轮连过达镑钟门开间只双电页项预颗题类余验点务标减测叠给习举华论变资选腾体戏转倾仅价夹写弯损断东现纸经纬练总旧试针错顺",
+    "來個傳傷億兒內兩創單國圓場塊學專對層師帳幣幾張後慶戰撥攝數於時會條樓機欄歐歲歷氣溫滿熱當發碼禮種筆節約級組統線編聖萬號親訂計話誕課請證議負輪連過達鎊鐘門開間隻雙電頁項預顆題類餘驗點務標減測疊給習舉華論變資選騰體戲轉傾僅價夾寫彎損斷東現紙經緯練總舊試針錯順")
 
 
 def comparable(text: str) -> str:
@@ -4607,6 +4609,18 @@ def comparable(text: str) -> str:
 
 def something_to_say(text) -> bool:
     return bool(re.sub(r"[\s\u200b-\u200f\u2060\ufeff]", "", str(text or "")))
+
+
+def blank_lines(jobs) -> list[str]:
+    """The lines of a job list with nothing to say, by their number in the list: ['第 2 筆 L02']."""
+    return [f"第 {n} 筆 {job.get('name') or ''}".rstrip() if isinstance(job, dict) else f"第 {n} 筆"
+            for n, job in enumerate(jobs, 1) if not (isinstance(job, dict) and something_to_say(job.get("text")))]
+
+
+def blank_stop(jobs) -> str | None:
+    """The line to stop with before anything is sent to the engine, or None when every line has something to say."""
+    blank = blank_lines(jobs)
+    return f"STOP：{'、'.join(blank)} 的台詞是空白（共 {len(jobs)} 筆），沒有要念的句子；一句都還沒做。" if blank else None
 
 
 def spell_int(n: int) -> str:
@@ -4754,9 +4768,9 @@ def main() -> int:
         default_seeds = args.seeds
         jobs = [{"name": out_path.stem, "text": args.text, "ref_audio": args.ref_audio, "ref_text": args.ref_text}]
 
-    blank = [str(job.get("name") or n) for n, job in enumerate(jobs, 1) if not something_to_say(job.get("text"))]
-    if blank:                          # before the model loads: of a blank line an engine makes a second of noise
-        print(f"STOP：{'、'.join(blank)} 的台詞是空白，沒有要念的句子；一句都還沒做。")
+    stop = blank_stop(jobs)
+    if stop:                           # before the model loads: of a blank line an engine makes a second of noise
+        print(stop)
         return 2
 
     def resolve(p: str) -> str:
@@ -13497,6 +13511,20 @@ class NotTried(SystemExit):
 SHARED_ENVIRONMENTS = (("drama3", "breezetts", "music3"), ("qwenedit", "qwenimage"), ("h3local", "h3motion", "h3facerefine"))
 
 
+def sharing_with(home: Path, name: str) -> list[str]:
+    """The installed components (those with a record) that run in the same environment as this one."""
+    state = load_state(home)
+    return [c for group in SHARED_ENVIRONMENTS if name in group for c in group if c != name and state.get(c)]
+
+
+def shared_note(home: Path, name: str) -> str | None:
+    """What to say beside a component whose check failed: said when the install fails, and by `status` for as long as it
+    stays failed, since the line of the install is gone by the next day."""
+    beside = sharing_with(home, name)
+    return (f"注意：{'、'.join(beside)} 和 {name} 共用同一個環境，可能也受影響；各跑一次 media_kit.py install {' '.join(beside)} 重驗。"
+            if beside else None)
+
+
 def no_metal() -> bool:
     """True when this process cannot reach the Mac's GPU at all, as in a sandbox. Asked of the system itself, so a broken
     package is not taken for it, nor it for a broken package."""
@@ -13564,14 +13592,35 @@ def av_that_fits(py: Path) -> None:
     """faster-whisper passes PyAV an argument that PyAV dropped in 19.0 (found 2027-01-02; mended upstream, not released
     yet), and then cannot read any file. No version is fixed here: as long as that is what fails, go back one major version
     of PyAV. The first install after the mended release keeps the newest. Anything else is left for prove() to tell."""
+    before = None
     for _ in range(4):
-        done = subprocess.run([str(py), "-I", "-B", "-c", READ_CHECK], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=600)
-        if done.returncode == 0 or "unexpected keyword argument" not in done.stderr:
+        try:
+            done = subprocess.run([str(py), "-I", "-B", "-c", READ_CHECK], capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=600)
+        except (OSError, subprocess.SubprocessError) as err:   # no interpreter, or it hangs: prove() says what that means
+            print(f"注意：讀音檔的檢查沒有跑成（{type(err).__name__}），PyAV 先不動，交給接下來的功能檢查判斷。", flush=True)
             return
-        major = run([py, "-c", "import av; print(av.__version__.split('.')[0])"])
+        if done.returncode == 0 or not av_refused(done.stderr or ""):
+            return
+        major = run([py, "-I", "-c", "import av; print(av.__version__.split('.')[0])"])
+        known = (major or "").isdigit()
+        if not known or major == before:
+            why = f"退回前一個大版本之後還是 PyAV {major}" if known else "又讀不出裝的是哪一版 PyAV"
+            raise NotWorking(f"STOP：faster-whisper 讀不了音檔（PyAV 不收它傳的參數），{why}，沒辦法自動退版。不算裝好；"
+                             f"在那個環境看 {py} -c \"import av; print(av.__version__)\" 印什麼，修好後再跑一次 install。")
         print(f"PyAV {major} 和這一版 faster-whisper 不合（讀不了音檔），退回前一個大版本。", flush=True)
         step(["uv", "pip", "install", "--python", py, f"av<{major}"])
+        before = major
+
+
+def av_refused(stderr: str) -> bool:
+    """Is this the fault PyAV answers faster-whisper's open() with? "unexpected keyword argument" alone is not: any package
+    says that of any call. It has to be open() that refused, and when there is a traceback, it has to pass through
+    faster-whisper's audio.py or PyAV itself."""
+    last = (stderr.strip().splitlines() or [""])[-1]
+    if not re.match(r"TypeError: (?:[\w.]+\.)?open\(\) got an unexpected keyword argument", last):
+        return False
+    return "Traceback" not in stderr or bool(re.search(r"faster_whisper[/\\]audio\.py|[/\\]av[/\\]|\bav\.open\(", stderr))
 
 
 def begin_smoke(home: Path, component: str, sample: Path) -> None:
@@ -14560,6 +14609,10 @@ def install_loratrain(home: Path, dry: bool) -> dict:
 def lora_dataset(home: Path, *, ref: str, trigger: str, desc: str, out: str, n: int = len(LORA_SHOTS),
                  engines: str = "codex") -> int:
     """Draw a character LoRA dataset from one bust portrait: <out>/NN.png + NN.txt (caption = trigger, look, this shot)."""
+    portrait = Path(ref).expanduser().resolve()
+    if not portrait.is_file():          # every picture would fail on it, one after the other
+        print(f"STOP：找不到 --ref 的定妝照（{'這是資料夾，要給一張圖' if portrait.is_dir() else '路徑打錯，或檔案已經搬走'}）：{portrait}；一張都還沒畫。")
+        return 2
     tool = HERE.parents[1] / "image-generator" / "scripts" / "codex_image.py"
     if not tool.exists():
         print("STOP：找不到 image-generator 的 codex_image.py；這一步用 Codex CLI 畫圖（改用 Gemini 前先問使用者）。")
@@ -14797,9 +14850,9 @@ def cmd_install(args: argparse.Namespace) -> int:
             raise
         except NotWorking as stop:
             mark_broken(home, name, str(stop))
-            beside = [c for group in SHARED_ENVIRONMENTS if name in group for c in group if c != name and load_state(home).get(c)]
-            if beside:
-                print(f"注意：{'、'.join(beside)} 和 {name} 共用同一個環境，可能也受影響；各跑一次 media_kit.py install {' '.join(beside)} 重驗。")
+            note = shared_note(home, name)
+            if note:
+                print(note)
             raise
         if not args.dry_run:
             save_state(home, name, info)
@@ -14817,6 +14870,9 @@ def cmd_status(args: argparse.Namespace) -> int:
               (f"，安裝於 {rec['installed_at']}" if rec.get("installed_at") else ""))
         detail = {k: v for k, v in {**rec, **info}.items() if k not in ("installed", "installed_at")}
         print("   " + json.dumps(detail, ensure_ascii=False))
+        note = shared_note(home, name) if info.get("broken") else None
+        if note:
+            print("   " + note)
     return 0
 
 
@@ -14917,13 +14973,16 @@ def cmd_music(args: argparse.Namespace) -> int:
 
 
 def cmd_stems(args: argparse.Namespace) -> int:
+    src = Path(args.input).expanduser().resolve()
+    if not src.is_file():             # the separator's own answer to this is a page of English
+        print(f"STOP：找不到要分離的檔（{'這是資料夾，要給一個影片或聲音檔' if src.is_dir() else '路徑打錯，或檔案已經搬走'}）：{src}")
+        return 2
     root = args.home / "separator"
     exe = venv_bin(root / "venv", "audio-separator")
     model_dir = root / "models"
     if not component_status(args.home)["separator"]["installed"]:
         print("人聲分離還沒裝好（或模型沒下載完整）：media_kit.py install separator")
         return 1
-    src = Path(args.input).expanduser().resolve()
     out = Path(args.out).expanduser().resolve() if args.out else src.parent / f"{src.stem}_stems"
     cmd = [exe, src, "--model_filename", SEP_MODEL, "--model_file_dir", model_dir, "--output_format", args.format.upper()]
     if args.single:
@@ -14949,6 +15008,17 @@ def tts(home: Path, *, text: str | None = None, ref_audio: str | None = None, re
     if out and not jobs and Path(out).suffix.lower() != ".wav":
         print(f"STOP：--out 要是 .wav（BreezyVoice 只寫 WAV）：{Path(out).name}")
         return 2
+    if jobs:                            # read here, before anything is sent: a blank line is named by its number in the list
+        import breezyvoice_tts
+        listed = Path(jobs).expanduser().resolve()
+        try:
+            stop = breezyvoice_tts.blank_stop(list(json.loads(listed.read_text(encoding="utf-8-sig"))["jobs"]))
+        except (OSError, ValueError, KeyError, TypeError) as err:
+            print(f"STOP：--jobs 的清單讀不出來（{type(err).__name__}）：{listed}；要是一個 JSON 檔，裡面有 jobs 清單（格式見 breezyvoice_tts.py 開頭）。")
+            return 2
+        if stop:
+            print(stop)
+            return 2
     root = home / "breezyvoice"
     py, code = venv_python(root / "venv"), root / "code"
     if not (py.exists() and (code / "single_inference.py").exists()):
@@ -29200,6 +29270,7 @@ class Pictures(Case):
             Path(sys.argv[sys.argv.index("--out") + 1]).write_bytes(b"png")""")
         self.patch(kit, "HERE", skills / "media-asset-kit" / "scripts")
         out = self.d / "set"
+        (self.d / "r.png").write_bytes(b"png")   # the portrait has to be there: lora_dataset looks before it draws
 
         def make(desc="a girl"):
             said = io.StringIO()
@@ -37337,6 +37408,7 @@ class DrawnButNotSaved(unittest.TestCase):
 
     def test_lora_dataset_stops_at_the_first_one(self):
         out = self.tmp / "ds"
+        (self.tmp / "ref.png").write_bytes(b"png")   # the portrait has to be there: lora_dataset looks before it draws
         real = subprocess.run
         shown = []
 
@@ -39754,6 +39826,261 @@ class QaNeverRunsTemplateCopies(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_FIXES_PY_A7F9328179
+
+# media-asset-kit/tests/test_small_inputs_20270102.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_small_inputs_20270102.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_small_inputs_20270102.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_INPUTS_20270102_PY_2094AA580D'
+"""Four small things the self-check of 2027-01-02 left: a file that is not there is said in one line before anything is
+run, a blank line in a job list is named by its number before anything is sent, and `status` names the components that
+share an environment with one whose check failed. Nothing is installed, drawn, separated or synthesized."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPTS = SKILL / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.dont_write_bytecode = True
+import breezyvoice_tts  # noqa: E402
+import media_kit as kit  # noqa: E402
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="small_inputs_0102_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name).resolve()
+        self.home = self.d / "home"
+        self.home.mkdir()
+        self.ran = mock.patch.object(kit.subprocess, "run", side_effect=AssertionError("nothing may be run"))
+        self.run = self.ran.start()
+        self.addCleanup(self.ran.stop)
+
+    def cli(self, *argv):
+        """(exit code, everything printed)"""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            try:
+                code = kit.main(["--home", str(self.home), *argv])
+            except SystemExit as stop:
+                code = stop.code if isinstance(stop.code, int) else 1
+                said.write("" if isinstance(stop.code, int) else str(stop.code))
+        return code, said.getvalue()
+
+
+class MissingFiles(Case):
+    def test_stems_says_in_one_line_that_the_input_is_not_there(self):
+        """It was the separator's own English traceback, after the model had been looked for."""
+        ready = {"separator": {"installed": True}}
+        (self.d / "a folder.wav").mkdir()
+        for given in (self.d / "nofile.wav", self.d / "a folder.wav"):
+            with self.subTest(given.name), mock.patch.object(kit, "component_status", return_value=ready):
+                code, said = self.cli("stems", str(given), "--out", str(self.d / "out"))
+                self.assertEqual(code, 2, said)
+                self.assertEqual(len(said.strip().splitlines()), 1, said)
+                self.assertIn("STOP：找不到要分離的檔", said)
+                self.assertIn(str(given), said)
+        self.assertEqual(self.run.call_count, 0)
+        self.assertFalse((self.d / "out").exists(), "nothing is made for a file that is not there")
+
+    def test_stems_says_it_before_it_says_that_nothing_is_installed(self):
+        code, said = self.cli("stems", str(self.d / "nofile.wav"))
+        self.assertEqual(code, 2, said)
+        self.assertIn("找不到要分離的檔", said)
+        self.assertNotIn("install separator", said)
+
+    def test_lora_dataset_stops_before_the_first_picture(self):
+        """It went on to try all twelve pictures, each failing on the same missing portrait."""
+        out = self.d / "ds"
+        (self.d / "a folder.png").mkdir()
+        for given in (self.d / "no_bust.png", self.d / "a folder.png"):
+            with self.subTest(given.name):
+                code, said = self.cli("lora-dataset", "--ref", str(given), "--trigger", "ya_local", "--desc", "a woman", "--out", str(out))
+                self.assertEqual(code, 2, said)
+                self.assertEqual(len(said.strip().splitlines()), 1, said)
+                self.assertIn("STOP：找不到 --ref 的定妝照", said)
+                self.assertIn(str(given), said)
+        self.assertEqual(self.run.call_count, 0, "no picture is tried")
+        self.assertFalse(out.exists())
+
+    def test_a_portrait_that_is_there_is_drawn_from(self):
+        ref = self.d / "bust.png"
+        ref.write_bytes(b"png")
+        self.run.side_effect = lambda cmd, **kw: mock.Mock(returncode=1)
+        code, said = self.cli("lora-dataset", "--ref", str(ref), "--trigger", "ya_local", "--desc", "a woman", "--out", str(self.d / "ds"), "--n", "2")
+        self.assertEqual((code, self.run.call_count), (1, 2), said)
+        self.assertNotIn("找不到 --ref", said)
+
+
+class BlankLines(Case):
+    def jobs(self, *texts, names=True):
+        spec = self.d / "jobs.json"
+        rows = [{"text": t, "ref_audio": "r.wav", "ref_text": "參考", **({"name": f"L{n:02d}"} if names else {})} for n, t in enumerate(texts, 1)]
+        spec.write_text(json.dumps({"jobs": rows}, ensure_ascii=False), encoding="utf-8")
+        return spec
+
+    def test_the_blank_lines_are_named_by_number_before_anything_is_sent(self):
+        """BreezyVoice need not even be installed: the list is read first."""
+        code, said = self.cli("tts", "--jobs", str(self.jobs("好", " \u200b", "再來", "　\n")))
+        self.assertEqual(code, 2, said)
+        self.assertIn("第 2 筆 L02、第 4 筆 L04 的台詞是空白", said)
+        self.assertIn("共 4 筆", said)
+        self.assertEqual(self.run.call_count, 0)
+        code, said = self.cli("tts", "--jobs", str(self.jobs("好", "", names=False)))
+        self.assertEqual(code, 2, said)
+        self.assertIn("第 2 筆 的台詞是空白", said)
+
+    def test_a_list_with_something_in_every_line_goes_on(self):
+        code, said = self.cli("tts", "--jobs", str(self.jobs("好", "再來")))
+        self.assertEqual(code, 1, said)                       # on to the next check: BreezyVoice is not installed here
+        self.assertIn("install breezyvoice", said)
+        self.assertNotIn("空白", said)
+
+    def test_a_list_that_cannot_be_read_is_one_line(self):
+        bad = self.d / "bad.json"
+        bad.write_text("{not json", encoding="utf-8")
+        rows = self.d / "rows.json"
+        rows.write_text(json.dumps({"jobs": ["只有字串"]}, ensure_ascii=False), encoding="utf-8")
+        for given in (self.d / "nofile.json", bad, rows):
+            with self.subTest(given.name):
+                code, said = self.cli("tts", "--jobs", str(given))
+                self.assertEqual(code, 2, said)
+                self.assertEqual(len(said.strip().splitlines()), 1, said)
+                self.assertIn("STOP：" if given == rows else "STOP：--jobs 的清單讀不出來", said)
+        self.assertEqual(self.run.call_count, 0)
+
+    def test_the_engine_script_says_the_same(self):
+        self.assertEqual(breezyvoice_tts.blank_lines([{"name": "A", "text": "好"}, {"text": " "}, {"name": "C", "text": None}, "字串"]),
+                         ["第 2 筆", "第 3 筆 C", "第 4 筆"])
+        self.assertEqual(breezyvoice_tts.blank_lines([{"name": "A", "text": "好"}]), [])
+
+
+class SharedEnvironments(Case):
+    def setUp(self):
+        super().setUp()
+        silicon = mock.patch.object(kit, "apple_silicon", return_value=True)
+        silicon.start()
+        self.addCleanup(silicon.stop)
+        self.run.side_effect = lambda cmd, **kw: mock.Mock(returncode=1, stdout="", stderr="")   # status asks for versions
+
+    def state(self, **components):
+        (self.home / kit.STATE_FILE).write_text(json.dumps(components, ensure_ascii=False), encoding="utf-8")
+
+    def test_status_names_the_others_in_the_environment_of_a_failed_check(self):
+        """The install that failed said so once; the day after, only `status` is left to say it."""
+        self.state(h3facerefine={"installed_at": "x", "broken": "2027-01-02 09:00 功能檢查沒過"}, h3local={"smoke": "x"},
+                   h3motion={"installed_at": "x"}, vcswap={"installed_at": "x", "broken": "2027-01-02 09:00 功能檢查沒過"},
+                   qwenimage={"smoke": "x"})
+        code, said = self.cli("status")
+        self.assertEqual(code, 0, said)
+        rows = said.splitlines()
+        notes = [row for row in rows if "共用同一個環境" in row]
+        self.assertEqual(len(notes), 1, said)
+        self.assertIn("h3local、h3motion 和 h3facerefine 共用同一個環境", notes[0])
+        self.assertIn("media_kit.py install h3local h3motion", notes[0])
+        at = rows.index(notes[0])
+        self.assertTrue(any(row.startswith("h3facerefine：未安裝") for row in rows[at - 2:at]), said)
+
+    def test_status_says_nothing_of_it_when_every_check_passed(self):
+        self.state(h3facerefine={"installed_at": "x"}, h3local={"smoke": "x"}, h3motion={"installed_at": "x"})
+        self.assertNotIn("共用同一個環境", self.cli("status")[1])
+
+    def test_a_component_nobody_installed_is_not_sent_to_be_checked(self):
+        self.state(qwenimage={"smoke": "x", "broken": "2027-01-02 09:00 試畫失敗"})
+        self.assertNotIn("共用同一個環境", self.cli("status")[1])
+        self.assertEqual(kit.sharing_with(self.home, "vcswap"), [])
+
+
+class PyAvGoesBackOnlyForItsOwnFault(Case):
+    """Found by the second look of 2027-01-02: any "unexpected keyword argument" took PyAV back four major versions, an
+    unreadable version made `av<None`, and a check that hung or had no interpreter ended in a traceback."""
+    REAL = ('Traceback (most recent call last):\n  File "<string>", line 6, in <module>\n'
+            '  File "/venv/lib/python3.12/site-packages/faster_whisper/audio.py", line 46, in decode_audio\n'
+            '    with av.open(input_file, mode="r", metadata_errors="ignore") as container:\n'
+            "TypeError: open() got an unexpected keyword argument 'metadata_errors'")
+
+    def go(self, stderr, version="19", check=None):
+        have, self.steps = [version], []
+
+        def ran(cmd, *a, **k):
+            return check(cmd) if check else subprocess.CompletedProcess(cmd, 1, "", stderr)
+
+        def step(cmd, *a, **k):
+            self.steps.append(str(cmd[-1]))
+            if have[0] and have[0].isdigit() and int(have[0]) > 1:
+                have[0] = str(int(have[0]) - 1)
+        self.run.side_effect = ran
+        stop = said = None
+        out = io.StringIO()
+        with mock.patch.object(kit, "step", step), mock.patch.object(kit, "run", lambda cmd, *a, **k: have[0]), contextlib.redirect_stdout(out):
+            try:
+                kit.av_that_fits(Path("/venv/bin/python"))
+            except kit.NotWorking as err:
+                stop = str(err)
+        return stop, out.getvalue()
+
+    def test_the_fault_of_pyav_is_told_from_the_same_words_elsewhere(self):
+        self.assertTrue(kit.av_refused(self.REAL))
+        self.assertTrue(kit.av_refused("TypeError: open() got an unexpected keyword argument 'metadata_errors'"))
+        for other in ("TypeError: WhisperModel.__init__() got an unexpected keyword argument 'foo'",
+                      "TypeError: load() got an unexpected keyword argument 'weights_only'",
+                      'Traceback (most recent call last):\n  File "/venv/lib/python3.12/site-packages/librosa/core.py", line 9, in load\n'
+                      "TypeError: open() got an unexpected keyword argument 'newline'",
+                      self.REAL + "\nImportError: no ctranslate2", ""):
+            with self.subTest(other[-60:]):
+                self.assertFalse(kit.av_refused(other))
+                self.assertEqual(self.go(other), (None, ""))
+                self.assertEqual(self.steps, [], "PyAV stays as it is; prove() tells what is wrong")
+
+    def test_its_own_fault_still_takes_it_back(self):
+        stop, said = self.go(self.REAL, check=lambda cmd: subprocess.CompletedProcess(cmd, int(len(self.steps) < 1), "", self.REAL))
+        self.assertEqual((stop, self.steps), (None, ["av<19"]), said)
+
+    def test_a_version_that_cannot_be_read_stops_with_a_line(self):
+        for version in (None, "", "not a number"):
+            with self.subTest(version):
+                stop, said = self.go(self.REAL, version=version)
+                self.assertEqual(self.steps, [], "nothing like av<None is installed")
+                self.assertIn("STOP：faster-whisper 讀不了音檔", stop)
+                self.assertIn("讀不出裝的是哪一版 PyAV", stop)
+                self.assertNotIn("None", said + stop.split("；")[0])
+
+    def test_a_version_that_does_not_go_down_stops_after_one_try(self):
+        stop, said = self.go(self.REAL, version="1")
+        self.assertEqual(self.steps, ["av<1"])
+        self.assertIn("還是 PyAV 1", stop)
+
+    def test_a_check_that_hangs_or_has_no_interpreter_is_one_line(self):
+        def hangs(cmd):
+            raise subprocess.TimeoutExpired(cmd, 600)
+
+        def gone(cmd):
+            raise FileNotFoundError(2, "No such file or directory", str(cmd[0]))
+        for check in (hangs, gone):
+            with self.subTest(check.__name__):
+                stop, said = self.go("", check=check)
+                self.assertEqual((stop, self.steps), (None, []))
+                self.assertEqual(len(said.strip().splitlines()), 1, said)
+                self.assertIn("注意：讀音檔的檢查沒有跑成", said)
+
+    def test_the_stop_is_written_down_by_the_install(self):
+        """install vcswap: the stop reaches cmd_install, which marks the component and ends with it."""
+        self.assertTrue(issubclass(kit.NotWorking, SystemExit))
+        source = (SCRIPTS / "media_kit.py").read_text(encoding="utf-8")
+        self.assertLess(source.index("    av_that_fits(py)\n"), source.index('    prove("vcswap", py)\n'))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_INPUTS_20270102_PY_2094AA580D
 
 # media-asset-kit/tests/test_spoken_numbers_shared.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_spoken_numbers_shared.py")"

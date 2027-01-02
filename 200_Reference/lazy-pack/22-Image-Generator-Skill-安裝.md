@@ -219,8 +219,8 @@ name: image-generator
 description: "觸發：生圖、修圖、圖像提示、教學圖片、封面、插圖、角色、背景、去背素材、縮圖、漫畫分格。"
 metadata:
   short-description: Generate and edit images across three agents
-  version: "1.0.4"
-  last-updated: "2027-01-01"
+  version: "1.0.5"
+  last-updated: "2027-01-02"
 ---
 
 # Image Generator
@@ -364,10 +364,17 @@ for wording or spacing: stop regenerating and move it to the editable skill in t
    - constraints and exclusions.
 3. If enough information is present, generate or edit directly. Ask a short
    clarification only when the missing detail changes the output materially.
-   For a matter of taste the user cannot put into words but will recognise on
-   sight (style, mood, composition), do not keep asking: make three or four
-   small, clearly different samples first, let the user pick, then refine the
-   chosen one at full quality.
+   No style given (decided 2027-01-02): **generate one picture straight away**
+   in the style that best fits the stated purpose, and say in one line which
+   style you picked. Do not ask about style first and do not open with samples.
+   Samples are the second step, only after the user has seen a picture and says
+   the taste is off without being able to name what they want (不對味、不是這個
+   感覺、換個風格看看): say first that three or four samples will use three or
+   four generations, then make three (at most four) clearly different ones, let
+   the user pick, and redo the chosen one as the final. A user who names the
+   change ("warmer", "flat, not 3D") gets one regenerated picture, not samples.
+   Sample size, the sentence to say and where samples go:
+   `references/imagegen-codex-workflow.md` (Taste Samples).
 4. Prefer "no text" for images unless the user explicitly needs text in the
    image. Important text is usually better added later in slides, HTML, Canva,
    or another editor.
@@ -1051,6 +1058,33 @@ Use these fields when the user needs help writing a prompt:
 - Colors: key palette or mood.
 - Text: no text, or exact requested text if unavoidable.
 - Constraints: no watermark, no logo, no clutter, no sci-fi UI, no fake text.
+
+## Taste Samples
+
+沒給風格時的分界（2027-01-02 定案）：
+
+| 情況 | 做法 | 用掉的生成 |
+| :-- | :-- | :-- |
+| 沒給風格、其他資訊夠 | 直接生一張，用一句話說這張選了什麼風格 | 1 次 |
+| 看過圖後說得出要改什麼（「暖一點」「不要 3D」） | 照那句話重生一張 | 1 次 |
+| 看過圖後說不對味、又講不出要什麼 | 做三張（最多四張）小樣讓他挑，挑中的再生一張正式圖 | 3～4 次，加正式圖 1 次 |
+
+不在第一步就做小樣，也不為了風格先問一輪。由 `visual-prompt-kit` 交來的圖卡不適用這一節，照它自己的圖面示意張數。
+
+做小樣前先講：
+
+- 動手前先說一句「接下來做三張小樣讓你挑，會用掉三次生成；挑中的那張再生一張正式圖」（四張就說四次），等使用者點頭才生。使用者自己開口要「幾個風格看看」時，講完張數就可以直接做。
+- 目前引擎這次對話已經出現過額度或登入的訊息時，把它一起講；額度用完要換引擎照 `SKILL.md`〈Core Rule〉另外問。
+- 一輪就是三或四張。都不對味要再做一輪時，重新講一次會再用掉幾次。
+
+小樣怎麼做小：
+
+- 每張小樣都是一次完整的生成，額度不會因為圖小而少算。能縮的只有等待時間與檔案大小。
+- Codex 與 Gemini CLI 路線（`scripts/codex_image.py`）：不加 `--size`，只加和正式圖同方向的 `--shape`（`square`、`landscape`、`portrait`），拿引擎原生尺寸當小樣。`--size` 是生成之後才裁切縮放，加了不會省額度。一次一張，分三（四）次跑。
+- Agent 原生生圖工具：工具有尺寸或畫質選項時選最小的那一檔；沒有就用它的預設。
+- 本機生圖（`media_kit.py image`）：`--width`、`--height` 用預設的 1024（本技能只實測過這個尺寸）。不用方案額度，但每張要等幾分鐘，講張數時改講大約要等多久。
+- 三（四）張要看得出差別：同一個主題與構圖，只換一個方向（例如寫實照片、扁平插畫、水彩），交出時各用幾個字標明是哪個方向。
+- 小樣不加 `--record`、不加 `--approval`，存在專案的 `100_Todo/drafts/<圖片任務>/`，不放進正式圖的 `assets/images/`，也不當成正式圖交付。挑中之後用同一份提示詞加上正式尺寸重新生成，那一張才照 `references/ai-image-record.md` 留紀錄。
 
 ## Common Pitfalls
 

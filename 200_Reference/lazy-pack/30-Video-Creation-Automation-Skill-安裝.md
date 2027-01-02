@@ -1381,7 +1381,7 @@ name: video-creation-automation
 description: "從零開始做影片，或把口播做成直式短片、橫式講者長片時使用：選型、訪談、寫 SCRIPT.md 與 DESIGN.md、算圖、打包。"
 metadata:
   short-description: Create videos from scratch when no video exists
-  version: "1.13.9"
+  version: "1.13.10"
   last-updated: "2027-01-02"
 ---
 
@@ -2101,6 +2101,7 @@ python-tools-python "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py"
 - 整頁擷取的片量不了這一項（只印 WARN）：那幾秒在總覽圖上自己看。
 - 表上的秒數是成片的秒數；只截其中一段來驗時，不在那一段裡的項目會印「這次沒查」，整支截好再驗一次。
 - 重跑時，改過的截圖留在 `_prev/<時間>/`，影片與 JSON 留成 `<檔名>.before-<時間>`，並印 `note:`，要告訴使用者。自己疊片、接片的 `ffmpeg` 不加 `-y`（已有同名檔就會停下，換一個檔名）；要複製、搬移檔案用 `scripts/keep_edits.py copy`／`move`，不用 `cp`、`mv`；影片與字幕要放進成品位置（任何一層叫 `01_Final_Output`，或直接放在 `100_Todo/projects/<片名>/` 這一層）時它會以 2 拒絕，改用 `video-processing-automation/scripts/outputs.py copy`（先過關卡，`SKILL.md` 第 10 步）；專案底下的工作資料夾（`out/`、`assets/`、`scenes/`）不受影響，`--book` 也不會讓目的地變成交付。
+- **成片留在量測的那個資料夾，直接用 `outputs.py copy` 交（已知限制，2027-01-02）**：「略過關卡做的」「和預覽對不上」這兩種標記只記在兩個地方，片子自己的容器標籤和片旁的紀錄檔。把片手動複製到不相干的資料夾、清掉標籤或重新編碼之後再量，程式認不出它是哪一支做出來的，會量成乾淨的 `PASS`。所以不要自己複製成片再量、再交；疊片、接片頭、調響度做出來的新檔也留在同一個草稿資料夾裡量。完整的清單與沒有改程式的原因在 `code-animation-video/references/review-loop.md`〈通過紀錄與 `--status`〉的「已知限制」。
 
 `frame_check.py`：
 
@@ -2243,6 +2244,7 @@ ffmpeg -xerror -f concat -safe 0 -i list.txt -c:v copy -c:a aac -b:a 192k -movfl
 - **量臉框與「字在人後」實跑紀錄（2027-01-01，本機已裝的 CLI，B-roll 素材庫一支 3 秒真人片）**：`hf_cli.py measure face` 取 6 格、6 格有臉，輸出的 JSON 直接餵 `frame_check.py --face-json`：字卡壓在臉上印 `[FAIL] 遮臉 … 蓋住眉眼到鼻子 84%`，移到下方就通過。
   「字在人後」：底片、大字、`hf_cli.py remove-background` 產的透明底人像三層疊起來，`hf_cli.py check` 只印 `text_occluded`（info，字被遮 62%）、結束碼 0；沒有那一層去背時同一個位置印 `text_over_face`（info，蓋住臉 83%），而且字和膚色的對比不足會是 error。兩個都是 info，**不影響結束碼**：直接跑 `check` 看不到任何擋下。字或卡片壓臉要程式擋，得把 `check --json` 的輸出交給 `scripts/overlay_check.py --hf-check`（〈疊層檢查〉與 `short-video-styles.md`〈安全區與位置〉），它讀 `text_over_face`／`graphic_over_face`，蓋到眉眼到鼻子或蓋住臉 15% 以上就是 FAIL；字在人後有沒有被遮到讀不出來仍要自己看抽格。
   遮罩邊緣：人不動時每格邊緣位移中位數不到 1 px（以 480 寬量）、遮罩面積每格變化中位數 0.1%，沒有看到閃動；轉頭那幾格邊緣跟著動，頭髮邊緣是一塊一塊的（字從髮絲旁邊露出來時看得到鋸齒）。大字不要剛好壓在髮際線上，或把字放在肩膀、身體這種邊緣平整的地方後面。
+- **近景的額頭也擋（2027-01-02）**：`--face-json` 量到的臉高超過畫面高的 33%（和剪輯技能「近景不裁」、`type-defaults.md`「推近之前先量臉」同一條線）時，`frame_check.py` 與 `overlay_check.py` 都連臉框上緣到眉毛那一段也看（同一組數字，只寫在 `overlay_check.py`）：被蓋住四分之一以上、持續 0.3 秒就是 `[FAIL] 遮臉 … 近景（臉高佔畫面 N%）疊層蓋住額頭 …`，把標題卡移到臉框上緣以上或下巴以下。臉沒那麼大的鏡頭照舊，只碰到額頭或下巴是 WARN。起因是 2027-01-01 實測兩支近景直式短片（臉高約 43%）：標題卡蓋住臉 10–11%、全壓在額頭，當時只印 WARN 就放行；改完用同一批截圖重跑是 FAIL。`overlay_check.py --hf-check`（讀 HyperFrames `check` 的報告）沒有這一項：那份報告只給字本身的框，照舊蓋到眉眼或 15% 才擋，近景片的標題卡以前兩支的結果為準。
 - `frame_check.py` 只給 `--keep-clear`、沒有 `--face-json` 時，結尾會多一句「沒檢查：框以外的臉」：框只擋框起來的範圍，畫面上有人而臉不在框裡時，字卡蓋到臉不會被發現（2027-01-01 實測：只框了獎盃，字卡蓋到下巴也通過）。`遮臉` 這個種類也用在 `--keep-clear` 的框上，訊息會寫「框起來的範圍（臉或主體）」。
   退路：`code-animation-video` 沒裝時照下一句經 launcher 跑（沒有上面那些保護，自己守同樣的界線）；量不到臉或認錯時用 `--keep-clear` 手動框（〈疊層檢查〉）。
 - 本技能各檔寫成 `npx hyperframes <指令>` 的其他地方（`check --json` 等），一律照共用 `hyperframes` 技能〈Running the CLI（本機）〉
@@ -5531,7 +5533,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/frame_check.py" <<
 
 疊層路線查三件事：
   安全區    範圍外有看得見、有輪廓的東西超過 0.3 秒，或每次很短卻一直回來，就 FAIL，並說是字還是不確定
-  遮臉      臉框（眉眼到鼻子、整張臉）被不透明的地方蓋住多少（要給 --face-json 或 --keep-clear）
+  遮臉      臉框（眉眼到鼻子、整張臉）被不透明的地方蓋住多少（要給 --face-json 或 --keep-clear）；
+            近景（臉高超過畫面高的三分之一）連額頭被蓋住也擋，其他景別只碰到額頭或下巴是提醒
   切掉      字貼到畫布邊緣，或一行字被切到認不出來（--zone off 不查平台範圍，只查這一項和遮臉；
             自己給的範圍貼齊畫布時，那幾邊也查這一項）
 貼到畫面邊的整片色塊（滿版橫條、整面底板，四邊留白的滿版卡也算）和柔邊的漸層、陰影本身不算，看的是上面的字；底板占畫面兩成以上時改用
@@ -5577,8 +5580,8 @@ import unicodedata
 
 sys.dont_write_bytecode = True  # 不在雲端技能資料夾留 __pycache__
 import keep_edits  # noqa: E402  和 code-animation-video 的那一支逐位元相同，測試會比對
-from overlay_check import (BROW, FAIL_CLEAR, FAIL_EYES, FAIL_FACE, HELD, NOSE, WARN_FACE, ZONES, Stop, held_need,  # noqa: E402
-                           load_faces, parse_clear, parse_zone)
+from overlay_check import (BROW, CLOSE_FACE, FAIL_CLEAR, FAIL_EYES, FAIL_FACE, FAIL_FOREHEAD, HELD, NOSE, WARN_FACE, ZONES, Stop,  # noqa: E402,F401
+                           close_face, held_need, load_faces, parse_clear, parse_zone)
 
 try:
     import cv2
@@ -6515,13 +6518,18 @@ def check_faces(report: Report, canvas: Canvas, looks, fps, faces, clears, pictu
             tall = face[3] - face[1]
             eyes = canvas.covered(view, (face[0], face[1] + tall * BROW, face[2], face[1] + tall * NOSE))
             whole = canvas.covered(view, face)
-            if (eyes >= FAIL_EYES or whole >= WARN_FACE) and not hidden(view, whole):
-                on_face.append((index, (eyes >= FAIL_EYES or whole >= FAIL_FACE, eyes, whole)))
+            # 近景的臉佔了大半個畫面，標題卡壓在額頭就是壓在臉上（2027-01-01 實測：蓋住 11% 只印 WARN 就放行了）；其他景別不看這一項
+            brow = canvas.covered(view, (face[0], face[1], face[2], face[1] + tall * BROW)) if close_face(face, canvas.high) else 0.0
+            if (eyes >= FAIL_EYES or whole >= WARN_FACE or brow >= FAIL_FOREHEAD) and not hidden(view, whole):
+                on_face.append((index, (eyes >= FAIL_EYES or whole >= FAIL_FACE or brow >= FAIL_FOREHEAD, eyes, whole, brow, tall / canvas.high)))
     for bad in (True, False):
-        for start, end, worst, (_, eyes, whole), held in spells([m for m in on_face if m[1][0] is bad]):
+        for start, end, worst, (_, eyes, whole, brow, share), held in spells([m for m in on_face if m[1][0] is bad]):
             if not bad and not held:
                 continue
-            said = f"疊層蓋住眉眼到鼻子 {eyes:.0%}、整張臉 {whole:.0%}" if bad else f"疊層碰到臉的邊緣（{whole:.0%}），看一眼"
+            if bad and eyes < FAIL_EYES and whole < FAIL_FACE:
+                said = f"近景（臉高佔畫面 {share:.0%}）疊層蓋住額頭 {brow:.0%}、整張臉 {whole:.0%}；把標題卡移到臉框上緣以上或下巴以下"
+            else:
+                said = f"疊層蓋住眉眼到鼻子 {eyes:.0%}、整張臉 {whole:.0%}" if bad else f"疊層碰到臉的邊緣（{whole:.0%}），看一眼"
             report.found.append(["FAIL" if bad and held else "WARN", "遮臉", start, end, said + ("" if held else "（進出場途中）"),
                                  picture(worst), faces(worst / fps)[0]])
     for rect, begin, finish in clears:
@@ -8358,6 +8366,13 @@ def font_lines(size, given=None) -> tuple[float, float]:
 
 BROW, NOSE = 0.20, 0.60            # 眉眼到鼻子在臉框裡的高度範圍
 FAIL_EYES, FAIL_FACE, WARN_FACE = 0.15, 0.30, 0.05
+# 近景：臉高超過畫面高的這個比例（這支與 frame_check.py 共用，數字只寫在這裡）。和剪輯技能 face_follow.py 的 CLOSE_FACE（近景不裁）、type-defaults.md「推近之前先量臉」是同一條線，
+# 測試會比對。怎麼定的：2027-01-01 實測的兩支近景直式短片，臉高中位數 0.43（每格 0.41–0.52），標題卡蓋住臉 10–11%、全壓在額頭；
+# 一般胸上口播約兩成到三成（量臉工具的合格線是 0.25 以上）。線放在兩群中間，也不另外發明一個「近景」的定義。
+CLOSE_FACE = 0.33
+# 近景時額頭（臉框上緣到眉毛，臉高的前 BROW）被蓋住這個比例就擋。取「原本開始提醒的那條線」：整張臉 WARN_FACE（5%）全落在額頭，
+# 就是額頭的四分之一。所以這條規則只會把原本的 WARN 升成 FAIL，不會多出以前沒有的訊息；偵測框上緣幾個像素的抖動也碰不到。
+FAIL_FOREHEAD = WARN_FACE / BROW
 FAIL_CLEAR = 0.10                  # --keep-clear 的範圍被蓋住的比例
 STEADY_WAIT = 150                  # 穩定性關卡：同一個 t 隔幾毫秒再看一次
 STEADY_LONG = 600                  # 停住之後還有東西在改畫面時，改等這麼久（影片的 timeupdate 約每 250 毫秒一次）
@@ -8776,6 +8791,11 @@ def plain(text: str) -> str:
     return re.sub(r"\d+", "#", re.sub(r"\s+", "", text))
 
 
+def close_face(face, high: float) -> bool:
+    """這張臉（左, 上, 右, 下）是不是近景：臉高超過畫面高的 CLOSE_FACE（剛好在線上不算）。"""
+    return (face[3] - face[1]) / high > CLOSE_FACE + 1e-6
+
+
 def held_need(step: float) -> int:
     """要連續幾個取樣點才算停住，而不是進出場途中。"""
     return max(2, math.ceil(HELD / step - 1e-9) + 1)
@@ -8972,8 +8992,8 @@ def check_hold(tracks, step, first, last, whole):
     return found
 
 
-def check_cover(tracks, samples, faces, clears, step):
-    """faces(t) 回傳那一刻的臉框（像素）；clears 是 [(框, 起, 訖), ...]。"""
+def check_cover(tracks, samples, faces, clears, step, high=None):
+    """faces(t) 回傳那一刻的臉框（像素）；clears 是 [(框, 起, 訖), ...]；high 是畫面高（像素），有給才看近景的額頭。"""
     hidden = {moment: frame["covered"] for moment, frame in samples}
     found = []
     for track in tracks:
@@ -8985,16 +9005,23 @@ def check_cover(tracks, samples, faces, clears, step):
                     tall = face[3] - face[1]
                     eyes = (face[0], face[1] + tall * BROW, face[2], face[1] + tall * NOSE)
                     on_eyes, on_all = shared(solid, [eyes]) / area(eyes), shared(solid, [face]) / area(face)
-                    if on_all >= WARN_FACE:
-                        on_face.append((moment, (on_eyes >= FAIL_EYES or on_all >= FAIL_FACE, on_eyes, on_all)))
+                    # 近景的臉佔了大半個畫面，壓在額頭就是壓在臉上（和 frame_check.py 同一條規則）；其他景別不看這一項
+                    brow = (face[0], face[1], face[2], face[1] + tall * BROW)
+                    on_brow = shared(solid, [brow]) / area(brow) if high and close_face(face, high) else 0.0
+                    if on_all >= WARN_FACE or on_brow >= FAIL_FOREHEAD:
+                        on_face.append((moment, (on_eyes >= FAIL_EYES or on_all >= FAIL_FACE or on_brow >= FAIL_FOREHEAD,
+                                                 on_eyes, on_all, on_brow, tall / (high or 1))))
             for rect, start, end in clears:
                 share = shared(solid, [rect]) / area(rect)
                 if start - 1e-6 <= moment <= end + 1e-6 and share >= FAIL_CLEAR:
                     on_clear.append((moment, share))
-        for start, end, (_, eyes, total), held in held_runs([m for m in on_face if m[1][0]], step):
-            found.append(("FAIL" if held else "WARN", "遮臉", start, end,
-                          f"{track.name()} 蓋住眉眼到鼻子 {eyes:.0%}、整張臉 {total:.0%}" + ("" if held else "（進出場途中）")))
-        for start, end, (_, _, total), held in held_runs([m for m in on_face if not m[1][0]], step):
+        for start, end, (_, eyes, total, brow, share), held in held_runs([m for m in on_face if m[1][0]], step):
+            if eyes < FAIL_EYES and total < FAIL_FACE:
+                said = f"近景（臉高佔畫面 {share:.0%}）蓋住額頭 {brow:.0%}、整張臉 {total:.0%}；移到臉框上緣以上或下巴以下"
+            else:
+                said = f"蓋住眉眼到鼻子 {eyes:.0%}、整張臉 {total:.0%}"
+            found.append(("FAIL" if held else "WARN", "遮臉", start, end, f"{track.name()} {said}" + ("" if held else "（進出場途中）")))
+        for start, end, (_, _, total, _, _), held in held_runs([m for m in on_face if not m[1][0]], step):
             if held:
                 found.append(("WARN", "遮臉", start, end, f"{track.name()} 碰到臉的邊緣（{total:.0%}），抽格看一眼"))
         for start, end, share, held in held_runs(on_clear, step):
@@ -9289,7 +9316,10 @@ def hf_word_chains(runs, samples: list[float], apart: int = 1):
 
 
 def hf_on_face(finding: dict) -> bool:
-    """字或卡片壓到臉的程度：碰到眉眼到鼻子，或蓋掉 15% 以上。只碰到下巴或額頭的邊是 False，和疊層路線一樣只提醒。
+    """字或卡片壓到臉的程度：碰到眉眼到鼻子，或蓋掉 15% 以上。只碰到下巴或額頭的邊是 False，只提醒。
+
+    近景的額頭（check_cover 與 frame_check.py 在臉高超過畫面高 CLOSE_FACE 時會擋）這裡沒有另外算：這份報告只給字本身的框，
+    蓋到 15% 才擋；近景片的標題卡以那兩支的結果為準。
 
     text_over_face 只算字本身、不算底框，數字會比實際蓋住的少，所以門檻不能再放寬。graphic_over_face 蓋到
     20% 才會出現，等於一律算數。
@@ -9585,7 +9615,7 @@ def inspect(args) -> int:
             found = (check_zone(tracks, zone, args.step) + check_overlap(samples, tracks, args.step)
                      + check_font(tracks, *(v * min(size) / 1080 for v in font_lines(size, args.min_font)), args.step)
                      + check_hold(tracks, args.step, times[0], times[-1], not args.range)
-                     + check_cover(tracks, samples, faces or (lambda moment: []), clears, args.step))
+                     + check_cover(tracks, samples, faces or (lambda moment: []), clears, args.step, args.height))
             if base:
                 found += check_contrast(stage, tracks, base, ffmpeg, size)
         except PlaywrightError as error:  # 頁面打不開、載入逾時、截圖失敗：都是沒量到，不是有 FAIL
@@ -11684,6 +11714,33 @@ class Frames(unittest.TestCase):
         self.assertIn("沒檢查：框以外的臉（只給了 --keep-clear", self.run_one(middle, "--keep-clear", "0.3,0.28,0.3,0.1@5-6").stdout)
         self.assertIn("沒檢查：遮臉", self.run_one(middle).stdout)
 
+    def test_a_close_face_also_keeps_its_forehead(self) -> None:
+        """2027-01-02：近景直式片的標題卡壓在額頭，以前眉眼沒到門檻、整張臉沒到三成就只是 WARN（實測是 11%）。"""
+        def faces(name: str, y: float, tall: float) -> tuple:
+            file = self.root / f"{name}.json"
+            file.write_text(json.dumps({"start": 0, "end": 6, "frames_sampled": 13, "frames_with_face": 13,
+                                        "boxes": [{"t": i / 2, "box": [0.2, y, 0.6, tall]} for i in range(13)]}), encoding="utf-8")
+            return ("--face-json", str(file))
+
+        bar = (0, 0, 0, 217)
+        near = faces("near", 0.15, 0.43)   # 臉高佔畫面 43%（實測那兩支短片的中位數）：y 288–1114，額頭到 y 453，眉眼到鼻子 y 453–783
+        far = faces("far", 0.15, 0.30)     # 臉高 30%，不到近景：y 288–864，額頭到 y 403
+        on_near = P().box((0, 200, 1080, 379), bar)   # 蓋住近景的臉 11%，全在額頭（額頭的 55%）
+        on_far = P().box((0, 200, 1080, 351), bar)    # 遠一點的臉蓋住同樣的比例：整張臉 11%、額頭 55%
+        self.check(1, {"forehead": (self.sequence("forehead", (12, on_near)), *near)}, "FAIL] 遮臉")
+        self.assertIn("額頭", self.run_one(self.sequence("said", (12, on_near)), *near).stdout)
+        self.check(0, {"above_the_face": (self.sequence("above", (12, P().box((0, 80, 1080, 250), bar))), *near),
+                       "under_the_line": (self.sequence("under", (12, P().box((0, 200, 1080, 313), bar))), *near)})  # 額頭的 15%，不到門檻
+        self.assertNotIn("遮臉", self.run_one(self.sequence("clear", (12, P().box((0, 80, 1080, 250), bar))), *near).stdout)
+        self.check(1, {"over_the_line": (self.sequence("over", (12, P().box((0, 200, 1080, 354), bar))), *near)}, "FAIL] 遮臉")  # 額頭的 40%
+        result = self.run_one(self.sequence("far_face", (12, on_far)), *far)   # 不是近景：照原本的，只提醒
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("WARN] 遮臉", result.stdout)
+        self.assertIn("碰到臉的邊緣", result.stdout)
+        self.assertNotIn("FAIL] 遮臉", result.stdout)
+        passing = self.sequence("passing", (10, P()), (6, on_near), (10, P()))   # 進出場途中一閃而過的仍然只提醒
+        self.check(0, {"passing": (passing, *near)}, "進出場途中")
+
     # ---------- 主體：紀錄寫了不能被蓋住的東西 ----------
 
     def project(self, name: str, record: str | None, *parts) -> Path:
@@ -11930,6 +11987,19 @@ class WithoutPictures(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
         for number in ("1248", "888", "0.15", "0.30"):  # 安全區與遮臉的門檻只寫在 overlay_check.py
             self.assertIsNone(re.search(rf"(?<![\d.]){re.escape(number)}(?!\d)", text), number)
+
+    def test_where_a_close_face_starts(self) -> None:
+        """近景的線和剪輯技能「近景不裁」、製作技能「不再推近」是同一個數字；剛好在線上不算近景。"""
+        other = SKILL.parent / "video-processing-automation" / "scripts" / "face_follow.py"
+        if other.is_file():
+            found = re.search(r"(?m)^CLOSE_FACE = ([\d.]+)", other.read_text(encoding="utf-8"))
+            self.assertIsNotNone(found)
+            self.assertEqual(float(found.group(1)), frame_check.CLOSE_FACE)
+        for tall, close in ((0.20, False), (0.33, False), (0.331, True), (0.43, True)):
+            with self.subTest(tall):
+                top = 0.25 * 1920
+                self.assertIs(frame_check.close_face((324, top, 702, (0.25 + tall) * 1920), 1920), close)
+        self.assertAlmostEqual(frame_check.FAIL_FOREHEAD * overlay_check.BROW, overlay_check.WARN_FACE)  # 額頭擋的線＝原本開始提醒的線
 
     def test_reading_the_subject_column(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -13467,6 +13537,35 @@ class WithoutBrowser(unittest.TestCase):
         self.assertGreaterEqual(reels[0], 0.06 * 1080)          # CLI 的 Reels 範圍左右各留 6%
         self.assertLessEqual(reels[2], min(0.94 * 1080, shorts[2]))   # 右緣照 Shorts 的按鈕欄
         self.assertEqual(reels[1::2][:2], shorts[1::2][:2])
+
+    def test_a_close_face_also_keeps_its_forehead(self) -> None:
+        """2027-01-02：和 frame_check.py 同一條規則、同一組數字。近景（臉高超過畫面高 33%）額頭被蓋住四分之一以上就擋，其他景別照舊。"""
+        def cover(bar, face, high=1920, moments=(0.0, 0.1, 0.2, 0.3, 0.4)) -> list:
+            item = {"key": "#title", "text": "標題卡", "band": bar, "core": []}
+            samples = [(t, {"covered": False, "items": [item]}) for t in moments]
+            return overlay_check.check_cover(overlay_check.build_tracks(samples), samples, lambda moment: [face], [], 0.1, high)
+
+        near, far = (216, 288, 864, 1113.6), (216, 288, 864, 864)      # 臉高 43% 與 30%；額頭分別到 y 453 與 y 403
+        found = cover((0, 200, 1080, 379), near)                        # 整張臉 11%、全在額頭（55%）
+        self.assertEqual([f[:2] for f in found], [("FAIL", "遮臉")])
+        self.assertIn("額頭", found[0][4])
+        self.assertEqual(cover((0, 80, 1080, 250), near), [])           # 沒碰到
+        self.assertEqual(cover((0, 200, 1080, 313), near), [])          # 額頭的 15%，不到線
+        self.assertEqual([f[0] for f in cover((0, 200, 1080, 354), near)], ["FAIL"])   # 額頭的 40%
+        line = 288 + (1113.6 - 288) * overlay_check.BROW * overlay_check.FAIL_FOREHEAD
+        self.assertEqual([f[0] for f in cover((0, 200, 1080, line + 0.5), near)], ["FAIL"])
+        self.assertEqual([f[0] for f in cover((0, 200, 1080, line - 0.5), near)], [])  # 線下：整張臉不到 5%，什麼都不印
+        same = cover((0, 200, 1080, 351), far)                          # 遠一點的臉蓋住同樣的比例：只提醒
+        self.assertEqual([f[0] for f in same], ["WARN"])
+        self.assertIn("碰到臉的邊緣", same[0][4])
+        self.assertEqual([f[0] for f in cover((0, 200, 1080, 379), near, moments=(0.0,))], ["WARN"])   # 一閃而過：進出場途中
+        self.assertEqual([f[0] for f in cover((0, 200, 1080, 379), near, high=None)], ["WARN"])        # 不知道畫面多高就照舊
+        for tall, close in ((0.20, False), (0.33, False), (0.331, True), (0.43, True)):
+            with self.subTest(tall):
+                self.assertIs(overlay_check.close_face((324, 480, 702, 480 + tall * 1920), 1920), close)
+        self.assertAlmostEqual(overlay_check.FAIL_FOREHEAD * overlay_check.BROW, overlay_check.WARN_FACE)
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertEqual(len(re.findall(r"(?m)^CLOSE_FACE = ", text)), 1)
 
     def test_short_moments_are_transitions(self) -> None:
         runs = overlay_check.held_runs([(0.0, 5), (0.1, 6), (1.0, 7), (1.1, 7), (1.2, 7), (1.3, 9)], 0.1)

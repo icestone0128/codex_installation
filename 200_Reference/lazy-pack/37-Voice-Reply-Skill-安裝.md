@@ -455,7 +455,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.4"
+  version: "0.9.5"
   last-updated: "2027-01-02"
 ---
 
@@ -3123,6 +3123,9 @@ Only text is changed here; nothing is synthesized. What is rewritten:
   big money    $3.5M -> 三百五十萬元   $2K -> 兩千元   NT$1.2 億 -> 新臺幣一點二億元
   science      1e-5 -> 十的負五次方   3.2e8 -> 三點二乘十的八次方
   minus        -3 分 -> 負三 分   −0.5 -> 負零點五 (a sign right before the digits, not after a digit or a letter)
+               等於-3 -> 等於負三   角度-30度 -> 角度負三十度 (after a word that leads to a value; see SIGN_AFTER
+               and DEGREE_SIGN_AFTER. After any other word the hyphen is kept: 臺北-25度, 向左-45度)
+  degrees      20度-25度 -> 二十度到二十五度 (two of them; a longer chain such as 30度-60度-90度 is kept)
   both percent 10%～20% -> 百分之十到百分之二十
 
 Left as written: web addresses, e-mail addresses, and anything inside [...] or <...> (engine markup
@@ -3143,14 +3146,24 @@ MEASURES = ("個", "次", "位", "天", "年", "週", "周", "小時", "分鐘",
             "格", "行", "列", "欄", "題", "科", "門", "家", "間", "首", "集", "季", "代", "類", "款", "套", "批", "筆", "回")
 # ... and a few words where the same measure makes a name or an order, not an amount: 二次函數, 二元一次, 二年級, 二年二班
 ORDER_AFTER = re.compile(
-    r"\s*(?:次(?:電池|資料|函數|方程|不等式|多項式|曲線|公式|根式|元|式|項(?!目)|方(?![案法便面向])|世界大戰|大戰|加工|創作|感染|污染|汙染|傷害)"
-    r"|元\s*[1-3一二三]\s*次|元(?:論|對立|性|化)|年級|年\s*[\d一二三四五六七八九十]+\s*班|部(?:曲|合唱)|倍角|輪(?:電影|戲院|選舉|投票)|段(?:變速|式)|回目|項(?:式|分布|分佈|分配(?!工作|任務|給|到)|展開)|代(?:健保|身分證|居留證|晶片|移工|目))")
-# 了, 過 or 共 before it makes it a count after all: 考了2次方程式測驗, 共2項
-COUNTED_BEFORE = ("了", "過", "共")
+    r"\s*(?:次(?:電池|資料|函數|方程|不等式|多項式|曲線|公式|根式|元(?![旦宵])|式|項(?!目)|方(?![案法便面向])|世界大戰|大戰|加工|創作|感染|污染|汙染|傷害)"
+    r"|元\s*[\d一二三四五六七八九]\s*次|元(?:論|對立|性|化)|年級(?!距)|年\s*[\d一二三四五六七八九十]+\s*班|部(?:曲|合唱)|倍角|輪(?:電影|戲院|選舉|投票)|段(?:變速|式)|回目|項(?:式|分布|分佈|分配(?!工作|任務|給|到)|展開)|代(?:健保|身分證|居留證|晶片|移工|目|機|店))")
+# 2次… after 共, or after 了 or 過 behind one of these verbs, is a count after all: 考了2次方程式測驗, 共2次函數測驗.
+# Any other 了 or 過 leaves the name alone: 學過二次函數, 除了二次函數, 到了二年級
+COUNTED_BEFORE = ("了", "過")
+COUNT_VERBS = ("考", "做", "練", "寫", "測", "試", "錯", "超")   # 超過2次 counts too
 GENERATION_BEFORE = ("新", "富", "官", "星")   # 新二代, 富二代
 # a sign after one of these belongs to the number: 等於-3 (not 第3-5頁, not 向左-45度)
 SIGN_AFTER = r"(?:等於|大於|小於|加上|減去|乘以|除以|得到|氣溫|溫度|體溫|水溫|攝氏|華氏|零下|低溫|高溫|降到|降至|升到|升至|到|至)"
+# ... and before degrees, after one of these as well: 角度-30度, 今天-5度, 旋轉-45度. Not after any Chinese word:
+# 臺北-25度 and 20度-25度 are not minus twenty-five, and 向左-45度, 左轉-90度 keep their hyphen
+DEGREE_SIGN_AFTER = (r"(?:角度|緯度|經度|北緯|南緯|東經|西經|仰角|俯角|傾角|夾角|相位|方位|傾斜|順時針|逆時針|今天|明天|昨天|後天|今晚|明晚"
+                     r"|今晨|清晨|凌晨|早上|晚上|夜間|白天|目前|現在|只有|僅有|約|偏|(?<![左右])轉)")
 NUM = r"\d[\d,]*(?:\.\d+)?"
+# 85折 is a discount (八五折) unless 折 starts another word (12折線圖, 24折紙) or 第, 共 and the like count it
+NOT_A_DISCOUNT_AFTER = re.compile(r"\s*折(?:[疊扣合騰返線紙頁射舊磨衷損彎斷光角痕枝曲服子扇]|價券)")
+# a number that counts rooms, not a room's number: 共有120教室
+ROOM_COUNT_BEFORE = ("共", "共有", "總共", "總共有", "合計", "計", "計有", "總計", "約", "約有", "逾", "達", "近", "超過", "多達")
 CURRENCIES = (("NT$", "新臺幣", "元"), ("NTD", "新臺幣", "元"), ("TWD", "新臺幣", "元"), ("US$", "", "美元"), ("USD", "", "美元"),
               ("$", "", "元"), ("€", "", "歐元"), ("¥", "", "日圓"), ("£", "", "英鎊"))
 # Taiwan emergency and help lines: always said digit by digit (一一零, 一九九五), never 一百一十.
@@ -3311,11 +3324,42 @@ def _by_letters(digits: str) -> str:
     return cardinal(int(digits), False) if len(digits) <= 2 and not digits.startswith("0") else digit_by_digit(digits)
 
 
+def _degree_range(m: re.Match) -> str:
+    """20度-25度 -> 20度到25度. Three or more (30度-60度-90度) are a list, not a range: kept as written."""
+    rest = re.findall(rf"{NUM}\s*度", m.group(2))
+    return m.group(1) + "到" + rest[0] if len(rest) == 1 else m.group(0)
+
+
+def _room_or_discount(m: re.Match) -> str:
+    head = m.string[:m.start()].rstrip(" ")
+    if m.group(1):
+        return m.group(0) if head.endswith(ROOM_COUNT_BEFORE) else digit_by_digit(m.group(0))
+    if head.endswith(("第", "共", "共有")) or NOT_A_DISCOUNT_AFTER.match(m.string, m.end()):
+        return m.group(0)
+    return digit_by_digit(m.group(0))
+
+
+def _two_is_a_name(m: re.Match, after: str) -> bool:
+    """True when this lone 2 belongs to a name or an order (二次函數, 二年級, 民國二年, 富二代), not to an amount."""
+    head = m.string[:m.start()].rstrip(" ")
+    before = head[-1:]
+    if head.endswith("民國") and after.startswith("年"):
+        return True
+    if after.startswith("代") and (before in GENERATION_BEFORE or (before.isascii() and before.isalpha())):
+        return True   # 富二代, AirPods 二代
+    if after.startswith("次") and re.search(r"[\d一二三四五六七八九]\s*元$", head):
+        return True   # the second 2 of 2元2次
+    name = ORDER_AFTER.match(m.string, m.end())
+    if not name:
+        return False
+    if name.group(0).lstrip().startswith("次"):   # 考了2次方程式測驗 counts tests; 學過2次函數 does not
+        return not (before == "共" or (before in COUNTED_BEFORE and head[-2:-1] in COUNT_VERBS))
+    return True
+
+
 def _plain(m: re.Match) -> str:
     text, after, before = m.group(0), m.string[m.end():m.end() + 4].lstrip(" ")[:2], m.string[:m.start()].rstrip(" ")[-1:]
-    if text == "2" and before not in COUNTED_BEFORE and (ORDER_AFTER.match(m.string, m.end())
-                                                         or m.string[:m.start()].rstrip(" ").endswith("民國")
-                                                         or (before in GENERATION_BEFORE and after.startswith("代"))):
+    if text == "2" and _two_is_a_name(m, after):
         return "二"
     if text.replace(",", "") == "2" and before != "第" and after.startswith(MEASURES) and not after.startswith(("月", "號", "日", "樓")):
         return "兩"
@@ -3355,9 +3399,13 @@ def _rewrite(text: str) -> str:
                lambda m: "攝氏" + ("零下" if m.group(1) else "") + number(m.group(2)) + "度", t)
     # a minus sign right before the digits, at the start or after a space or an opening mark (3-5 and A-3 are not minus)
     # right after a word that leads to a value it is a minus as well: 氣溫-5度, 等於-3
+    # two amounts in degrees joined by a hyphen are a range, whatever stands before: 20度-25度 (before the minus rules)
+    t = re.sub(rf"(?<![\d.,\-−])({NUM}\s*度)((?:\s*[-−–~～]\s*{NUM}\s*度)+)", _degree_range, t)
     t = re.sub(rf"({SIGN_AFTER})[-−](?=\d)", r"\1負", t)
-    # and before degrees after any other Chinese word, except a turn: 今天-5度, 角度-30度 (not 向左-45度)
-    t = re.sub(r"(?<=[\u4e00-\u9fff])(?<![左右轉])[-−](?=\d+(?:\.\d+)?\s*度)", "負", t)
+    # before degrees, only after a word that names an angle, a turn or a day: 角度-30度, 今天-5度 (not 臺北-25度, 向左-45度)
+    t = re.sub(rf"({DEGREE_SIGN_AFTER})[-−](?=\d+(?:\.\d+)?\s*度)", r"\1負", t)
+    # and as the far end of a range: -5~-3度
+    t = re.sub(r"(?<=[~～])\s*[-−](?=\d)", "負", t)
     t = re.sub(r"(?:(?<=^)|(?<=[\s（(「『=＝:：，、；]))[-−](?=\d)", lambda m: m.group(0) if re.search(r"\d\s+$", m.string[:m.start()]) else "負", t, flags=re.M)
     # percent and per mille, ranges first
     t = re.sub(rf"({NUM})\s*%\s*[-–~～到至]\s*({NUM})\s*%", lambda m: "百分之" + number(m.group(1), False) + "到百分之" + number(m.group(2), False), t)
@@ -3374,18 +3422,19 @@ def _rewrite(text: str) -> str:
     # ranges: ~ and – always, a plain hyphen only before a Chinese character; two years stay years
     t = re.sub(r"(?<![\d.\-A-Za-z,])((?:19|20)\d{2})\s*[–~～]\s*((?:19|20)\d{2})(?![\d.\-,])",
                lambda m: m.group(0) if _followed_by_count(m.string[m.end():m.end() + 6]) else digit_by_digit(m.group(1)) + "到" + digit_by_digit(m.group(2)), t)
-    t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})\s*[–~～]\s*({NUM})(?![\d.\-])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
+    t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})\s*[–~～]\s*(負?)({NUM})(?![\d.\-])",
+               lambda m: number(m.group(1)) + "到" + m.group(2) + number(m.group(3)), t)
     t = re.sub(rf"(?<![\d.\-A-Za-z])({NUM})-({NUM})(?= ?[㐀-鿿])", lambda m: number(m.group(1)) + "到" + number(m.group(2)), t)
     # numbers stuck to Latin letters (before or after, with an optional hyphen or space before)
     t = re.sub(r"(?<=[A-Za-z])(-| ?)(\d+(?:\.\d+)*)(?![\d,.]*\s*[㐀-鿿%])", lambda m: (" " if m.group(1) == " " else "")
                + (_by_letters(m.group(2)) if m.group(2).count(".") <= 1 else "點".join(cardinal(int(p), False) for p in m.group(2).split("."))), t)
     t = re.sub(r"(?<![\d.,])(\d+)(?=[A-Za-z])", lambda m: _by_letters(m.group(1)), t)
-    # a room is said digit by digit, and so is a two-digit discount: 205教室, 85折
-    t = re.sub(r"(?<![\d.,])(\d{3,4})(?=\s*(?:教室|號房|號室))|(?<![\d.,])([1-9][1-9])(?=\s*折(?!疊|扣|合|騰|返))", lambda m: digit_by_digit(m.group(0)), t)
-    # 2、3題 counts (兩、三題); 第2、3題 and 2、3年級 do not
+    # a room is said digit by digit, and so is a two-digit discount: 205教室, 85折 (not 共有120教室, 12折線圖, 第11折)
+    t = re.sub(r"(?<![\d.,])(\d{3,4})(?=\s*(?:教室|號房|號室))|(?<![\d.,])([1-9][1-9])(?=\s*折)", _room_or_discount, t)
+    # 2、3題 counts (兩、三題); 第2、3題, 2、3年級 and 2、3次方 do not
     t = re.sub(r"(?<![\d.,第])2(?=\s*[、,，]\s*(\d)\s*([㐀-鿿]{1,3}))",
                lambda m: "兩" if m.group(2).startswith(MEASURES) and not m.group(2).startswith(("月", "號", "日", "樓", "年級"))
-               and not re.search(r"第\s*$", m.string[:m.start()]) else m.group(0), t)
+               and not ORDER_AFTER.match(m.string, m.end(1)) and not re.search(r"第\s*$", m.string[:m.start()]) else m.group(0), t)
     # version-like a.b.c, then everything left
     t = re.sub(r"(?<![\d.])\d+(?:\.\d+){2,}(?![\d.])", lambda m: "點".join(cardinal(int(p), False) for p in m.group(0).split(".")), t)
     t = re.sub(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", _plain, t)
@@ -8196,6 +8245,50 @@ class SpokenNumbers(unittest.TestCase):
         self.check({"等於-3": "等於負三", "x 等於-3.5": "x 等於負三點五", "向左-45度": "向左-四十五度", "2科": "兩科",
                     "205教室": "二零五教室", "共205個": "共兩百零五個", "85折": "八五折", "9折": "九折", "分機205": "分機二零五",
                     "2、3題": "兩、三題", "第2、3題": "第二、三題", "2、3年級": "二、三年級", "2、3月": "二、三月"})
+
+    def test_two_amounts_in_degrees_are_a_range_not_a_minus(self):
+        """Review of 2027-01-02: any Chinese character before the hyphen, 度 included, had made it a minus."""
+        self.check({"室溫維持在20度-25度": "室溫維持在二十度到二十五度", "10度-20度": "十度到二十度", "東經120度-122度": "東經一百二十度到一百二十二度",
+                    "仰角約30度-60度之間": "仰角約三十度到六十度之間", "攝氏5度-10度": "攝氏五度到十度", "角度30度-45度": "角度三十度到四十五度",
+                    "10度～20度": "十度到二十度", "30度-60度-90度": "三十度-六十度-九十度", "水溫10-20度": "水溫十到二十度",
+                    "臺北-25度": "臺北-二十五度", "高雄-30度": "高雄-三十度"})
+
+    def test_a_real_minus_before_degrees_is_still_read(self):
+        self.check({"氣溫-5度": "氣溫負五度", "旋轉-45度": "旋轉負四十五度", "逆時針-45度": "逆時針負四十五度", "順時針旋轉-30度": "順時針旋轉負三十度",
+                    "翻轉-180度": "翻轉負一百八十度", "角度-30度": "角度負三十度", "緯度-23.5度": "緯度負二十三點五度", "今天-5度": "今天負五度",
+                    "約-5度": "約負五度", "相位-90度": "相位負九十度", "零下-5度": "零下負五度", "降到-5度": "降到負五度",
+                    "溫度-5~-3度": "溫度負五到負三度", "-5~-3": "負五到負三", "3~-5": "三到負五", "-5到-3度": "負五到負三度",
+                    "向左-45度": "向左-四十五度", "向右-30度": "向右-三十度", "左轉-90度": "左轉-九十度", "右轉-90度": "右轉-九十度",
+                    "偏左-5度": "偏左-五度"})
+
+    def test_joined_orders_and_both_twos_of_a_name(self):
+        self.check({"2、3次方": "二、三次方", "2、3次函數": "二、三次函數", "2、3次方程式": "二、三次方程式", "2、3次": "兩、三次",
+                    "2、3年": "兩、三年", "2元2次": "二元二次", "2元2次方程式": "二元二次方程式", "3元2次": "三元二次",
+                    "2元4次": "二元四次", "2元1次": "二元一次", "花了2元": "花了兩元"})
+
+    def test_fold_words_and_counted_rooms_are_not_said_digit_by_digit(self):
+        self.check({"12折線圖": "十二折線圖", "畫了12折線圖": "畫了十二折線圖", "24折紙": "二十四折紙", "36折頁": "三十六折頁",
+                    "45折射": "四十五折射", "第11折": "第十一折", "共85折價券": "共八十五折價券", "共有120教室": "共有一百二十教室",
+                    "打75折": "打七五折", "全館79折": "全館七九折", "打95折優惠": "打九五折優惠", "買1送1再打88折": "買一送一再打八八折",
+                    "在205教室上課": "在二零五教室上課", "1樓101教室": "一樓一零一教室", "1001號房": "一零零一號房"})
+
+    def test_a_name_next_to_a_count_word_is_still_checked(self):
+        """元旦, 級距 and 位 are not 二次元, 二年級 or 民國二年."""
+        self.check({"連2次元旦": "連兩次元旦", "每2年級距": "每兩年級距", "民國2位總統": "民國兩位總統", "民國2年": "民國二年",
+                    "2次元": "二次元", "2年級": "二年級"})
+
+    def test_le_guo_and_gong_do_not_always_make_a_count(self):
+        self.check({"到了2年級": "到了二年級", "教過2年級": "教過二年級", "學過2次函數": "學過二次函數", "除了2年級以外": "除了二年級以外",
+                    "為了2年級的學生": "為了二年級的學生", "除了2次函數之外": "除了二次函數之外", "為了2次函數": "為了二次函數",
+                    "上過2年級": "上過二年級", "讀了2年級": "讀了二年級", "解過2元1次方程式": "解過二元一次方程式",
+                    "考了2次方程式測驗": "考了兩次方程式測驗", "做了2次公式練習": "做了兩次公式練習", "做了2次方程式": "做了兩次方程式",
+                    "共2項分配工作": "共兩項分配工作", "隔了2代": "隔了兩代", "考了2次": "考了兩次", "過了2年": "過了兩年",
+                    "被感染2次": "被感染兩次", "共2次": "共兩次", "超過2次": "超過兩次"})
+
+    def test_generations_of_a_product(self):
+        self.check({"AirPods 2代": "AirPods 二代", "Switch 2代": "Switch 二代", "2代機": "二代機", "2代店": "二代店",
+                    "祖孫2代": "祖孫兩代", "上下2代": "上下兩代", "相差2代": "相差兩代", "父子2代": "父子兩代",
+                    "2代之間": "兩代之間", "這2代的差別": "這兩代的差別", "2代人": "兩代人", "前2代": "前兩代"})
 
     def test_numbers_to_dial_are_said_digit_by_digit(self):
         """B4 review: 撥 110 came out as 一百一十 and 撥 1995 as 一千九百九十五 (the coach skills' help lines)."""

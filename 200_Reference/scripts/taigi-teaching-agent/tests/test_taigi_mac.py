@@ -1040,5 +1040,80 @@ class Other(Base):
             self.assertIn("build_official_generation_packs ran", log)
 
 
+class FitAv(unittest.TestCase):
+    """The installer's fit_av.py with a stand-in for the venv: what each read check answers is scripted."""
+
+    @classmethod
+    def setUpClass(cls):
+        body = INSTALLER.read_text(encoding="utf-8").split("<<'FIT_AV_PY'\n", 1)[1].split("\nFIT_AV_PY\n", 1)[0]
+        folder = Path(tempfile.mkdtemp(prefix="fit_av_"))
+        cls.addClassCleanup(shutil.rmtree, folder, ignore_errors=True)
+        (folder / "fit_av.py").write_text(body + "\n", encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("fit_av_under_test", folder / "fit_av.py")
+        cls.fit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.fit)
+
+    def run_with(self, reads, major="19", uv_works=True):
+        """`reads`: the stderr of each read check in turn ("" = the file was read). Returns (exit code, majors asked for, output)."""
+        reads, asked, out, err = list(reads), [], io.StringIO(), io.StringIO()
+
+        def python(code):
+            if "decode_audio" in code:
+                problem = reads.pop(0)
+                return (1 if problem else 0), "", problem
+            return 0, major, ""
+
+        def go_back(below):
+            asked.append(below)
+            return uv_works
+
+        real = self.fit.python, self.fit.go_back
+        self.fit.python, self.fit.go_back = python, go_back
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = self.fit.main()
+        finally:
+            self.fit.python, self.fit.go_back = real
+        self.assertEqual(reads, [], "every scripted read check is used")
+        return code, asked, out.getvalue() + err.getvalue()
+
+    DROPPED = "Traceback ...\nTypeError: open() got an unexpected keyword argument 'metadata_errors'"
+
+    def test_a_venv_that_reads_is_left_alone(self):
+        self.assertEqual(self.run_with([""])[:2], (0, []))
+
+    def test_goes_back_until_a_file_is_read(self):
+        code, asked, text = self.run_with([self.DROPPED, ""])
+        self.assertEqual((code, asked), (0, ["19"]))
+        self.assertIn("after going back 1 major version", text)
+        self.assertEqual(self.run_with([self.DROPPED, self.DROPPED, ""])[:2], (0, ["19", "19"]))
+
+    def test_another_failure_changes_nothing(self):
+        code, asked, text = self.run_with(["ModuleNotFoundError: No module named 'faster_whisper'"])
+        self.assertEqual((code, asked), (1, []))
+        self.assertIn("cannot read a sound file in this venv: ModuleNotFoundError", text)
+
+    def test_gives_up_after_a_few_steps_or_when_uv_fails(self):
+        code, asked, _ = self.run_with([self.DROPPED] * (self.fit.STEPS + 1))
+        self.assertEqual((code, len(asked)), (1, self.fit.STEPS))
+        code, asked, text = self.run_with([self.DROPPED], uv_works=False)
+        self.assertEqual((code, asked), (1, ["19"]))
+        self.assertIn("uv could not install a PyAV below 19", text)
+        self.assertEqual(self.run_with([self.DROPPED], major="")[:2], (1, []))       # PyAV does not say its version
+
+    def test_no_version_is_written_down_and_the_installer_only_warns(self):
+        text = INSTALLER.read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"av\s*(?:[<=>!~]=?)\s*\d")                       # the limit is worked out, never fixed
+        call = text.split('.venv.new/bin/python "$work/fit_av.py"', 1)
+        self.assertEqual(len(call), 2)
+        self.assertTrue(call[0].rstrip().endswith("if !"), "a venv that cannot read sound does not stop the install")
+        self.assertLess(text.index('"$work/fit_av.py"; then'), text.index('taigi_mac.py" selftest'))
+
+    @unittest.skipUnless(UPSTREAM, "needs TAIGI_UPSTREAM, the installed tool with its venv")
+    def test_the_real_venv_reads_a_sound_file(self):
+        done = subprocess.run([PYTHON, "-I", "-B", "-c", self.fit.READ_CHECK], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr[-500:])
+
+
 if __name__ == "__main__":
     unittest.main()

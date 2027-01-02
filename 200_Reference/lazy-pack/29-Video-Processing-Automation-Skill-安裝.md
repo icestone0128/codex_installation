@@ -1554,7 +1554,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.12.5"
+  version: "1.12.6"
   last-updated: "2027-01-02"
 ---
 
@@ -2882,6 +2882,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles
 要跑的那一行。字幕裡有讀不懂的段（時間碼打壞、文字中間多了空行）也以 6 停下並列出：以前那幾句會被默默略過，成片上就少了字。一段都讀不懂的
 字幕（空檔、WebVTT）一律不燒。只想看燒出來的樣子時加 `--no-gate`：照燒，但會印「這次沒有經過字幕關卡」，並在輸出旁的「未過關卡放行紀錄.md」記一行；
 那一支不交付，過關之後重燒。
+
+**已知限制：略過關卡的標記離開原位置就認不出來**（2027-01-02 決定不改程式）。標記寫在片子的 `comment` 標籤和片旁的量測紀錄兩處；把片清掉標籤（`-map_metadata -1`）或重新編碼、再放到別的資料夾樹去量，兩處都對不上，量出來是乾淨的 `PASS`，`outputs.py copy` 也會收。所以成片一律留在草稿資料夾量、量過直接用 `outputs.py copy … --book <草稿資料夾>` 交出去，不手動複製一份到別處再量；`--no-gate` 燒的那支只拿來看，不當任何成品的來源。另一個做法（交付只收對著專案量過的片）沒有採用：剪輯出來的片多半沒有專案資料夾，會整批交不了。各種擋不住的情況見 `SKILL.md` 第 11 步「擋不住的（已知限制）」與 `code-animation-video/references/review-loop.md`〈通過紀錄與 `--status`〉。
 
 兩支燒錄腳本都沒有「單段幾行」的上限，也不會主動截字，但字幕太大時畫面外的部分
 就是看不到，而且 ffmpeg 照樣回傳成功（2026-12-12 實測）：
@@ -4244,7 +4246,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.
   沒有人）再寫理由放行，`outputs.py copy … --allow-unchecked "<理由>"` 或 `check_render.py --accept-flags <成片> --reason "<理由>"`。
   放行的片登記為 `allowed`（不是 `pass`），理由留在交付資料夾的 `未過關卡放行紀錄.md`，回報要寫明。
   疊層（標題卡、圖卡）遮臉是製作技能 `frame_check.py` 管的，規則不同：眉眼到鼻子被蓋 15% 以上或整張臉 30% 以上、
-  而且持續 0.3 秒以上是 FAIL，整張臉 5% 以上的輕碰是 WARN（進出場途中的也只算 WARN）。兩邊的共通點：長時間蓋在臉上擋，短暫輕碰提醒。
+  而且持續 0.3 秒以上是 FAIL，整張臉 5% 以上的輕碰是 WARN（進出場途中的也只算 WARN）；近景（臉高超過畫面高 33%）時額頭被蓋住四分之一以上也是 FAIL。兩邊的共通點：長時間蓋在臉上擋，短暫輕碰提醒。
 - 臉的偵測用本機 OpenCV 的 YuNet（和 `media-asset-kit` 的 `castcheck.py` 同一個模型檔與位置，程式不下載），要用
   `python-tools-python` 跑；找不到模型或沒有 OpenCV 以代碼 2 停下。偵測只在本機，不存任何臉部影像，紀錄只有框的位置。
 

@@ -243,7 +243,7 @@ name: social-cards
 description: "觸發：Social Cards、$social-cards、做圖卡、幫我做 IG 圖、IG 圖卡、輪播貼文、/cards。把文章、筆記、網址或文字轉成品牌風格的社群 PNG 圖卡。"
 metadata:
   short-description: Social Cards
-  version: "0.3.1"
+  version: "0.3.3"
   last-updated: "2027-01-02"
 ---
 
@@ -368,6 +368,12 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
   - 不算主標題、也不算進主標題字數：副標題與說明（class 帶 `sub`、`subtitle`、`desc`、`description`、`note`、`label`、`caption`、`meta` 這些字，如 `sub-title`、`title-desc`、`title-note`），以及眉標（class 帶 `kicker` 或 `eyebrow`）。眉標若用 h1／h2，一定要加 `kicker` 或 `eyebrow` class，否則它會被當成卡片第一個 h1／h2。`subtle`、`submit` 這種只是字首相同的 class 不受影響。
   - 以最外層的主標題元素計數：包在裡面的強調（如 `span.title-accent`、`em`、`small`）不論 display 都算進同一個標題。
   - 版位外框只看 class 名稱：`title`／`headline` 後面接 `-area`、`-wrap`、`-wrapper`、`-block`、`-box`、`-group`、`-container`、`-section`（如 `title-area`、`title__wrap`、`headline-block`、`card-title-box`）。外框本身不算主標題，改算它裡面的主標題：外框裡所有的 h1／h2（不論是不是卡片第一個），以及 class 有 `title`／`headline` 的元素。外框裡找不到看得見的主標題時，退回把外框本身（扣掉眉標、副標題、說明）當主標題計，所以把長字直接放在 `title-box` 裡一樣會被提醒。h1／h2 一律算標題，不當外框。寫範本時，要包住標題和其他文字的容器就用這些字尾命名。
+- 卡片原始碼裡還留著預設範本的主色（`orange-light`、`blue-dark` 各一個，色碼在 `scripts/card_checks.mjs` 的 `TEMPLATE_MAIN_COLORS`），只提醒「還是範本預設色」（不擋、結束碼不變）：個人風格檔有定義就照〈個人風格優先序〉換；使用者當次指定用預設色就不用理會。`brand-*` 是使用者指名才用的，不提醒。
+- 另外四種只提醒（不擋、結束碼不變，門檻在 `scripts/card_checks.mjs` 開頭的常數），看到就打開預覽確認：
+  - 文字被不透明的色塊蓋住：每段字取幾個點，看上面有沒有不透明度 0.9 以上的色塊（`pointer-events:none` 的也算）。半透明的罩色不算；刻意的在其中一個元素加 `data-allow-overlap`。
+  - 字色和底色幾乎相同：對比低於 1.3:1。底是圖片、字有陰影／描邊／漸層填色，或顏色寫法讀不出來時判斷不了，不提醒，所以沒提醒不代表看得清楚。
+  - 小圖被放大：`<img>` 在卡片上畫得比原圖大超過 1.5 倍（匯出是 2 倍，成品裡是 3 倍以上）；SVG 不算，CSS 背景圖不查。
+  - 只剩一組佔位字：整個元素只寫「標題」「副標題」「內文」（或 Title、Subtitle）。
 - 匯出的檔名（`<卡片檔名>.png`）已經有別的檔：正被某張卡當圖用，或不是這支工具匯出的（成品裡有標記，匯出後改過也算別的檔）。不會蓋掉，改名或移走再重跑；0.2.0 以前匯出的舊成品沒有標記，移到垃圾桶就好。
 - 加 `--check-only` 只做檢查不產出 PNG。
 
@@ -5069,6 +5075,15 @@ export const PLACEHOLDERS = [
   { re: /your-screenshot\.png/i, message: '圖片還是範本佔位 your-screenshot.png' },
 ];
 
+// 只剩一組的佔位字（整個元素只寫「標題」「副標題」「內文」）：只提醒，不擋（真的有人拿它當內容時照樣能匯出）。
+export const LONE_PLACEHOLDER = /^(?:主?標題|副標題|內文|title|subtitle|heading|body ?text)[?？!！:：。.]*$/i;
+// 字色和底色的對比（WCAG 算法，1 是同色、21 是黑白）低於這個值算「幾乎相同」；範本最淡的帳號字是 1.5 上下。
+export const NEAR_SAME_CONTRAST = 1.3;
+// 蓋在字上面的色塊、字後面的底：不透明度到這個值才算實色。
+export const OPAQUE_ALPHA = 0.9;
+// 圖片在卡片上畫得比原圖大超過這個倍數就提醒會糊（CSS 像素；匯出是 2 倍，所以成品裡是 3 倍以上）。
+export const UPSCALE_LIMIT = 1.5;
+
 const EMOJI_FONTS = ['applecoloremoji', 'notocoloremoji', 'segoeuiemoji', 'segoeuisymbol', 'twemoji'];
 const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'emoji',
   'math', 'fangsong', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', '-apple-system', 'blinkmacsystemfont']);
@@ -5131,10 +5146,26 @@ export function stripComments(html) {
   return html.replace(/<!--[\s\S]*?-->/g, '');
 }
 
+// 沒指定風格時預設用的兩套範本的主色（標題、裝飾線、底部光暈用的那個顏色）。只放技能自己範本的色碼；
+// tests 會確認每個色碼真的在該套的四個範本裡，範本改色時這裡要一起改。brand-* 是使用者指名才用的相容範本，不列。
+export const TEMPLATE_MAIN_COLORS = { 'orange-light': '#E27F2E', 'blue-dark': '#4AB897' };
+
+// 卡片原始碼裡還留著哪幾套預設範本的主色（HTML 與 CSS 註解不算）。
+export function templateColorsLeft(html) {
+  const source = stripComments(html).replace(/\/\*[\s\S]*?\*\//g, '');
+  return Object.entries(TEMPLATE_MAIN_COLORS)
+    .filter(([, color]) => new RegExp(`${color}(?![0-9a-f])`, 'i').test(source))
+    .map(([theme, color]) => `${theme} ${color}`);
+}
+
 export function scanSource(html) {
   const problems = [];
   const warnings = [];
   const source = stripComments(html);
+  const left = templateColorsLeft(html);
+  if (left.length) {
+    warnings.push(`主色是 ${left.join('、')}：還是範本預設色；個人風格檔有定義就照它換（使用者當次指定用預設色就不用理會）`);
+  }
   for (const { re, message } of PLACEHOLDERS) {
     if (re.test(source)) problems.push(message);
   }
@@ -5311,12 +5342,36 @@ export function otherFileProblems(files, m, inspect) {
   return { problems, warnings };
 }
 
-// 不擋匯出、但要提醒的項目：主標題字數、檔尾不合規格但畫面完整的圖。
+// 不擋匯出、但要提醒的項目：主標題字數、檔尾不合規格但畫面完整的圖、小圖被放大、只剩一組的佔位字、
+// 文字被不透明色塊蓋住、字色和底色幾乎相同。
 export function evaluateWarnings(m) {
   const warnings = [];
   if (!m || !m.hasCard) return warnings;
   for (const one of [...(m.images || []), ...(m.backgrounds || [])]) {
     if (one.file?.note) warnings.push(`${(one.src || one.url).slice(0, 120)}：${one.file.note}`);
+  }
+  for (const img of m.images || []) {
+    const times = upscale(img);
+    if (times > UPSCALE_LIMIT) {
+      warnings.push(`小圖被放大約 ${Math.round(times * 10) / 10} 倍，成品會糊：${(img.src || img.url || '').slice(0, 120)} 原圖只有 ${img.naturalWidth}×${img.naturalHeight}，`
+        + `在卡片上畫成 ${Math.round(img.naturalWidth * times)}×${Math.round(img.naturalHeight * times)}；換一張寬高至少這麼大的原圖（匯出是 2 倍，再大一倍最清楚）`);
+    }
+  }
+  for (const t of m.texts || []) {
+    if (LONE_PLACEHOLDER.test(String(t.text || '').replace(/\s+/g, ''))) {
+      warnings.push(`${t.label} 只寫了「${t.text}」，像是還沒換掉的佔位字；換成真的內容，用不到就刪掉這個元素`);
+    }
+    const points = t.points || [];
+    const covers = points.map((point) => coveredBy(point, t)).filter(Boolean);
+    if (covers.length) {
+      warnings.push(`文字被不透明的色塊蓋住（${points.length} 個取樣點有 ${covers.length} 個，上面是 ${[...new Set(covers)].join('、')}）：${t.label}「${t.text}」；`
+        + '把色塊移開、調整前後順序（z-index），或確定是刻意的就在其中一個元素加 data-allow-overlap');
+    }
+    if (t.outlined) continue;  // 有陰影、描邊或漸層字時，同色也看得見
+    const faint = points.filter((point) => !coveredBy(point, t)).map(lowestContrast).filter((ratio) => ratio !== null && ratio < NEAR_SAME_CONTRAST);
+    if (faint.length) {
+      warnings.push(`字色和底色幾乎相同（對比 ${Math.round(Math.min(...faint) * 100) / 100}:1，低於 ${NEAR_SAME_CONTRAST}:1 幾乎看不見）：${t.label}「${t.text}」；換字色或底色後打開預覽確認`);
+    }
   }
   for (const t of m.titles || []) {
     if (t.longestLine > MAX_TITLE_CHARS) {
@@ -5327,6 +5382,63 @@ export function evaluateWarnings(m) {
     }
   }
   return warnings;
+}
+
+// 圖片在卡片上畫得比原圖大幾倍（照 object-fit 算）；向量圖與量不到的回 0。
+export function upscale({ naturalWidth: nw, naturalHeight: nh, boxWidth: bw, boxHeight: bh, fit, url = '', src = '' }) {
+  if (!nw || !nh || !bw || !bh || /\.svgz?(?:[?#]|$)|^data:image\/svg/i.test(url || src)) return 0;
+  const [x, y] = [bw / nw, bh / nh];
+  if (fit === 'none') return 1;
+  if (fit === 'contain') return Math.min(x, y);
+  if (fit === 'scale-down') return Math.min(1, x, y);
+  return Math.max(x, y);  // cover、fill
+}
+
+const solid = (paint) => Boolean(paint.color && paint.color[3] >= OPAQUE_ALPHA)
+  || (paint.stops?.length > 0 && !paint.unknown && paint.stops.every((stop) => stop[3] >= OPAQUE_ALPHA));
+
+// 這個取樣點上，字的上面有沒有不透明的色塊；有就回它的名稱。圖片壓到字另外有檢查，這裡只看色塊。
+function coveredBy(point, text) {
+  if (text.allowOverlap) return null;
+  const block = (point.front || []).find((paint) => !paint.allowOverlap && !paint.picture && solid(paint));
+  return block ? block.label : null;
+}
+
+const over = (top, base) => [0, 1, 2].map((i) => top[i] * top[3] + base[i] * (1 - top[3]));
+const luminance = (rgb) => {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export function contrastRatio(a, b) {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+// 字後面可能是哪些顏色。layers 由上到下：每層有底色 color、漸層用到的顏色 stops。
+// 走到第一個實色底為止，把上面的半透明層疊回去；漸層在每個點的顏色不一定，所以每個色標都算一種可能。
+// 碰到圖片、認不得的顏色寫法，或整疊都沒有實色底，回 null（判斷不了就不提醒）。
+export function backdropColours(layers) {
+  const above = [];
+  for (const layer of layers || []) {
+    if (layer.picture || layer.unknown) return null;
+    above.push(layer);
+    if (!layer.color || layer.color[3] < OPAQUE_ALPHA) continue;
+    let colours = [layer.color.slice(0, 3)];
+    for (const one of above.reverse()) {
+      if (one !== layer && one.color && one.color[3] > 0) colours = colours.map((c) => over(one.color, c));
+      const stops = (one.stops || []).filter((stop) => stop[3] > 0);
+      if (stops.length) colours = colours.flatMap((c) => [c, ...stops.map((stop) => over(stop, c))]).slice(0, 64);
+    }
+    return colours;
+  }
+  return null;
+}
+
+// 這個取樣點上字和底的對比；底有好幾種可能時取最高的（有一種看得見就不提醒）。判斷不了回 null。
+export function lowestContrast(point) {
+  const colours = point.color ? backdropColours(point.layers) : null;
+  if (!colours) return null;
+  return Math.max(...colours.map((c) => contrastRatio(over(point.color, c), c)));
 }
 
 export function parseFontStack(stack) {
@@ -5513,6 +5625,55 @@ export function collectCardMeasurements() {
     return { label: labelOf.get(el), hasText, fontFamily: cs.fontFamily, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, lineFamilies, pseudoFonts: [] };
   });
   const visibleEls = new Set(all.filter(visible));
+  // 每段字取幾個點，看那個點上由上到下疊了哪些元素：字的上面有沒有色塊（front）、字自己的顏色與後面每一層的底（layers）。
+  // 判斷在 evaluateWarnings 做，這裡只回報事實。pointer-events:none 的元素 elementsFromPoint 看不到，量的時候暫時打開。
+  const rgba = (value, opacity = 1) => {
+    const found = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(String(value).trim());
+    if (!found) return null;
+    const alpha = found[4] === undefined ? 1 : (found[4].endsWith('%') ? parseFloat(found[4]) / 100 : parseFloat(found[4]));
+    return [Number(found[1]), Number(found[2]), Number(found[3]), alpha * opacity];
+  };
+  const opacityOf = (el) => {
+    let value = 1;
+    for (let p = el; p; p = p.parentElement) value *= parseFloat(getComputedStyle(p).opacity);
+    return value;
+  };
+  const PICTURES = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'OBJECT', 'EMBED', 'PICTURE']);
+  const paintOf = (el) => {
+    const cs = getComputedStyle(el);
+    const opacity = opacityOf(el);
+    const image = cs.backgroundImage === 'none' ? '' : cs.backgroundImage;
+    const stops = [...image.matchAll(/rgba?\([^()]*\)/g)].map((found) => rgba(found[0], opacity)).filter(Boolean);
+    return {
+      label: labelOf.get(el), color: rgba(cs.backgroundColor, opacity), stops, allowOverlap: allowOverlap(el),
+      picture: PICTURES.has(el.tagName) || el instanceof SVGElement || /url\(/.test(image),
+      unknown: !rgba(cs.backgroundColor) || /(?:color|color-mix|oklch|oklab|lab|lch|hsla?|hwb)\(/.test(image),
+    };
+  };
+  const pointsOf = (el, range) => {
+    const boxes = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 2);
+    const step = Math.max(1, Math.ceil(boxes.length / 6));
+    const points = [];
+    for (let b = 0; b < boxes.length; b += step) {
+      for (const part of [1 / 6, 1 / 2, 5 / 6]) {
+        const [x, y] = [boxes[b].left + boxes[b].width * part, boxes[b].top + boxes[b].height / 2];
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        const stack = document.elementsFromPoint(x, y).filter((one) => indexOf.has(one));
+        const at = stack.findIndex((one) => el.contains(one));
+        if (at < 0) continue;  // 這個點上的字被裁掉了，另外有檢查
+        const ink = getComputedStyle(stack[at]);
+        const fill = ink.webkitTextFillColor && ink.webkitTextFillColor !== 'currentcolor' ? ink.webkitTextFillColor : ink.color;
+        points.push({
+          front: stack.slice(0, at).filter((one) => !one.contains(el)).map(paintOf),
+          color: rgba(fill, opacityOf(stack[at])), layers: stack.slice(at).map(paintOf),
+        });
+      }
+    }
+    return points;
+  };
+  const hitAll = document.createElement('style');
+  hitAll.textContent = '* { pointer-events: auto !important; }';
+  document.head.appendChild(hitAll);
   const texts = [];
   all.forEach((el, i) => {
     if (!elements[i].hasText || !visibleEls.has(el)) return;
@@ -5529,8 +5690,11 @@ export function collectCardMeasurements() {
       index: i, label: labelOf.get(el), text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 24),
       fontSize: baseSize * scale, scale, decorative: decorativeOf(el),
       rect: rectOf(r), clips: clipsOf(el), clipsSelf, ancestors: ancestorsOf(el), allowOverlap: allowOverlap(el),
+      points: pointsOf(el, range),
+      outlined: cs.textShadow !== 'none' || parseFloat(cs.webkitTextStrokeWidth) > 0 || /text/.test(`${cs.backgroundClip} ${cs.webkitBackgroundClip}`),
     });
   });
+  hitAll.remove();
   // ::before／::after 的字，以及 ::first-line／::first-letter 另外設的字級，也照同一個下限檢查。
   const NO_PSEUDO = new Set(['IMG', 'INPUT', 'TEXTAREA', 'SELECT', 'VIDEO', 'CANVAS', 'IFRAME', 'BR', 'HR']);
   const BLOCK_CONTAINERS = new Set(['block', 'inline-block', 'list-item', 'flow-root', 'table-cell', 'table-caption']);
@@ -6594,8 +6758,9 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, otherFileProblems, outside, overlap, parseArgs, parseFontStack, scanSource,
-  unmatchedFamilies,
+  TEMPLATE_MAIN_COLORS, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, otherFileProblems, outside, overlap, parseArgs,
+  parseFontStack, scanSource, templateColorsLeft, unmatchedFamilies,
+  LONE_PLACEHOLDER, NEAR_SAME_CONTRAST, UPSCALE_LIMIT, backdropColours, contrastRatio, lowestContrast, upscale,
 } from '../scripts/card_checks.mjs';
 import { aliasKey, collectFontUsage, resolveFamilies } from '../scripts/card_fonts.mjs';
 import { BUNDLED_FACES, FONT_DIR, buildFontCss, missingFontFiles, nearestWeight } from '../scripts/fonts.mjs';
@@ -6627,6 +6792,28 @@ test('scanSource flags template placeholders but ignores comments', () => {
   assert.equal(scanSource('<img src="your-screenshot.png">').problems.length, 1);
   assert.equal(scanSource('<h1>真正的標題</h1>').problems.length, 0);
   assert.equal(scanSource('<link href="https://fonts.googleapis.com/css2?x">').warnings.length, 1);
+});
+
+test('主色還是預設範本的顏色只提醒，不算問題；換過色就不提醒', () => {
+  const colorLine = (result) => result.warnings.filter((w) => w.includes('還是範本預設色'));
+  for (const [theme, color] of Object.entries(TEMPLATE_MAIN_COLORS)) {
+    // 常數和範本一起改：每個色碼都真的在那一套的四個範本裡
+    for (const file of ['cover', 'content-text', 'content-image', 'cta']) {
+      const html = readFileSync(join(SKILL, 'assets', theme, `${file}.html`), 'utf8');
+      assert.ok(html.includes(color), `${theme}/${file} 應該有 ${color}`);
+      const kept = scanSource(html.replaceAll('標題', '題目').replaceAll('內文', '文字'));
+      assert.equal(colorLine(kept).length, 1, `${theme}/${file} 沒換色要提醒`);
+      assert.match(colorLine(kept)[0], new RegExp(`${theme} ${color}.*個人風格檔有定義就照它換.*當次指定用預設色就不用理會`));
+      // 提醒不會變成問題：問題數和換過色的那一份一樣（擋不擋、結束碼都看問題數）
+      const swapped = scanSource(html.replaceAll('標題', '題目').replaceAll('內文', '文字').replaceAll(color, '#7A3B1D'));
+      assert.deepEqual(colorLine(swapped), [], `${theme}/${file} 換過色不提醒`);
+      assert.deepEqual(kept.problems, swapped.problems);
+    }
+  }
+  assert.deepEqual(templateColorsLeft('<style>.t{color:#e27f2e}</style>'), ['orange-light #E27F2E'], '大小寫不分');
+  assert.deepEqual(templateColorsLeft('<!-- #E27F2E --><style>/* #4AB897 */ .t{color:#E27F2E99}</style>'), [], '註解與更長的色碼不算');
+  assert.deepEqual(colorLine(scanSource('<h1 style="color:#0072CE">指名用的品牌版</h1>')), [], '使用者指名才用的 brand 範本不提醒');
+  assert.deepEqual(scanSource('<h1>真正的標題</h1>').warnings, []);
 });
 
 test('objectFitIssue reports cover crop and fill distortion only', () => {
@@ -6958,6 +7145,94 @@ test('字型探針用完一定移除，中途出錯也一樣', async () => {
   assert.equal(calls.length, 2);
   assert.match(calls[1], /sc-font-probe.*remove\(\)/);
 });
+
+// 以下四種都只提醒：evaluateWarnings 回一行字，evaluateMeasurements（會擋的那邊）不受影響。
+const WHITE = { label: 'div.card', color: [255, 255, 255, 1], stops: [] };
+const clear = (label, extra = {}) => ({ label, color: [0, 0, 0, 0], stops: [], ...extra });
+const textWith = (points, extra = {}) => ({ hasCard: true, texts: [{ label: 'p.subtitle', text: '今天就能開始', points, ...extra }] });
+
+test('小圖被放大超過 1.5 倍只提醒；夠大的圖、向量圖、量不到的不提醒', () => {
+  const img = (nw, nh, extra = {}) => ({ src: '/tmp/a.png', url: 'file:///tmp/a.png', naturalWidth: nw, naturalHeight: nh, boxWidth: 914, boxHeight: 519, fit: 'contain', ...extra });
+  assert.equal(Math.round(upscale(img(160, 90)) * 100) / 100, 5.71);
+  assert.equal(upscale(img(160, 90, { fit: 'none' })), 1);
+  assert.equal(upscale(img(160, 90, { fit: 'scale-down' })), 1);
+  assert.ok(upscale(img(1600, 300, { fit: 'cover' })) > UPSCALE_LIMIT, 'cover 看放大比較多的那一邊');
+  assert.equal(upscale(img(16, 9, { url: 'file:///tmp/a.svg' })), 0);
+  assert.equal(upscale(img(16, 9, { url: 'data:image/svg+xml,%3Csvg' })), 0);
+  assert.equal(upscale(img(0, 0)), 0);
+  const warned = evaluateWarnings({ hasCard: true, images: [img(160, 90)] });
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /小圖被放大約 5\.7 倍.*原圖只有 160×90.*914×514/);
+  for (const ok of [img(1600, 900), img(640, 360), img(610, 346), img(16, 9, { url: 'file:///tmp/a.svg' })]) {
+    assert.deepEqual(evaluateWarnings({ hasCard: true, images: [ok] }), [], `${ok.naturalWidth}`);
+  }
+  assert.deepEqual(evaluateMeasurements({ hasCard: true, cardCount: 1, card: { width: 1080, height: 1350, left: 0, top: 0, right: 1080, bottom: 1350, scrollWidth: 1080, scrollHeight: 1350, clientWidth: 1080, clientHeight: 1350 },
+    texts: [], imageAreas: [], handles: [], images: [{ ...img(160, 90), complete: true, rect: { left: 83, top: 590, right: 997, bottom: 1109, width: 914, height: 519 }, clips: [], ancestors: [] }] }), [], '不擋');
+});
+
+test('整個元素只寫一組佔位字只提醒；正常句子裡有這些字不提醒', () => {
+  for (const text of ['標題', '副標題', '內文', '主標題', '標題？', 'Title', 'SUBTITLE', 'Body text']) {
+    assert.ok(LONE_PLACEHOLDER.test(text.replace(/\s+/g, '')), text);
+    assert.match(evaluateWarnings({ hasCard: true, texts: [{ label: 'h1.title', text }] }).join(), /h1\.title 只寫了「.*」，像是還沒換掉的佔位字/, text);
+  }
+  for (const text of ['標題怎麼下', '三步驟整理筆記', '內文寫短一點', '下標題', 'Title IX', '副標題副標題', '']) {
+    assert.deepEqual(evaluateWarnings({ hasCard: true, texts: [{ label: 'h1.title', text }] }), [], text);
+  }
+});
+
+test('字的上面有不透明色塊只提醒；半透明、圖片、加了 data-allow-overlap 的不提醒', () => {
+  const point = (front) => ({ front, color: [64, 68, 77, 1], layers: [clear('p.subtitle'), WHITE] });
+  const orange = { label: 'div.patch', color: [226, 127, 46, 1], stops: [] };
+  const warned = evaluateWarnings(textWith([point([orange]), point([orange]), point([])]));
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /文字被不透明的色塊蓋住（3 個取樣點有 2 個，上面是 div\.patch）：p\.subtitle「今天就能開始」/);
+  assert.match(evaluateWarnings(textWith([point([clear('div.patch', { stops: [[255, 255, 255, 1], [238, 238, 238, 1]] })])])).join(), /色塊蓋住/, '不透明的漸層也算');
+  for (const front of [
+    [{ ...orange, color: [226, 127, 46, 0.5] }],
+    [clear('div.glow', { stops: [[255, 255, 255, 0.5], [0, 0, 0, 0]] })],
+    [{ ...orange, allowOverlap: true }],
+    [{ ...orange, picture: true }],
+    [clear('div.wrap')],
+  ]) assert.deepEqual(evaluateWarnings(textWith([point(front)])), [], JSON.stringify(front));
+  assert.deepEqual(evaluateWarnings(textWith([point([orange])], { allowOverlap: true })), []);
+  assert.deepEqual(evaluateWarnings(textWith(undefined)), [], '舊的量測資料沒有取樣點也不會壞');
+});
+
+test('字色和底色幾乎相同只提醒；看得見的淡字、有描邊陰影、底是圖片或判斷不了的不提醒', () => {
+  assert.equal(Math.round(contrastRatio([0, 0, 0], [255, 255, 255])), 21);
+  assert.equal(contrastRatio([10, 20, 30], [10, 20, 30]), 1);
+  const on = (color, layers) => textWith([{ front: [], color, layers }]);
+  const warned = evaluateWarnings(on([253, 253, 253, 1], [clear('p.subtitle'), WHITE]));
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /字色和底色幾乎相同（對比 1\.02:1，低於 1\.3:1 幾乎看不見）：p\.subtitle「今天就能開始」/);
+  assert.match(evaluateWarnings(on([64, 68, 77, 0.04], [clear('p.subtitle'), WHITE])).join(), /幾乎相同/, '幾乎透明的字');
+  assert.match(evaluateWarnings(on([34, 170, 102, 1], [{ label: 'p.subtitle', color: [34, 187, 102, 1], stops: [] }, WHITE])).join(), /幾乎相同/, '看最靠近字的那一層底');
+  assert.match(evaluateWarnings(on([1, 16, 26, 1], [clear('h1'), { label: 'div.card', color: [1, 16, 26, 1], stops: [] }])).join(), /幾乎相同/);
+  // 範本裡最淡的字：淺色版帳號 rgba(0,0,0,.25) 在白底、深色版帳號 rgba(255,255,255,.3) 在 #01101A、橘色標題在白底
+  for (const [color, base] of [[[0, 0, 0, 0.25], [255, 255, 255, 1]], [[255, 255, 255, 0.3], [1, 16, 26, 1]], [[226, 127, 46, 1], [255, 255, 255, 1]], [[154, 160, 166, 1], [255, 255, 255, 1]]]) {
+    const point = { front: [], color, layers: [clear('span.handle'), { label: 'div.card', color: base, stops: [] }] };
+    assert.ok(lowestContrast(point) > NEAR_SAME_CONTRAST, JSON.stringify(color));
+    assert.deepEqual(evaluateWarnings(textWith([point])), []);
+  }
+  // 深色範本：底是 #01101A 加綠色漸層。白字看得見；和底同色的字，只要漸層有一種顏色襯得出來就不提醒
+  const dark = { label: 'div.card', color: [1, 16, 26, 1], stops: [[10, 42, 53, 1], [74, 184, 151, 1], [74, 184, 151, 0.5], [0, 0, 0, 0]] };
+  assert.equal(backdropColours([clear('h1'), dark]).length, 4);
+  assert.deepEqual(evaluateWarnings(on([255, 255, 255, 1], [clear('h1'), dark])), []);
+  assert.deepEqual(evaluateWarnings(on([1, 16, 26, 1], [clear('h1'), dark])), []);
+  // 半透明的層疊回實色底再比
+  assert.deepEqual(backdropColours([{ label: 'span', color: [0, 0, 0, 0.5], stops: [] }, WHITE]), [[127.5, 127.5, 127.5]]);
+  // 判斷不了：底是圖片、顏色寫法認不得、沒有實色底、字色讀不到
+  for (const layers of [[clear('p'), { ...WHITE, picture: true }], [clear('p', { unknown: true }), WHITE], [clear('p')], []]) {
+    assert.equal(backdropColours(layers), null);
+    assert.deepEqual(evaluateWarnings(on([255, 255, 255, 1], layers)), []);
+  }
+  assert.deepEqual(evaluateWarnings(on(null, [WHITE])), []);
+  assert.deepEqual(evaluateWarnings(textWith([{ front: [], color: [253, 253, 253, 1], layers: [WHITE] }], { outlined: true })), [], '有陰影、描邊或漸層字');
+  // 被色塊蓋住的點只報蓋住，不再報同色
+  const both = evaluateWarnings(textWith([{ front: [{ label: 'div.patch', color: [255, 255, 255, 1], stops: [] }], color: [253, 253, 253, 1], layers: [WHITE] }]));
+  assert.equal(both.length, 1);
+  assert.match(both[0], /色塊蓋住/);
+});
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_CARD_CHECKS_TEST_MJS_B84A825384
 
 # social-cards/tests/image_files.test.mjs
@@ -7173,7 +7448,7 @@ function setup() {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(root, 'social-cards', '.handle'), '@demo_handle\n');
   const image = join(root, 'shot.png');
-  writeFileSync(image, makePng(160, 90));
+  writeFileSync(image, makePng(1600, 900));
   for (const name of ['cover', 'content-image']) {
     const html = readFileSync(join(SKILL, 'assets', 'orange-light', `${name}.html`), 'utf8');
     writeFileSync(join(out, `${name}.html`), fill(html, image));
@@ -7485,7 +7760,7 @@ test('all 16 templates, filled in, pass --check-only in every theme without warn
   try {
     writeFileSync(join(root, '.handle'), '@demo_handle\n');
     const image = join(root, 'shot.png');
-    writeFileSync(image, makePng(160, 90));
+    writeFileSync(image, makePng(1600, 900));
     const themes = readdirSync(join(SKILL, 'assets')).filter((d) => d !== 'fonts');
     assert.equal(themes.length, 4);
     for (const theme of themes) {
@@ -7497,8 +7772,24 @@ test('all 16 templates, filled in, pass --check-only in every theme without warn
       const result = run([out, '--check-only']);
       assert.equal(result.status, 0, `${theme}\n${result.stdout}${result.stderr}`);
       assert.match(result.stdout, /RESULT=PASS/, theme);
-      assert.doesNotMatch(result.stdout, /提醒：/, `${theme}\n${result.stdout}`);
+      // 唯一允許的提醒：預設兩套範本沒換色時的「還是範本預設色」（不擋，上面 status 0、RESULT=PASS 照舊）；brand-* 指名才用，不提醒
+      const reminders = result.stdout.split('\n').filter((line) => line.includes('提醒：'));
+      const colorReminders = reminders.filter((line) => line.includes('還是範本預設色'));
+      assert.deepEqual(reminders, colorReminders, `${theme}\n${result.stdout}`);
+      assert.equal(colorReminders.length, theme.startsWith('brand-') ? 0 : 4, `${theme}\n${result.stdout}`);
       assert.equal((result.stdout.match(/\] OK/g) || []).length, 4, `${theme}\n${result.stdout}`);
+    }
+    // 換過色的預設範本：一行提醒都沒有，結束碼一樣是 0
+    for (const [theme, color] of [['orange-light', '#E27F2E'], ['blue-dark', '#4AB897']]) {
+      const out = join(root, `${theme}-swapped`);
+      mkdirSync(out);
+      for (const name of readdirSync(join(SKILL, 'assets', theme)).filter((f) => f.endsWith('.html'))) {
+        writeFileSync(join(out, name), fill(readFileSync(join(SKILL, 'assets', theme, name), 'utf8'), image).replaceAll(color, '#7A3B1D'));
+      }
+      const result = run([out, '--check-only']);
+      assert.equal(result.status, 0, `${theme}\n${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /RESULT=PASS/, theme);
+      assert.doesNotMatch(result.stdout, /提醒：/, `${theme}\n${result.stdout}`);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -7524,13 +7815,14 @@ test('--clean-html hands the HTML to trash instead of deleting it', { skip }, ()
 });
 
 // 一次跑一個資料夾裡的多張卡：cards＝{檔名: 改 cover 或 content-image 的函式}，回傳整份輸出與每張卡的那一段。
-function checkFolder(cards) {
+function checkFolder(cards, prepare = () => {}) {
   const { root, out } = setup();
   try {
     const source = { cover: readFileSync(join(out, 'cover.html'), 'utf8'), image: readFileSync(join(out, 'content-image.html'), 'utf8') };
     for (const name of readdirSync(out)) rmSync(join(out, name));
     const shot = readFileSync(join(root, 'shot.png'));
     writeFileSync(join(root, 'cut.png'), shot.subarray(0, shot.length - 20));
+    prepare(root);
     for (const [name, mutate] of Object.entries(cards)) writeFileSync(join(out, `${name}.html`), mutate(source, root));
     const result = run([out, '--check-only']);
     const parts = Object.fromEntries(result.stdout.split(/^(?=\[)/m).filter((p) => p.startsWith('[')).map((p) => [p.slice(1, p.indexOf('.html')), p]));
@@ -7615,6 +7907,60 @@ test('ordinary variants of the same things are not blocked', { skip }, () => {
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(Object.keys(parts).length, Object.keys(cards).length);
   if (parts.localizedname) assert.match(parts.localizedname, /missing=無/);
+  assert.doesNotMatch(result.stdout, /色塊蓋住|幾乎相同|小圖被放大|還沒換掉的佔位字/, result.stdout);
+});
+
+// 不擋、只提醒的四種壞卡：結束碼 0、RESULT=PASS 不變，各印一行提醒。
+const REMINDERS = { covered: /文字被不透明的色塊蓋住/, faint: /字色和底色幾乎相同/, smallimage: /小圖被放大/, lone: /像是還沒換掉的佔位字/ };
+const onlyReminder = (part, name) => {
+  for (const [kind, pattern] of Object.entries(REMINDERS)) assert.equal(pattern.test(part), kind === name, `${kind}\n${part}`);
+};
+
+test('covered text, text in the colour of its background, a small picture blown up and a lone placeholder are each called out, never blocked', { skip }, () => {
+  const block = (style) => addBody(`<div class="patch" style="position:absolute;${style}"></div>`);
+  const cards = {
+    covered: ({ cover }) => block('left:60px;right:60px;bottom:180px;height:420px;background:#E27F2E;z-index:5')(cover),
+    coveredNoPointer: ({ cover }) => block('inset:0;background:#fff;z-index:5;pointer-events:none')(cover),
+    coveredGradient: ({ cover }) => block('inset:0;background:linear-gradient(#fff,#eee);z-index:5')(cover),
+    faint: ({ cover }) => addCss('.subtitle { color: #FDFDFD; }')(cover),
+    faintAlpha: ({ cover }) => addCss('.subtitle { color: rgba(64,68,77,0.04); }')(cover),
+    faintOnBox: ({ cover }) => addCss('.subtitle { color: #2A6; background: #2B6; }')(cover),
+    smallimage: (s, root) => s.image.replace(/<img src="[^"]*">/, `<img src="${join(root, 'small.png')}">`),
+    lone: ({ cover }) => cover.replace(/<h1 class="title">[\s\S]*?<\/h1>/, '<h1 class="title">標題</h1>'),
+    loneSub: ({ cover }) => cover.replace(/<p class="subtitle">[\s\S]*?<\/p>/, '<p class="subtitle">副標題</p>'),
+  };
+  const kinds = { covered: 'covered', coveredNoPointer: 'covered', coveredGradient: 'covered', faint: 'faint', faintAlpha: 'faint', faintOnBox: 'faint', smallimage: 'smallimage', lone: 'lone', loneSub: 'lone' };
+  const { result, parts } = checkFolder(cards, (root) => writeFileSync(join(root, 'small.png'), makePng(160, 90)));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /RESULT=PASS/);
+  for (const [name, kind] of Object.entries(kinds)) {
+    assert.match(parts[name], /\] OK/, name);
+    onlyReminder(parts[name], kind);
+  }
+});
+
+test('ordinary cards get none of the four reminders: behind-text blocks, see-through overlays, outlined or gradient text, allowed overlap, vector art', { skip }, () => {
+  const block = (style, extra = '') => addBody(`<div class="patch" ${extra} style="position:absolute;${style}"></div>`);
+  const cards = {
+    behind: ({ cover }) => block('inset:0;background:#FFF3E0;z-index:0')(addCss('.title, .subtitle { position: relative; z-index: 1; } .handle { z-index: 1; }')(cover)),
+    veil: ({ cover }) => block('inset:0;background:rgba(255,255,255,0.3);z-index:5')(cover),
+    fade: ({ cover }) => block('inset:0;background:linear-gradient(transparent,rgba(255,255,255,0.5));z-index:5;pointer-events:none')(cover),
+    allowed: ({ cover }) => block('left:0;right:0;bottom:180px;height:60px;background:#E27F2E;z-index:5', 'data-allow-overlap')(cover),
+    highlight: ({ cover }) => cover.replace('今天就能開始', '<span style="background:#FFE08A">今天就能開始</span>'),
+    shadow: ({ cover }) => addCss('.subtitle { color: #fff; text-shadow: 0 2px 6px #000; }')(cover),
+    stroke: ({ cover }) => addCss('.subtitle { color: #fff; -webkit-text-stroke: 2px #40444D; }')(cover),
+    cliptext: ({ cover }) => addCss('.subtitle { color: transparent; background: linear-gradient(90deg,#E27F2E,#40444D); -webkit-background-clip: text; background-clip: text; }')(cover),
+    pale: ({ cover }) => addCss('.subtitle { color: #9AA0A6; }')(cover),
+    darkbox: ({ cover }) => addCss('.subtitle { color: #fff; background: #40444D; }')(cover),
+    photoback: (s, root) => addCss(`.card { background: url('file://${join(root, 'shot.png')}') center/cover; } .subtitle { color: #9c9c9c; }`)(s.cover),
+    vector: ({ image }) => image.replace(/<img src="[^"]*">/, `<img src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="#456"/></svg>')}">`),
+    exactfit: (s, root) => s.image.replace(/<img src="[^"]*">/, `<img src="${join(root, 'mid.png')}">`),
+    words: ({ cover }) => cover.replace('今天就能開始', '標題怎麼下？內文怎麼寫？'),
+  };
+  const { result, parts } = checkFolder(cards, (root) => writeFileSync(join(root, 'mid.png'), makePng(640, 360)));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(Object.keys(parts).length, Object.keys(cards).length);
+  for (const [name, part] of Object.entries(parts)) onlyReminder(part, `none of them (${name})`);
 });
 
 test('an export never replaces a picture it did not make', { skip }, () => {

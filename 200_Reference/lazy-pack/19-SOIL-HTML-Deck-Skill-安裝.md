@@ -256,8 +256,8 @@ name: soil-html-deck
 description: "觸發：HTML 簡報、網頁簡報、HTML slides、互動簡報、Reveal.js、線上或直播簡報。輸出單一可攜 .html。"
 metadata:
   short-description: SOIL HTML interactive slide deck
-  version: "1.1.1"
-  last-updated: "2027-01-01"
+  version: "1.1.2"
+  last-updated: "2027-01-02"
 ---
 
 # SOIL HTML Deck
@@ -462,7 +462,10 @@ user's confirmation; save the result as a new file, never over the original.
 - `validate_interactive_spec.py --final` prints `SPEC VALID（含內容核對紀錄）`.
 - `verify_html.py --strict-offline --assets --final` prints `STATIC VALID`
   (or the deck is declared `online` and the report says so); WARN lines are
-  handled (layout runs, long titles, `innerHTML`-style writes).
+  handled (layout runs, long titles, `innerHTML`-style writes). The WARN
+  「還是範本預設色」 means `--accent` is still the starter's value: swap it when
+  the personal style file defines a colour (個人風格優先序); when the user
+  asked for the default this time, leave it and say so in the report.
 - Browser acceptance done, or the report says 「靜態檢查完成，操作驗收待補」.
 - A long deck, or one that will be presented live or published, is looked at
   once more by someone who did not watch it being made (a new conversation or
@@ -4561,6 +4564,8 @@ Reveal.js 的 .reveal .slides > section 也算投影片；沒有 data-slide 時�
 （和 authDomain 寫在同一個物件）的那把 Google API 金鑰本來就會公開，只提醒確認網域限制，其他的照樣報錯；登入權杖（JWT）與測試金鑰也只提醒。
 --final（交付時加）另擋 assets/starter/index.html 的示範內容還沒換掉：整個元素的文字和示範句一字不差才算
 （標題、選單、標籤這類短字要整組都還在才算），不看 script／style。
+主色 --accent 還是 assets/starter/index.html 的預設值時印 WARN（預設值每次從 starter 讀，不寫死在這裡）：個人風格檔有定義就
+照它換；使用者當次指定用預設色就不用理會。只看 --accent，不擋、不改結束代碼。
 --assets 比對每張內嵌圖都在圖片清單；AI 圖呼叫 ../image-generator/scripts/ai_image_record.py check。
 用 JavaScript addEventListener 綁定的點擊靜態看不到，仍要在瀏覽器用鍵盤實測。
 訊息裡引用的網頁與規格文字一律先過 messages.py：密碼、金鑰、個資、網址裡的權杖與 7 位以上的數字會遮掉，照訊息的頁碼去找。
@@ -5133,6 +5138,29 @@ def template_leftovers(html: str) -> list[str]:
     return [f"還留著 starter 的示範內容「{phrase}」：換成教材內容再交付。" for phrase in leftovers]
 
 
+STARTER_FILE = Path(__file__).resolve().parent.parent / "assets" / "starter" / "index.html"
+ACCENT = re.compile(r"(?<![\w-])--accent\s*:\s*([^;}]+)", re.I)
+
+
+def accent_values(html: str) -> list[str]:
+    """頁面給 --accent 的每個值（小寫、去空白、不重複）；HTML 與 CSS 註解裡的不算。"""
+    plain = re.sub(r"/\*.*?\*/", "", re.sub(r"<!--.*?-->", "", html, flags=re.S), flags=re.S)
+    found = ["".join(value.split()).lower() for value in ACCENT.findall(plain)]
+    return list(dict.fromkeys(value for value in found if value))
+
+
+def starter_color_warnings(html: str, starter: Path | None = None) -> list[str]:
+    """主色還是 starter 的預設值就提醒一行。starter 讀不到時沒得比，不說話。"""
+    try:
+        default = accent_values((starter or STARTER_FILE).read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError):
+        return []
+    same = [value for value in accent_values(html) if value in default]
+    if not same:
+        return []
+    return [f"主色 --accent 是 {'、'.join(same)}：還是範本預設色；個人風格檔有定義就照它換（使用者當次指定用預設色就不用理會）。"]
+
+
 def accessible_name(node: dict, labelled_controls: set, named_nodes: set) -> bool:
     attributes = node["attrs"]
     if attributes.get("aria-label", "").strip() or attributes.get("title", "").strip():
@@ -5370,6 +5398,7 @@ def main() -> int:
             manifest = deck_checks.load_yaml(args.assets) if args.assets else None
             redactor.include(manifest, "圖片紀錄")
             errors, warnings = inspect(html, spec, args.strict_offline, redactor)
+            warnings += starter_color_warnings(html)
             if args.final:
                 errors += template_leftovers(html)
             if args.assets:
@@ -5874,6 +5903,60 @@ class StarterTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SKILL / "scripts" / "verify_html.py"), "--html", str(STARTER),
                                  "--spec", str(TEMPLATE), "--strict-offline"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class StarterColorTests(unittest.TestCase):
+    """主色還是 starter 的預設值：只提醒，不擋、結束代碼不變。"""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="deck-accent-"))
+        self.addCleanup(__import__("shutil").rmtree, self.folder, ignore_errors=True)
+        (self.default,) = verify_html.accent_values(starter())
+
+    def cli(self, html: str, *more):
+        path = self.folder / "deck.html"
+        path.write_text(html, encoding="utf-8")
+        result = subprocess.run([sys.executable, str(SKILL / "scripts" / "verify_html.py"), "--html", str(path),
+                                 "--spec", str(TEMPLATE), "--strict-offline", *more], capture_output=True, text=True)
+        return result.returncode, [line for line in result.stdout.splitlines() if "還是範本預設色" in line], result.stdout
+
+    def swapped(self, html: str) -> str:
+        assert html.count(f"--accent:{self.default}") == 1, "starter 的主色寫法改了，測試要跟著改"
+        return html.replace(f"--accent:{self.default}", "--accent:#7a3b1d")
+
+    def test_default_accent_warns_and_exit_code_stays(self):
+        code, lines, out = self.cli(starter())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(lines), 1, out)
+        self.assertTrue(lines[0].startswith("WARN："), lines)
+        for words in (self.default, "個人風格檔有定義就照它換", "當次指定用預設色就不用理會"):
+            self.assertIn(words, lines[0])
+        self.assertIn("STATIC VALID", out)
+
+    def test_swapped_accent_is_quiet_with_the_same_exit_code(self):
+        code, lines, out = self.cli(self.swapped(starter()))
+        self.assertEqual((code, lines), (0, []), out)
+        self.assertNotIn("WARN", out)
+
+    def test_exit_code_of_a_failing_deck_is_the_same_either_way(self):
+        for html in (starter(), self.swapped(starter())):     # --final：示範文字還在，兩種都是 1
+            code, lines, out = self.cli(html, "--final")
+            self.assertEqual(code, 1, out)
+        self.assertEqual(lines, [])
+        code, lines, out = self.cli(replaced_starter(), "--final")
+        self.assertEqual((code, len(lines)), (0, 1), out)
+        self.assertEqual(self.cli(self.swapped(replaced_starter()), "--final")[:2], (0, []))
+
+    def test_comments_other_names_and_spelling(self):
+        warn = verify_html.starter_color_warnings
+        self.assertEqual(warn("<style>/* --accent:%s */</style><!-- --accent:%s -->" % (self.default, self.default)), [])
+        self.assertEqual(warn("<style>:root{--accent-2:%s;--my-accent:%s}</style>" % (self.default, self.default)), [])
+        self.assertEqual(len(warn("<style>:root{ --accent : %s }</style>" % self.default.upper())), 1)
+        self.assertEqual(warn("<p>沒有樣式</p>"), [])
+        self.assertEqual(warn(starter(), self.folder / "沒有這個檔.html"), [])
+
+    def test_inspect_itself_is_unchanged(self):
+        self.assertEqual(verify_html.inspect(starter(), spec(), strict_offline=True), ([], []))
 
 
 class StarterFeatureTests(unittest.TestCase):
