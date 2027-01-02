@@ -78,23 +78,31 @@
 安裝完成後測試：
 
 ```bash
-{{CODEX_HOME}}/python-tools/bin/voice-reply --dry-run "缺少性別測試"  # 預期 exit 2
+{{CODEX_HOME}}/python-tools/bin/voice-reply --dry-run "缺少性別測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female --dry-run "女聲路由測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender male --dry-run "男聲路由測試"
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
   {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female --dry-run --out /tmp/edge-fallback.mp3 "女聲 Edge 備援測試"
 VOICE_REPLY_ELEVENLABS_KEY_FILE=/tmp/missing-elevenlabs-key \
-  {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"  # 預期 stop=no-fallback reason=elevenlabs-key-missing、exit 1
-python3 "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py"  # 離線單元測試，不呼叫任何 TTS 服務
+  {{CODEX_HOME}}/python-tools/bin/voice-reply --voice-gender female --no-fallback --dry-run "只用 ElevenLabs 測試"
+python3 "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine edge --voice-gender male --dry-run "YunJhe 男聲測試"
 {{CODEX_HOME}}/python-tools/bin/edge-tts --list-voices
 {{CODEX_HOME}}/python-tools/bin/voice-reply --list-macos-voices
-{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
-{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"
+{{CODEX_HOME}}/python-tools/bin/voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine breeze --voice-gender female --dry-run "Breeze 公開女聲測試"
-{{CODEX_HOME}}/python-tools/bin/voice-reply --list-breeze-voices --voice-gender male  # 需要 Breeze key
+{{CODEX_HOME}}/python-tools/bin/voice-reply --list-breeze-voices --voice-gender male
 ```
+
+預期結果：
+
+- 第一行（沒給性別）：exit 2。
+- 帶 `--no-fallback` 的那一行：`stop=no-fallback reason=elevenlabs-key-missing`、exit 1。
+- `test_voice_reply.py`：離線單元測試，不呼叫任何 TTS 服務。
+- `--engine say` 的兩行：男聲 `mode=macos-neural voice=Chenghan`，女聲 `mode=macos-neural voice=Shufen`。
+- 最後一行 `--list-breeze-voices`：需要 Breeze key。
 
 真實播放測試：
 
@@ -230,10 +238,12 @@ Drama 3 是 Fish Audio 的語音模型，可以在台詞裡用括號寫表演指
 Drama 3 沒有預設聲音，男女聲都要自己聽過再選：
 
 ```bash
-{{CODEX_HOME}}/python-tools/bin/fish-voice voices --gender female --samples ~/Downloads/fish-samples   # 下載官方試聽檔，不需要 key、不花錢
+{{CODEX_HOME}}/python-tools/bin/fish-voice voices --gender female --samples ~/Downloads/fish-samples
 {{CODEX_HOME}}/python-tools/bin/fish-voice pick --gender female --name <聲音名稱的一部分>
 {{CODEX_HOME}}/python-tools/bin/voice-reply --engine drama3 --voice-gender female "[語氣溫柔，帶點笑意] Drama 3 女聲測試"
 ```
+
+第一行（`voices --samples`）下載官方試聽檔，不需要 key、不花錢。
 
 預設只列 Fish Audio 自己發布的聲音（使用者上傳的公開聲音常是真人的克隆）。選定的聲音存在 `{{CODEX_HOME}}/voice-reply/drama3_voices.json`，不要 commit。model 標頭寫錯時 Fish 不會報錯，而是改用付費的 `s3-pro` 並照它計費，所以不要自行改 `VOICE_REPLY_DRAMA3_MODEL`。
 
@@ -265,10 +275,12 @@ macOS、CPU、AMD 都跑不動（Mac 只有社群做的非官方版本，不在�
 在 GPU 主機上照順序做：
 
 ```bash
-drama3-local check   # 先檢查；不夠就停在這裡，不要下載權重（exit 3）
-drama3-local plan    # 印出適合這台的安裝與啟動指令，照著做
-drama3-local ping --url http://127.0.0.1:8091   # 確認回應的真的是 Drama 3
+drama3-local check
+drama3-local plan
+drama3-local ping --url http://127.0.0.1:8091
 ```
+
+`check` 先檢查，不夠就停在這裡、不要下載權重（exit 3）；`plan` 印出適合這台的安裝與啟動指令，照著做；`ping` 確認回應的真的是 Drama 3。
 
 GPU 主機沒有裝 voice-reply 也能檢查：`ssh <gpu-host> 'python3 - check' < {{SYNC_ROOT}}/skills/voice-reply/scripts/drama3_local.py`。
 

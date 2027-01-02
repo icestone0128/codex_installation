@@ -294,7 +294,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
   last-updated: "2027-01-02"
 ---
 
@@ -728,7 +728,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio (female 詩涵, male 承翰) where it is set up, then the Breeze Blue public voice (female 海島晨語, male 海島長街); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
@@ -1384,6 +1384,7 @@ tests/test_macwhisper_speakers.py
 tests/test_media_regressions.py
 tests/test_mishear_review.py
 tests/test_mix_audio.py
+tests/test_mix_edge_lossy.py
 tests/test_mix_pause_rise.py
 tests/test_outputs.py
 tests/test_prior_terms.py
@@ -1554,7 +1555,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.12.6"
+  version: "1.12.7"
   last-updated: "2027-01-02"
 ---
 
@@ -10770,6 +10771,9 @@ START_APART = 0.5          # 畫面與聲音的起點差超過這麼多秒，就
 QUIET_MIN, QUIET_EDGE = 0.3, 0.5     # 靜音至少這麼長才看；離聲音開頭或結尾這麼近的是片頭片尾，不算
 QUIET_LONG = 2.0                     # 到這麼長就不是掉一段聲音的樣子（整段沒有原聲的畫面、刻意消音），成片量測也從這裡起另外算
 EDGE_WINDOW, CUT_OFF_DB, EDGE_RATE = 0.02, -35.0, 8000   # 靜音前後各這麼長都比這個大聲：是被切掉，不是停頓
+# 有損編碼（AAC、MP3、Opus）在切點留下的殘響有多長；再往外多長算「原本維持的音量」；離那個音量多近算沒有淡出
+EDGE_SMEAR, EDGE_BEFORE, EDGE_HELD_DB = 0.03, 0.2, 6.0
+LOSSLESS_SOUND = ("flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd")   # 加上所有 pcm_*：這些格式的切點一個取樣都不差
 GAP_NOTE_SUFFIX, GAP_NOTE_FORMAT = ".sound-gaps.json", "sound-gaps/1"   # 成片旁：來源原聲的缺口（配樂蓋住之後成片量不到）
 GAP_KINDS = ("no-data", "digital-silence")   # 沒有聲音資料（缺封包）；資料在、內容被切成數位靜音
 
@@ -10991,9 +10995,26 @@ def build_sound(args, seconds: float, workspace: Path) -> tuple[Path, int]:
     return reach_target(mixed, args.target_lufs, 2, workspace)
 
 
-def edge_levels(video: Path, start: float, end: float) -> tuple[float, float] | None:
-    """一段靜音正前面與正後面各 EDGE_WINDOW 秒的音量（dBFS）。停頓是淡進淡出的；被切掉的聲音兩邊都是正常音量。"""
-    reach = EDGE_WINDOW + 0.01
+def lossy_sound(video: Path) -> bool:
+    """第一條聲音是不是有損編碼（不是 PCM、FLAC、ALAC 這類）。查不到就當成是：手機與錄影軟體的檔幾乎都是 AAC。"""
+    try:
+        done = subprocess.run(["ffprobe", "-loglevel", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name",
+                               "-of", "default=nw=1:nk=1", str(video)], text=True, capture_output=True, check=False)
+    except (subprocess.SubprocessError, OSError):
+        return True
+    codec = done.stdout.strip().splitlines()[0].strip().lower() if done.stdout.strip() else ""
+    return not (codec.startswith("pcm_") or codec in LOSSLESS_SOUND)
+
+
+def edge_levels(video: Path, start: float, end: float, lossy: bool = False) -> tuple[float, float] | None:
+    """一段靜音正前面與正後面各 EDGE_WINDOW 秒的音量（dBFS）。停頓是淡進淡出的；被切掉的聲音兩邊都是正常音量。
+
+    lossy（AAC、MP3、Opus）：編碼會把切點抹開，聲音和零之間留 10–30 毫秒、-45 到 -90 dBFS 的殘響，緊貼著洞的那一格
+    有一半是殘響，雜訊類的聲音量起來就低於門檻、被當成停頓。所以有損的聲音另外看：往外最多 EDGE_SMEAR 秒的那一格
+    比 CUT_OFF_DB 大聲，而且和它再往外 EDGE_BEFORE 秒維持的音量差不到 EDGE_HELD_DB，也算「這一邊是正常音量」
+    （沒有淡出，是直接掉下去）。淡出、噪音閘、尾音衰減在那裡都比先前小聲，照舊算停頓。
+    零的那一段不到 QUIET_MIN 的一半時回 None（只是小聲，不是洞）。和 check_render.py 的 edge_levels 同一組條件。"""
+    reach = EDGE_WINDOW + EDGE_SMEAR + EDGE_BEFORE + 0.01
     first = max(0.0, start - reach)
     done = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{first:.4f}", "-t", f"{end - first + reach:.4f}",
                            "-i", str(video), "-map", "0:a:0", "-ac", "1", "-ar", str(EDGE_RATE), "-f", "s16le", "-"],
@@ -11015,14 +11036,34 @@ def edge_levels(video: Path, start: float, end: float) -> tuple[float, float] | 
         return None
     a, b = max(runs, key=lambda run: run[1] - run[0])
     window = round(EDGE_WINDOW * EDGE_RATE)
+    if b - a + 1 < QUIET_MIN / 2 * EDGE_RATE:
+        return None
     before, after = pcm[max(0, a - window):a], pcm[b + 1:b + 1 + window]
     if len(before) < window // 2 or len(after) < window // 2:
         return None
 
     def level(samples) -> float:
+        if not len(samples):
+            return -120.0
         mean = sum(x * x for x in samples) / len(samples)
         return 10 * math.log10(mean / 32768.0 ** 2) if mean > 0 else -120.0
-    return level(before), level(after)
+    levels = [level(before), level(after)]
+    if lossy:
+        held = round(EDGE_BEFORE * EDGE_RATE)
+        for side in (0, 1):
+            if levels[side] > CUT_OFF_DB:
+                continue
+            for shift in range(window // 2, round(EDGE_SMEAR * EDGE_RATE) + 1, window // 2):
+                # 往外移 shift 的那一格，以及它再往外、說明聲音原本維持多大聲的那一段
+                near = pcm[max(0, a - shift - window):max(0, a - shift)] if side == 0 else pcm[b + 1 + shift:b + 1 + shift + window]
+                far = (pcm[max(0, a - shift - window - held):max(0, a - shift - window)] if side == 0
+                       else pcm[b + 1 + shift + window:b + 1 + shift + window + held])
+                if len(near) < window or len(far) < held // 2:
+                    break
+                if level(near) > CUT_OFF_DB and level(near) >= level(far) - EDGE_HELD_DB:
+                    levels[side] = level(near)
+                    break
+    return levels[0], levels[1]
 
 
 def cut_off_holes(video: Path) -> list[tuple[float, float]]:
@@ -11035,11 +11076,11 @@ def cut_off_holes(video: Path) -> list[tuple[float, float]]:
         return []
     starts = [float(x) for x in re.findall(r"silence_start:\s*(-?[\d.]+)", log)]
     ends = [float(x) for x in re.findall(r"silence_end:\s*(-?[\d.]+)", log)]
-    found = []
+    found, lossy = [], lossy_sound(video)
     for begins, stops in zip(starts, ends):
         if begins < QUIET_EDGE or stops > total - QUIET_EDGE or stops - begins >= QUIET_LONG:
             continue
-        edges = edge_levels(video, begins, stops)
+        edges = edge_levels(video, begins, stops, lossy=lossy)
         if edges and min(edges) > CUT_OFF_DB:
             found.append((begins, stops))
     return found
@@ -28755,6 +28796,106 @@ class ArgumentsThatCannotWork(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_AUDIO_PY_C9AEBF1176
+
+# video-processing-automation/tests/test_mix_edge_lossy.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_edge_lossy.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_edge_lossy.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_EDGE_LOSSY_PY_998270C214'
+"""來源是 AAC 的雜訊類聲音（氣音、環境聲、掌聲）被切成數位靜音時，混音前也要查得到。
+
+有損編碼會把切點抹開：聲音和零之間留 10–30 毫秒的殘響，緊貼著洞的 20 毫秒有一半是殘響，量起來比門檻小聲，
+洞就被當成停頓、不寫進缺口紀錄（成片量測 check_render.py 的同一個弱點在 2027-01-02 修過，這裡是同一組條件）。
+聲音全部用 ffmpeg lavfi 合成；不連外、不合成人聲。
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+
+import mix_audio  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+AAC = ("-c:a", "aac", "-b:a", "128k")
+NOISE = {"white": "anoisesrc=color=white:amplitude=0.3:d=8:seed={seed}", "pink": "anoisesrc=color=pink:amplitude=0.3:d=8:seed={seed}"}
+HOLES = ((3, 4.2), (5, 6), (2.5, 3.0), (3.3, 3.9))
+
+
+def fade(a, b, f):
+    return f"if(lt(t,{a - f}),1,if(lt(t,{a}),({a}-t)/{f},if(lt(t,{b}),0,if(lt(t,{b + f}),(t-{b})/{f},1))))"
+
+
+# 不是被切掉的停頓：都要留在「沒事」這一邊
+PAUSES = {
+    "淡出淡入各 0.3 秒": fade(3, 4, 0.3),
+    "淡出淡入各 0.1 秒": fade(3, 4, 0.1),
+    "尾音衰減後靜音": "if(lt(t,2.6),1,if(lt(t,3),exp(-(t-2.6)/0.02)*gt(exp(-(t-2.6)/0.02),0.0001),if(lt(t,4),0,min(1,(t-4)/0.15))))",
+    "噪音閘先壓到 -46 dB 再靜音": "if(lt(t,2.92),1,if(lt(t,3),0.005,if(lt(t,4),0,if(lt(t,4.08),0.005,1))))",
+    "只是很小聲（-50 dB），不是數位靜音": "if(between(t,3,4),0.003,1)",
+}
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "需要 ffmpeg")
+class LossyEdges(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def film(self, name, source, volume, codec=AAC):
+        out = self.dir / name
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=160x90:r=10:d=8",
+                        "-f", "lavfi", "-i", source, "-af", f"volume='{volume}':eval=frame",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", *codec, str(out)], check=True)
+        return out
+
+    def test_every_cut_in_aac_noise_is_found(self):
+        for colour, source in NOISE.items():
+            for seed, (a, b) in enumerate(HOLES, 1):
+                with self.subTest(colour=colour, hole=(a, b)):
+                    found = mix_audio.cut_off_holes(self.film(f"{colour}{seed}.mp4", source.format(seed=seed), f"if(between(t,{a},{b}),0,1)"))
+                    self.assertEqual(len(found), 1, found)
+                    self.assertAlmostEqual(found[0][0], a, delta=0.1)
+                    self.assertAlmostEqual(found[0][1], b, delta=0.1)
+
+    def test_the_smeared_edge_is_what_changed(self):
+        """緊貼著洞的 20 毫秒至少有一次量到門檻以下；有損讀法每一次都在門檻以上。PCM 兩種讀法相同。"""
+        low = 0
+        for seed in range(1, 7):
+            video = self.film(f"n{seed}.mp4", NOISE["white"].format(seed=seed), "if(between(t,3,4.2),0,1)")
+            plain = mix_audio.edge_levels(video, 3.0, 4.2)
+            lossy = mix_audio.edge_levels(video, 3.0, 4.2, lossy=True)
+            self.assertGreater(min(lossy), mix_audio.CUT_OFF_DB, (seed, plain, lossy))
+            low += min(plain) <= mix_audio.CUT_OFF_DB
+        self.assertGreater(low, 0, "六個 AAC 切點沒有一個在洞邊量到偏低：這個修正要處理的情況沒有出現")
+        pcm = self.film("pcm.mov", NOISE["white"].format(seed=1), "if(between(t,3,4.2),0,1)", codec=("-c:a", "pcm_s16le"))
+        self.assertEqual(mix_audio.edge_levels(pcm, 3.0, 4.2), mix_audio.edge_levels(pcm, 3.0, 4.2, lossy=True))
+        self.assertFalse(mix_audio.lossy_sound(pcm))
+        self.assertTrue(mix_audio.lossy_sound(video))
+
+    def test_pauses_that_fade_are_not_taken_for_cuts(self):
+        for name, volume in PAUSES.items():
+            for colour in ("white", "pink", "tone"):
+                source = NOISE[colour].format(seed=7) if colour in NOISE else "sine=f=300:d=8,volume=4"
+                with self.subTest(pause=name, sound=colour):
+                    video = self.film(f"p{abs(hash((name, colour))) % 10 ** 8}.mp4", source, volume)
+                    self.assertEqual(mix_audio.cut_off_holes(video), [])
+
+    def test_a_quiet_passage_is_not_a_hole(self):
+        video = self.film("quiet.mp4", NOISE["white"].format(seed=3), "if(between(t,3,4),0.003,1)")
+        self.assertIsNone(mix_audio.edge_levels(video, 3.0, 4.0, lossy=True))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MIX_EDGE_LOSSY_PY_998270C214
 
 # video-processing-automation/tests/test_mix_pause_rise.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_mix_pause_rise.py")"

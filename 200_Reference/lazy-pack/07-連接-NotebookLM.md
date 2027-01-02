@@ -216,8 +216,10 @@ done
 
 ```bash
 python3 <路徑>/check_notebooklm.py --project .
-python3 <路徑>/check_notebooklm.py --project . --json   # 給程式讀
+python3 <路徑>/check_notebooklm.py --project . --json
 ```
+
+第二行加 `--json`，輸出給程式讀。
 
 `--home <資料夾>`（或環境變數 `NOTEBOOKLM_CHECK_HOME`）可改看另一個家目錄，測試用。三個 Agent 都用同一支程式與同樣的指令。這台電腦的主版本在 `{{SETUP_REPO}}/200_Reference/scripts/notebooklm/check_notebooklm.py`，測試在同資料夾的 `tests/`。
 

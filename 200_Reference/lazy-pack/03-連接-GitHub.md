@@ -76,10 +76,12 @@ git -c core.quotepath=false status --short
 另外，commit 或 push 前固定做三項檢查（全域規則〈commit 與 push 的現行處理〉有完整版）：
 
 ```bash
-gh repo view "{{GITHUB_USER}}/{{REPO_NAME}}" --json nameWithOwner,visibility -q '.nameWithOwner+" "+.visibility'   # 指名 repo，確認擁有者與公開／私人
-git diff --cached --name-status                                                     # 只 add 指定檔案，不用 git add -A／git add .
-git diff --cached --name-only -z | xargs -0 -I{} find {} -maxdepth 0 -type f -size +50M   # 有輸出就停，大檔不進 GitHub
+gh repo view "{{GITHUB_USER}}/{{REPO_NAME}}" --json nameWithOwner,visibility -q '.nameWithOwner+" "+.visibility'
+git diff --cached --name-status
+git diff --cached --name-only -z | xargs -0 -I{} find {} -maxdepth 0 -type f -size +50M
 ```
+
+三行依序是：指名 repo，確認擁有者與公開／私人；看暫存區的檔案清單（只 add 指定檔案，不用 `git add -A`／`git add .`）；找超過 50 MB 的檔，有輸出就停，大檔不進 GitHub。
 
 ## 清除 Git 歷史中不想公開的字樣（選用）
 
@@ -139,8 +141,10 @@ git rev-parse --show-toplevel
 ```bash
 git init
 git branch -M main
-git rev-parse --show-toplevel   # 再核對一次，要和 pwd -P 相同
+git rev-parse --show-toplevel
 ```
+
+最後一行是再核對一次：印出的路徑要和 `pwd -P` 相同。
 
 接著要安裝 Item 10 的 commit 前機密掃描時，專案必須是自己那個 repo 的最上層資料夾；放在別的 repo 裡面時，安裝指令會拒絕並說明原因。Item 10 的 `repo_preflight.py scope` 可以先做同一個檢查。
 
@@ -156,10 +160,10 @@ gh repo create "{{GITHUB_USER}}/{{REPO_NAME}}" --private --source=. --remote=ori
 gh repo create "{{GITHUB_USER}}/{{REPO_NAME}}" --public --source=. --remote=origin
 ```
 
-以上指令只建立 repo，不會上傳。還沒有任何提交時，先提交一次，只加入確認過的檔案：
+以上指令只建立 repo，不會上傳。還沒有任何提交時，先提交一次，只加入確認過的檔案（第一行的檔名換成這次真的要提交的檔案）：
 
 ```bash
-git add -- README.md .gitignore   # 換成這次真的要提交的檔案
+git add -- README.md .gitignore
 git diff --cached --name-status
 git commit -m "Initial commit"
 ```

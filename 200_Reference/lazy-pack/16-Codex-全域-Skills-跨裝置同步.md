@@ -310,11 +310,11 @@ Claude 與 Codex 另外各註冊一個工具呼叫前的 hook（`PreToolUse`）�
 驗證：
 
 ```bash
-codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- sudo ls   # 應為 forbidden
-codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- git status # 應未命中或 allow
+codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- sudo ls
+codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- git status
 ```
 
-上面兩行是 Codex 的檢查。Claude Code 要在拋棄式目錄實際執行，被擋會回 permission denied。
+上面兩行是 Codex 的檢查：第一行（`sudo ls`）應為 forbidden，第二行（`git status`）應未命中或 allow。Claude Code 要在拋棄式目錄實際執行，被擋會回 permission denied。
 
 > [!IMPORTANT]
 > **一般的遞迴刪除（`rm -rf <某個資料夾>`）刻意不整類擋。** Agent 清自己建的暫存與建置資料夾是日常，整類擋下來會一直誤擋；

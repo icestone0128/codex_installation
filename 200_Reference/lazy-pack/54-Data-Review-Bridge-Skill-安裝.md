@@ -96,14 +96,16 @@ Apple Silicon（48GB 以上）改在本機跑假資料，不花單元：
 
 ```bash
 S="{{SYNC_ROOT}}/skills/data-review-bridge/scripts/review_bridge_setup.py"
-python3 "$S" server download          # 先列出檔名、來源、大小；使用者同意後加 --yes
-python3 "$S" server start             # 預期最後一行 RESULT server=ok
+python3 "$S" server download
+python3 "$S" server start
 python3 "$S" local make_fake_data
 python3 "$S" bridge pack --inbox private/inbox/fake --criteria criteria/examples/text_personal_data.json --criteria criteria/examples/image_publish_check.json --criteria criteria/examples/video_publish_check.json --criteria criteria/examples/audio_personal_data.json
 python3 "$S" review <run_id>
 python3 "$S" local score_fake <run_id>
 python3 "$S" server stop
 ```
+
+`server download` 先列出檔名、來源、大小，使用者同意後加 `--yes` 再跑一次；`server start` 預期最後一行是 `RESULT server=ok`。
 
 ## 三 Agent adapter
 

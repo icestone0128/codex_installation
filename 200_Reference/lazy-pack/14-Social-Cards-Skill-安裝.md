@@ -27,9 +27,11 @@ done
 3. 裝執行環境（Node.js 22 以上）：Playwright 套件裝到本機資料區 `$AGENT_DATA_HOME/social-cards`（沒設時是 `~/.local/share/agent-tools/social-cards`），不放進技能資料夾，也不放 Google Drive。
 
 ```bash
-node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs"           # 從 npm 裝最新版 playwright 套件（約 15MB），不下載瀏覽器
-node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs" --dry-run # 只看會做什麼
+node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs"
+node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs" --dry-run
 ```
+
+第一行從 npm 裝最新版 playwright 套件（約 15MB），不下載瀏覽器；第二行加 `--dry-run`，只看會做什麼、不安裝。
 
 截圖用的瀏覽器依序找：`SOCIAL_CARDS_BROWSER` 指定的路徑、Playwright 共用快取裡版本相符的 Chromium、這台已安裝的 Chrome／Edge／Chromium；都沒有才停下說明，不會自動下載。
 

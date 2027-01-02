@@ -95,11 +95,13 @@ runtime 預設位置：`$AGENT_DATA_HOME/media-asset-kit`（沒設時 macOS／Li
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
 python3 "$K" detect
-python3 "$K" install sfx separator blender breezyvoice ming     # 小的先裝，ming 只限 Apple Silicon
-python3 "$K" install qwenimage                                   # 每個大元件先不加 --yes：只列下載量與授權
-python3 "$K" install qwenimage --yes                             # 使用者同意後才加
+python3 "$K" install sfx separator blender breezyvoice ming
+python3 "$K" install qwenimage
+python3 "$K" install qwenimage --yes
 python3 "$K" status
 ```
+
+三行 `install`：小的先裝（`ming` 只限 Apple Silicon）；每個大元件先不加 `--yes`，只列下載量與授權；使用者同意後才加 `--yes` 再跑一次。
 
 `status` 之前可以照需要再裝其餘元件：breezetts、music3、yue2、acestep、qwenedit、upscale、h3local → h3motion、h3facerefine、vcswap、loratrain。
 
@@ -349,7 +351,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
   last-updated: "2027-01-02"
 ---
 
@@ -783,7 +785,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `voice-male-route` | Male narration route (`voice-reply --use narration --voice-gender male`; engine order in `knowledge/聲音生成路由.md`; it stops instead of ending in `say`). |
 | `voice-offline` | Sensitive/private narration forced to local Apple voices (`voice-reply --engine say` with the narrator's `--voice-gender`, `female` or `male`). |
 | `voice-ming` | Ming 3.0 TTS, the first narration and clone engine through `voice-reply`, only where `engines.json` switches it on with a runner command and consented reference voices (off on the 8 GB MacBook Air); assess the GPU host, whether the runner stays on this machine (a Colab runner uploads the text), and a listening check. |
-| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio (female 詩涵, male 承翰) where it is set up, then the Breeze Blue public voice (female 海島晨語, male 海島長街); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
+| `voice-breeze-blue` | Cloud step of the narration route through `voice-reply --use narration` (the id keeps its old name so existing evaluations stay valid): Fish Audio where it is set up, then the Breeze Blue public voice (one female and one male voice each; which voices is written only in `knowledge/聲音生成路由.md`, not here); write which one spoke. Assess key, Fish's free model being meant for testing and development, Breeze's hand-claimed daily credits, cloud text upload, and same-gender voice clashes in multi-character work. |
 | `voice-elevenlabs-anna` | ElevenLabs in the narration route (the id keeps its old name so existing evaluations stay valid): `voice-reply` stops with exit 3 and the user picks the website (library voice), the API Default voice or skip; assess plan, quota/credits, cloud text upload, and batch size. |
 | `voice-edge-hsiaochen` | Edge-TTS `zh-TW-HsiaoChenNeural`, female reply default and narration fallback. |
 | `voice-edge-yunjhe` | Edge-TTS `zh-TW-YunJheNeural`, male reply default and narration fallback. |
