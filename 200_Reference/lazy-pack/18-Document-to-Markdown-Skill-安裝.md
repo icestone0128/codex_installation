@@ -423,7 +423,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或資料夾轉成 Markdown，或校對長文件、書稿、出勘誤清單、複查新版時使用；含本機 OCR。"
 metadata:
-  version: "1.11.4"
+  version: "1.11.5"
   last-updated: "2026-12-30"
 ---
 
@@ -855,6 +855,7 @@ Replace with real content based on the section text below each heading, e.g.:
 **Annotation rules:**
 - 摘要：2–4 句話，涵蓋本節核心論點（繁體中文）
 - 關鍵字：4–8 個詞，逗號分隔
+- 摘要與關鍵字是自己寫的：中文和英文字、數字之間留一個半形空白（「第 3 章談 Habit Loop」），全形標點旁邊不留；轉出來的正文照來源，不替它補空白，勘誤清單也不把來源沒留空白列成錯
 - Do NOT change any other content — only replace the placeholder lines inside the callout,
   and keep every line of the callout starting with `>`. The converter stamped the
   body (`body_sha256`, `body_lines` in the frontmatter); `validate_kb.py` and

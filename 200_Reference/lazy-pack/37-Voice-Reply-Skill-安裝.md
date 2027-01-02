@@ -467,7 +467,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.9.5"
+  version: "0.9.6"
   last-updated: "2027-01-02"
 ---
 
@@ -840,6 +840,11 @@ Speaking with a consented cloned voice uses `--breeze-profile` (order in `knowle
    - Keep it concise, usually 50-250 Chinese characters for interactive reply.
    - Use natural Traditional Chinese.
    - Speak conclusions and next steps; leave long detail in text.
+   - The spoken script goes to the engine as written: do not add spaces between
+     Chinese and Latin letters or digits for looks (a space can change the reading).
+     Text the person reads alongside the audio (the long detail, a caption, the
+     reply itself) keeps one half-width space there (「打開 Claude Code 的設定」), none
+     next to full-width punctuation.
    - Write numbers the way they are said, in Chinese characters (五十頁, 百分之三十,
      零點八一秒), so no engine has to guess how to read a date, decimal or ratio. This
      is only for the text sent to the engine; the written reply keeps its digits.

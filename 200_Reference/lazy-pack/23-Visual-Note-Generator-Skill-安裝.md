@@ -191,6 +191,7 @@ Create one finished raster visual note from one hand-drawn source. Keep the work
 ## 個人風格優先序
 
 - 本技能不套個人風格（`core-rules.md`〈個人風格優先序〉的例外）：圖解筆記照原稿與本技能自己的 style profile。
+- 圖上的字忠於原稿：原稿怎麼寫就怎麼畫，不為了中英文之間的空白去改。只有原稿沒有、由你補上的標題或說明，中文和英文、數字之間才留一個半形空白。
 
 ## File Responsibilities
 

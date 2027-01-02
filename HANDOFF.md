@@ -2,9 +2,9 @@
 
 ## Current state
 
-快照（2027-01-02 11:45 收掉複驗前的項目後更新）。這裡只寫下一次開工要知道的現況，每項一行；專案固定邊界在 `AGENTS.md`，待辦、不做的與只有本人能做的在 `100_Todo/backlog.md`，各次經過在 Obsidian 駕駛艙 `專案庫/codex_installation/專案工作流程.md`。
+快照（2027-01-02 13:00 中英空白與四個已知問題做完後更新）。這裡只寫下一次開工要知道的現況，每項一行；專案固定邊界在 `AGENTS.md`，待辦、不做的與只有本人能做的在 `100_Todo/backlog.md`，各次經過在 Obsidian 駕駛艙 `專案庫/codex_installation/專案工作流程.md`。
 
-- **Repo 與 LazyPack**：main，GitHub Public。2027-01-02 11:45 內嵌與主版本逐檔相同、版本寫死 0、Obsidian 懶人包鏡像一致（發布規則見 `AGENTS.md`）。
+- **Repo 與 LazyPack**：main，GitHub Public。2027-01-02 13:00 內嵌與主版本逐檔相同、版本寫死 0、Obsidian 懶人包鏡像一致（發布規則見 `AGENTS.md`）。
 - **上游核對**：各群組最近一輪都做完並推送（紀錄在 `codex_symlink/knowledge/upstream-sources.md`）；程式判斷不了、要人看的在 `100_Todo/backlog.md`〈已知限制〉。`math-classroom-kit` 上游回 404，本機副本與 straight-a 的雲端共用副本可能是僅存的，不要刪（`knowledge/REPOS.md`）。
 - **排程**（都在 Claude）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六技能自我檢查、週日每週更新接 vendor／extra，加每日日記 `daily-diary`；自動執行範圍照 `upstream-refresh/references/auto-execute.md`，執行紀錄在 `~/.local/share/agent-tools/schedule-runs/`。
 - **模型**：選型照 `core-rules.md`〈跨環境與腳本執行一致性規範〉；換模型用 `cross-device-sync/scripts/switch-agent-model.py`（見 Next action）。
@@ -21,7 +21,8 @@
 ## Next action
 
 - **決定紀錄在駕駛艙，這裡不逐條寫**：各輪「已自動決定」與 Arry 的決定在 Obsidian `專案庫/codex_installation/決策紀錄.md`（依日期分節，2026-12-12 至 2027-01-02 共 15 節）；都是做完的取捨、不是待辦，要改請說，沒說就下一輪不重問。要改某個決定或碰到相關技能時才讀。最近一輪新增：2027-01-02 Arry 兩次「全部照建議」與各組的實作取捨。
-- **接著要做**：① **Arry 本人**在終端機執行 Kie 套用包（Agent 不能代跑，隱私外掛擋 Agent 改那兩支腳本）：`python3 100_Todo/archive/技能自我檢查/20270102/kie-待套用-2/apply.py`（先核對再換 6 個檔、會備份、不連網不扣點）。② 套用後 Agent 做：跑 `media-asset-kit` 全部測試（副本是 880 項 0 失敗）、重嵌第 53 項並同步鏡像、提交。③ 之後才派沒參與的 Agent 獨立複驗 01-02 三批（`8685cf3`、`aecee4c`、11:45 這一筆；Arry 01-02 11:07 指示全部收掉才做）：只給改過的檔名與備份位置 `codex_symlink/backups/`（`x12-*`、`sat-*`、`p5*`，保留到 01-09；過期改用 git 紀錄對照）。完成＝每條都有那一次跑出來的「已處理」或新問題。④ 看五個排程的執行紀錄（到 01-08）；每日日記 01-03 05:40 第一次用改過的提示詞，看有沒有 `finish`（未驗）。細項：`100_Todo/backlog.md`〈複驗前要先收掉的〉。
+- **接著要做**：① **Arry 本人**在終端機執行 Kie 套用包（Agent 不能代跑，隱私外掛擋 Agent 改那兩支腳本）：`python3 100_Todo/archive/技能自我檢查/20270102/kie-待套用-2/apply.py`（先核對再換 6 個檔、會備份、不連網不扣點）。② 套用後 Agent 做：跑 `media-asset-kit` 全部測試（副本是 880 項 0 失敗）、重嵌第 53 項並同步鏡像、提交。③ 獨立審核 01-02 四批（`8685cf3`、`aecee4c`、`0894973`、13:00 這一筆）：Arry 01-02 12:13 指示不等 Kie、直接跑，13:00 已派出；結果回來後逐條處理，Kie 套用後那 6 個檔另外補審：只給改過的檔名與備份位置 `codex_symlink/backups/`（`x12-*`、`sat-*`、`p5*`，保留到 01-09；過期改用 git 紀錄對照）。完成＝每條都有那一次跑出來的「已處理」或新問題。④ 看五個排程的執行紀錄（到 01-08）；每日日記 01-03 05:40 第一次用改過的提示詞，看有沒有 `finish`（未驗）。細項：`100_Todo/backlog.md`〈複驗前要先收掉的〉。
+- **01-02 13:00 這一筆做了什麼**（決定在 `決策紀錄.md`〈2027-01-02〉）：中文字和英文字、數字之間留一個半形空白，主版本在 `core-rules.md`〈對話與輸出語言〉，50 個技能各加一句、18 個加只提醒的檢查（影片畫面字在成片前由 `spacing_check.py` 列出）；四個已知問題修掉（教練檢查誤算、報告頁指標、動畫片無字幕版、HDR 轉出偏暗）。沒驗的：新檢查沒拿真實稿件與成片專案跑，誤報率未知；無字幕版副本沒有實際算圖；真的手機 HLG／Dolby Vision 檔沒有樣本。
 - **01-02 11:45 這一筆做了什麼**（決定在駕駛艙 `決策紀錄.md`〈2027-01-02〉）：`core-rules.md` 補回五條文字；新專案初始化加選填的安全考量文件；問題釐清教練收掉七處說明矛盾，五題盲測全過；混音前的缺口偵測補上有損編碼；安裝包 25 處行尾註解搬到區塊外並加回歸測試；公用音色不寫死；寫作風格檔的指標補齊；修正總表「部分」14 列逐列收掉（`100_Todo/archive/上游深度核對/20261229-course/部分各列收尾-20270102.md`，不進 git）；臺語教材工具整支安裝器在全新位置重跑通過。沒驗的：臺語套件取自本機快取、沒有真的重新下載；混音那一處只用合成聲音試；問題釐清教練兩份盲測規格書換色後沒跑對比、沒開瀏覽器看；HDR 轉出偏暗偏淡原因不明（樣本是合成的）。
 - **01-02 09:55 這一批做了什麼**（修正總表留下的 12 題與週六自我檢查的修 1～9；決定與取捨在駕駛艙 `決策紀錄.md`〈2027-01-02〉）：防護三項加嚴已套用（`GUARDRAILS_RESULT=ok`）、近景額頭、預設色提醒、推送前檢查查個人資料、瀏覽器風險字、圖卡四種提醒、頁碼補零、數字念法、教練回覆檢查、臺語教材工具的聽寫讀檔。當場跑的：17 個技能 6,048 項、專案 127 項、臺語工具 55 項，0 失敗。沒驗的：
   - AntiGravity 寫檔工具的名稱，以及經啟動器的去識別化讀檔防護在真的 AntiGravity 裡擋不擋（只驗到啟動器這一端）。第一步：在 AntiGravity 開一個對話，請它改一個測試檔、讀一個去識別化對照檔名的假檔，看 hook 紀錄。
@@ -43,6 +44,7 @@
 
 ## Last verified
 
+- 2027-01-02 13:00，Claude Code（claude-fable-5-2），device=Mac-mini：43 個技能測試 10,030 項（略過 27）、`social-cards` 58 項、`ai-level-check` 評測、`hyperframes` 本機改編 10 項、專案測試 132 項，0 失敗；69 項安裝包內嵌逐檔相同、12 個 knowledge 內嵌不用改、版本寫死 0；Obsidian 懶人包鏡像 `diff -qr` 無差異。`media-asset-kit` 沒有重跑（等 Kie 套用）。沒驗的：見 Next action。
 - 2027-01-02 11:45，Claude Code（claude-fable-5-2），device=Mac-mini：這一筆改過的 5 個技能測試 1,495 項（`video-processing-automation` 975、`reply-drafter` 120、`rightproblem-coach` 62、`project-init-sync` 66、`upstream-refresh` 272）、專案測試 132 項，0 失敗；69 項安裝包內嵌逐檔相同、12 個 knowledge 內嵌不用改、版本寫死 0；Obsidian 懶人包鏡像與助手鏡像 `diff -qr` 無差異。沒重跑的：其餘 12 個技能（照 09:55 那一筆）、防護檢查。沒驗的：見 Next action。
 - 2027-01-02 11:10，Claude Code（claude-fable-5-2），device=Mac-mini：補跑 `playwright` 全部測試 43 項、`social-cards` 全部測試 55 項（含截圖整合），0 失敗；Kie 影片重新編號的重現仍會送第二次（本機假伺服器，沒連網、沒扣點）。其餘沒有重跑，照下一筆。
 - 2027-01-02 09:55，Claude Code（claude-fable-5-2），device=Mac-mini：17 個技能測試 6,048 項、專案測試 127 項、臺語工具 55 項，0 失敗；69 項安裝包內嵌逐檔相同、12 個 knowledge 內嵌不用改、版本寫死 0；Obsidian 懶人包鏡像與助手鏡像 `diff -qr` 無差異；`GUARDRAILS_RESULT=ok`、`GUARD_REG` 三家 ok。沒驗的：見 Next action「這一批做了什麼」。

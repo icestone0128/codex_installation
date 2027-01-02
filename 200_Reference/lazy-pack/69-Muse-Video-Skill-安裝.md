@@ -1342,7 +1342,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.6.3"
+  version: "0.6.4"
   last-updated: "2027-01-02"
 ---
 
@@ -1422,6 +1422,7 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 - **影格鏡要寫明沒有人說話**（`nobody speaks, no spoken dialogue`），否則常自己冒出含糊人聲；每鏡都加 `no new people appear, no extra text, no cuts`；角色中途入鏡時改寫成 `no people other than @角色`。
 - **首幀只畫動作開始前的單一姿勢**：寫兩個時間點的動作會生成上下或左右分割的拼貼圖。
 - **畫面上要清楚的中文字，不交給 Flow 畫**：黑板寫明「上面沒有字」，字用字幕或後製字卡；提示詞加 `no text, no watermark`。
+- **字幕與字卡的中英文間距**：`dialogue`、`caption` 與後製字卡裡，中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 集」；`prompt` 裡照念的那一句同步改），全形標點旁不留；使用者指定的原句照原樣。`flow_stage.py plan` 會列出漏掉的（只提醒）。
 - **`collect` 不會檢查念得對不對**，也看不出手指、臉或糊掉的動作：它只量檔案、長度、音軌數與畫面跳動；沒音軌的鏡預設也會收（應有聲的鏡加 `--expect-audio`）。
 - **點數以設定面板為準，不要等確認框**：實測圖片 0 點、Omni 1.2 Flash 720p 每秒 3 點（4 秒 12 點）；確認框不一定出現，按下「開始生成」就扣。每日額度與價格隨時會改，每次送出前讀面板上的數字。
 - **提示詞裡的 `@角色`、`@Voice` 只是文字**：素材與聲音要從「+ 新增素材」掛（聲音綁在角色上就會一起帶入）；切換素材／影格模式時素材會被自動帶來帶去，每次切完逐格確認。
@@ -2405,6 +2406,32 @@ def screen_text(shot: dict) -> str:
     if line and caption:
         raise AssembleError("dialogue（有人念）和 caption（只上字幕）只能寫一個")
     return line or caption
+
+
+UNSPACED = re.compile(r"(?=[\u3400-\u4dbf\u4e00-\u9fff][A-Za-z0-9]|[A-Za-z0-9][\u3400-\u4dbf\u4e00-\u9fff])")
+
+
+def unspaced(text: str) -> list[str]:
+    """Where a subtitle line has Chinese touching a Latin letter or a digit with no half-width space (either order):
+    short pieces of the line, one per place (places right beside each other count once)."""
+    out, last = [], -99
+    for m in UNSPACED.finditer(text or ""):
+        if m.start() - last > 10:
+            out.append(text[max(0, m.start() - 5):m.start() + 7].strip())
+        last = m.start()
+    return out
+
+
+def spacing_note(shot: dict) -> str | None:
+    """The reminder for one shot's subtitle (dialogue or caption), or None. Only a reminder: nothing is rewritten."""
+    try:
+        found = unspaced(screen_text(shot))
+    except AssembleError:
+        return None
+    if not found:
+        return None
+    return ("字幕裡中文和英文、數字之間沒有半形空白：" + "、".join(f"「{piece}」" for piece in found[:3]) + ("…" if len(found) > 3 else "")
+            + "；補上（台詞同時寫在 prompt 裡的那一句一起改），使用者指定的原句照原樣")
 
 
 def kept_window(shot: dict, sid: str, raw: Path) -> tuple[float, float, float | None, float]:
@@ -4905,6 +4932,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 warns.append(tag + "台詞沒有一字不差寫進 prompt")
             if "@voice" not in low and "@語音" not in prompt:
                 warns.append(tag + "講話鏡的 prompt 沒寫 @Voice；記得從「+ 新增素材」掛聲音，沒掛每一鏡的聲音都不一樣")
+        note = AF.spacing_note(shot)
+        if note:
+            warns.append(tag + note)
         limit = char_limit(secs, args.max_chars)
         n = spoken_chars(said)
         if n > limit:
@@ -8122,6 +8152,39 @@ class CollectTests(unittest.TestCase):
         self.assertIn("found=1", out)
 
 
+class SpacingTests(unittest.TestCase):
+    """字幕（dialogue 或 caption）裡中文貼著英文或數字：plan 只提醒，不改分鏡。"""
+    setUp, tearDown, write = PlanTests.setUp, PlanTests.tearDown, PlanTests.write
+
+    def plan(self, **kw):
+        shot = {"shot_id": "S01", "video_mode": "ingredients", "prompt": "a desk by a window, nobody speaks", **kw}
+        if shot.get("dialogue"):
+            shot["prompt"] = f"@teacher says {shot['dialogue']} with @Voice"
+        path = self.write({"shots": [shot]})
+        before = path.read_text(encoding="utf-8")
+        code, out, _ = call("plan", str(path))
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
+        return code, [line for line in out.splitlines() if "半形空白" in line]
+
+    def test_all_four_directions_in_a_line_or_a_caption(self):
+        for text in ("打開Claude", "Claude的設定", "第3", "3章"):
+            for key in ("dialogue", "caption"):
+                with self.subTest(text=text, key=key):
+                    code, found = self.plan(**{key: text + "好"})
+                    self.assertEqual((code, len(found)), (0, 1), found)
+        self.assertIn("「打開Claude」、「e Code的設定」", self.plan(caption="打開Claude Code的設定")[1][0])
+
+    def test_well_spaced_lines_and_prompts_stay_quiet(self):
+        for text in ("打開 Claude Code 的設定", "第 3 章", "4K 與 MP4", "大家好", "Hello there"):
+            with self.subTest(text=text):
+                self.assertEqual(self.plan(caption=text), (0, []))
+        self.assertEqual(self.plan(prompt="主角mia走進room，nobody speaks"), (0, []))       # 提示詞不是給觀眾看的字
+
+    def test_the_helper_counts_neighbouring_places_once(self):
+        self.assertEqual(assemble_flow.unspaced("第3章"), ["第3章"])
+        self.assertEqual(assemble_flow.unspaced("第 3 章"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_TEST_FLOW_STAGE_PY_1EFC5E1523
@@ -8368,7 +8431,7 @@ name: muse-video
 description: "觸發：用 Muse 做片、muse.ai、Muse Video 2 生片、Meta Muse 生首幀與影片後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Muse（muse.ai），用 Muse Image 2 與 Muse Video 2 一鏡一鏡生成，再用 ffmpeg 組成短片"
-  version: "0.4.2"
+  version: "0.4.3"
   last-updated: "2026-12-30"
 ---
 
@@ -8388,7 +8451,7 @@ metadata:
 ## 什麼時候不要用
 
 - 要固定的中文角色聲音而且要對嘴：先考慮 `google-flow-video`（有可試聽的聲音清單）。Muse 的中文對白 2026-12-23 只試過一句（女聲、13 字、念對、嘴型對得上），長句與多人還沒試，也不能指定固定聲音。
-- 畫面上要有一字不差的中文字：用字幕或後製字卡，不交給影片模型寫。
+- 畫面上要有一字不差的中文字：用字幕或後製字卡，不交給影片模型寫。 字幕（`dialogue`、`caption`）與字卡裡，中文和英文、數字之間留一個半形空白（「第 3 集」），使用者指定的原句照原樣；`muse_stage.py plan` 會列出漏掉的（只提醒）。
 - 動態圖文、程式動畫：`video-creation-automation`、`code-animation-video`。已經拍好的影片要剪：`video-processing-automation`。本機或 Colab 生片：`local-ai-short-film`。
 - 用官方 API（`dev.meta.ai`）生片：那是另外付費、要金鑰的路線，本技能不包含；要用先問使用者。
 - 使用者未滿 18 歲、不願意把提示詞與素材上傳給 Meta，或片中真人沒有本人同意。
@@ -9142,6 +9205,9 @@ def check_shot(shot: dict, sid: str, earlier: set[str], base: Path, aspect: str,
         warns.append(f"旁白 {said:.1f} 秒，這一鏡只留 {keep:g} 秒；先{longer}或縮短旁白，再生影片")
     elif not said and n > limit:
         warns.append(f"台詞 {n} 字，{keep:g} 秒大約只念得完 {limit} 字；縮短或加長")
+    note = getattr(AF, "spacing_note", lambda _shot: None)(shot)      # an older google-flow-video beside this skill has none
+    if note:
+        warns.append(note)
     if shown and subtitle_lines(shown, aspect) > SUBTITLE_LINES:
         warns.append(f"字幕 {spoken_chars(shown)} 字，{aspect} 會超過兩行；" + (
             "組片加 --no-subs，成片再依聲音上字幕" if line else "caption 沒有聲音可以對，請縮短或拆鏡"))
@@ -9847,6 +9913,25 @@ class MessageTests(Base):
         code, out, _ = call("ask-tools")
         self.assertEqual(code, 0)
         self.assertIn("不要生成", out)
+
+
+class SpacingTests(Base):
+    """字幕（dialogue 或 caption）裡中文貼著英文或數字：plan 只提醒。"""
+
+    def found(self, **kw):
+        code, out, _ = call("plan", self.spec(self.shot(**kw)))
+        return code, [line for line in out.splitlines() if "半形空白" in line]
+
+    def test_all_four_directions(self):
+        for text in ("打開Claude", "Claude的設定", "第3", "3章"):
+            with self.subTest(text=text):
+                code, lines = self.found(caption=text + "好")
+                self.assertEqual((code, len(lines)), (0, 1), lines)
+
+    def test_well_spaced_captions_stay_quiet(self):
+        for text in ("打開 Claude Code 的設定", "第 3 章", "4K 與 MP4", "大家好"):
+            with self.subTest(text=text):
+                self.assertEqual(self.found(caption=text), (0, []))
 
 
 if __name__ == "__main__":

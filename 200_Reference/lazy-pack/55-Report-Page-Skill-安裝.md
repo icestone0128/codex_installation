@@ -207,7 +207,7 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.11"
+  version: "0.3.12"
   last-updated: "2027-01-02"
 ---
 
@@ -221,6 +221,8 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 頁面上自己寫的文字先套使用者的寫作風格檔（全域規則〈個人風格優先序〉指到的那一份，存在時用到才讀）：有對應場合就照那一段，沒有就只用它的共同底層；沒有這份檔就跳過。使用者逐字給的原文、引文與數字不改。
+- 頁面上的字，中文和英文、數字之間留一個半形空白（「改了 3 個檔」「用 Claude Code 跑過」），全形標點旁邊不留；程式碼、指令、檔名、網址照原樣，照抄的原文放 `<blockquote>` 或在元素加 `data-verbatim`。`check_report.py` 會把漏掉的逐處列成 WARN，交付前補上，或在回覆寫明理由。
 
 ## 先判斷要不要做成一頁
 
@@ -1366,6 +1368,12 @@ WARN:
   - the page's --accent is still the colour of assets/report-shell.html (read from the shell
     each time, light or dark): the shell default was never swapped. Swap it when the personal
     style file defines a colour; ignore this line when the user asked for the default this time
+  - a Chinese character written right next to a Latin letter or a digit, either way round, in the
+    readable text (打開Claude Code的設定, 第3章): each place is listed with its line. Leave one
+    half-width space between them. Not looked at: script, style, code, pre, kbd, samp, var, sub, sup,
+    math, blockquote and q, attribute values, elements marked data-verbatim or whose class says
+    katex / mathjax / math / formula / code / verbatim, and inside the text URLs, e-mail addresses,
+    @handles, #tags, paths, file names, `code` and $math$
   - a recorded outline with pieces that are not kind=number for a known kind, or name a
     kind twice (those pieces are not compared), or a page with more than one record
   - a record that is gone from the page while an earlier copy still has one, and no
@@ -2142,6 +2150,101 @@ def structure_findings(raw: str) -> tuple[list[str], list[str]]:
     return found, doubts
 
 
+# ---- 中文和英數之間的半形空白（只提醒）----
+SPACING_CJK = r"\u3400-\u4dbf\u4e00-\u9fff"
+SPACING_GAP = re.compile(rf"(?<=[{SPACING_CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{SPACING_CJK}])")
+# 不算的片段：數學式、行內程式碼、樣板變數、網址、信箱、帳號與主題標籤、路徑、檔名。整段換成一個佔位字元再找交界。
+SPACING_EXEMPT = re.compile(
+    r"\$\$.+?\$\$|\$[^$\n]+\$|\\\(.+?\\\)|\\\[.+?\\\]|`[^`\n]+`|\{\{.*?\}\}|\$\{.*?\}"
+    r"|(?:https?://|www\.)[^\s\u3000-\u303f\uff00-\uffef" + SPACING_CJK + r"]+"
+    r"|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
+    r"|[@#][^\s@#\u3000-\u303f\uff00-\uffef]+"
+    r"|(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*"
+    r"|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])", re.S)
+SPACING_INLINE = frozenset("a abbr b bdi bdo cite del dfn em font i ins mark s small span strong u".split())
+SPACING_SKIP = frozenset("script style code pre kbd samp var sub sup math textarea blockquote q template noscript".split())
+SPACING_VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
+SPACING_SKIP_CLASS = re.compile(r"(?:^|[\s_-])(?:katex|mathjax|math|formula|code|verbatim)(?:$|[\s_-])", re.I)
+SPACING_TOKEN = re.compile(r"<!--.*?(?:-->|\Z)|<(/?)([A-Za-z][A-Za-z0-9:-]*)((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)>|[^<]+|<", re.S)
+SPACING_CLASS = re.compile(r"\bclass\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.I)
+SPACING_OPT_OUT = re.compile(r"\bdata-verbatim\b", re.I)
+SPACING_ENTITY = {"&nbsp;": " ", "&ensp;": " ", "&emsp;": " ", "&thinsp;": " ", "&amp;": "&", "&#160;": " "}
+SPACING_MASK = "\ufffc"
+
+
+def spacing_gaps_in_text(text: str) -> list[str]:
+    """一段給人看的文字裡，中文字緊貼英文字母或數字的地方（兩個方向都算），回傳每一處的前後文；
+    擠在一起的幾個交界（「用AI做圖」）合成一處。"""
+    masked = SPACING_EXEMPT.sub(SPACING_MASK, text)
+    spans: list[list[int]] = []
+    for match in SPACING_GAP.finditer(masked):
+        if spans and match.start() - spans[-1][1] <= 8:
+            spans[-1][1] = match.start()
+        else:
+            spans.append([match.start(), match.start()])
+    return [masked[max(0, start - 5):end + 5].replace("\n", " ").replace(SPACING_MASK, "…").strip() for start, end in spans]
+
+
+def spacing_gaps_in_html(html: str) -> list[tuple[int, str]]:
+    """HTML 裡看得到的文字：回傳 (行號, 前後文)。粗體、連結這類行內標籤前後的字接起來看（兩個行內元素緊鄰並排時不接）；
+    script、style、code、pre、kbd、數學式、引文（blockquote、q）、上下標、屬性值，以及標了 data-verbatim 的元素不看。"""
+    found: list[tuple[int, str]] = []
+    pieces: list[str] = []
+    first_line = 1
+    skipping: list[str] = []          # 正在略過的元素（用標籤名疊起來）
+    just_closed = False               # 上一個記號是行內標籤的結尾：緊接著又開一個行內標籤，是並排的兩塊，不接起來
+
+    def flush() -> None:
+        found.extend((first_line, snippet) for snippet in spacing_gaps_in_text("".join(pieces)))
+        pieces.clear()
+
+    for match in SPACING_TOKEN.finditer(html):
+        closing, name, attrs = match.group(1), (match.group(2) or "").lower(), match.group(3) or ""
+        if not name:
+            token = match.group(0)
+            if token.startswith("<!--"):
+                continue
+            if not skipping:
+                if not pieces:
+                    first_line = html.count("\n", 0, match.start() + len(token) - len(token.lstrip())) + 1
+                for entity, plain in SPACING_ENTITY.items():
+                    token = token.replace(entity, plain)
+                pieces.append(token)
+                just_closed = False
+            continue
+        if skipping:
+            if name == skipping[-1]:
+                if closing:
+                    skipping.pop()
+                elif not attrs.rstrip().endswith("/") and name not in SPACING_VOID:
+                    skipping.append(name)
+            continue
+        classes = SPACING_CLASS.search(attrs)
+        marked = SPACING_OPT_OUT.search(attrs) or (classes and SPACING_SKIP_CLASS.search(next(filter(None, classes.groups()), "")))
+        if not closing and name not in SPACING_VOID and not attrs.rstrip().endswith("/") and (name in SPACING_SKIP or marked):
+            skipping.append(name)
+            if name in SPACING_INLINE or name in {"code", "kbd", "samp", "var", "sub", "sup", "q"}:
+                pieces.append(SPACING_MASK)      # 行內的略過段：前後的字不要接在一起
+            else:
+                flush()
+            continue
+        if name == "wbr":
+            continue
+        if name not in SPACING_INLINE or (just_closed and not closing):
+            flush()
+        just_closed = bool(closing) and name in SPACING_INLINE
+    flush()
+    return found
+
+
+def spacing_warning(gaps: list, shown: int = 30) -> str:
+    """把找到的地方寫成一行提醒；gaps 是 (位置, 前後文) 或只有前後文。"""
+    spots = [f"{gap[0]}「{gap[1]}」" if isinstance(gap, tuple) else f"「{gap}」" for gap in gaps]
+    more = f"…（只列前 {shown} 處）" if len(spots) > shown else ""
+    return (f"中文和英文、數字之間沒有半形空白：{len(spots)} 處：{'；'.join(spots[:shown])}{more}"
+            "（自己寫的字補上空白；使用者給的原文、引文、程式碼、網址、檔名、數學式不用改）")
+
+
 def check(path: Path, raw: str = None) -> tuple[list[str], list[str]]:
     """(fails, warns) for one page; raw is its text when it has been read already."""
     fails, warns, _ = examine(path, raw)
@@ -2214,6 +2317,9 @@ def examine(path: Path, raw: str = None) -> tuple[list[str], list[str], list[str
     if same:
         warns.append(f"--accent is {SHELL_ACCENT_MARK} ({'、'.join(same)})：還是範本預設色；個人風格檔有定義就照它換"
                      "（使用者當次指定用預設色就不用理會）")
+    gaps = spacing_gaps_in_html(raw)
+    if gaps:
+        warns.append(spacing_warning([(f"L{line}", words) for line, words in gaps]))
     return fails, warns, notes
 
 
@@ -4045,6 +4151,56 @@ class FalseFailTest(unittest.TestCase):
     def test_escaped_markup_in_code_sample_is_text(self):
         body = '<pre><code>&lt;script src="https://cdn.example/x.js"&gt;&lt;/script&gt;</code></pre>'
         self.assertEqual(fails_of(page(body=body)), [])
+
+
+class MixedSpacingTest(unittest.TestCase):
+    """中文字緊貼英文字母或數字只提醒；程式碼、網址、檔名、數學式、引文與屬性值不算。"""
+
+    def test_text_reports_all_four_directions(self):
+        for words in ("打開Claude", "Claude很好", "第3", "3章"):
+            self.assertEqual(len(cr.spacing_gaps_in_text(words)), 1, words)
+        self.assertEqual(cr.spacing_gaps_in_text("用AI做圖卡"), ["用AI做圖卡"])      # 擠在一起的兩個交界算一處
+        self.assertEqual(len(cr.spacing_gaps_in_text("打開Claude Code的設定")), 2)
+
+    def test_text_leaves_spaced_words_and_exceptions_alone(self):
+        for words in ("打開 Claude Code 的設定", "第 3 章", "3D 列印、A4 紙、4K 螢幕、H3 模型、MP4 檔、1080p 畫質",
+                      "「AI」很強（GPT）好，Claude。", "到https://example.com/a看", "寄到me@example.com即可",
+                      "改report.html再跑", "放在assets/fonts/裡", "用`npm install`安裝", "算$x^2+1$的值",
+                      "標籤#AI工具 帳號@someone", "色碼#E27F2E很亮", "填{{name}}這格", "純中文，沒有英數。", "plain English 123"):
+            self.assertEqual(cr.spacing_gaps_in_text(words), [], words)
+
+    def test_html_reads_visible_text_only(self):
+        page = ('<html><head><title>報告</title><style>.a{color:red}/*中文abc*/</style></head><body>\n'
+                '<h1>用<b>AI</b>做圖卡</h1>\n'
+                '<p>執行<code>npm</code>安裝，見<a href="中文abc.html" title="圖1說明">說明</a>。</p>\n'
+                '<p class="katex">設x為3則</p><div data-verbatim>原文abc照抄</div>\n'
+                '<blockquote>他說AI很好</blockquote><pre>中文abc</pre>\n'
+                '<p>第 3 章<br>共5頁</p><script>var a="中文abc"</script><!-- 註解abc -->\n'
+                '<div><b>0.9s</b><span>載入時間</span></div>\n'
+                '</body></html>')
+        self.assertEqual(cr.spacing_gaps_in_html(page), [(2, "用AI做圖卡"), (6, "共5頁")])
+
+    def test_warning_line_lists_every_place(self):
+        line = cr.spacing_warning([("L2", "用AI做圖卡"), ("L6", "共5頁")])
+        self.assertIn("2 處", line)
+        self.assertIn("L2「用AI做圖卡」", line)
+        self.assertIn("L6「共5頁」", line)
+        self.assertIn("只列前 3 處", cr.spacing_warning(["甲A"] * 5, shown=3))
+
+    def test_page_with_gaps_warns_and_still_passes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.html"
+            path.write_text(page(body="<p>這次改了3個檔，用Claude Code跑過。</p><p>第 3 章用 <code>npm</code> 安裝</p>"), encoding="utf-8")
+            fails, warns = cr.check(path)
+            self.assertEqual(fails, [])
+            self.assertEqual(len(warns), 1, warns)
+            self.assertIn("沒有半形空白：2 處", warns[0])
+            run = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn("WARN", run.stdout)
+
+    def test_shell_itself_has_no_gap(self):
+        self.assertEqual(cr.spacing_gaps_in_html(SHELL.read_text(encoding="utf-8")), [])
 
 
 if __name__ == "__main__":

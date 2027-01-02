@@ -248,8 +248,8 @@ name: soil-general-deck
 description: "觸發：做簡報、教學簡報、教材轉投影片、把文件或 repo 做成簡報、做 pptx、改簡報、一般簡報、SOIL slides。輸出可編輯 .pptx。"
 metadata:
   short-description: SOIL editable general PPTX deck
-  version: "0.1.0"
-  last-updated: "2027-01-01"
+  version: "0.1.1"
+  last-updated: "2027-01-02"
 ---
 
 # SOIL General Deck
@@ -262,6 +262,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 投影片與講者備註裡自己寫的字，中文和英文、數字之間留一個半形空白（「用 AI 備課」「第 3 節」），全形標點旁邊不留；教材原文的引句、程式碼、網址、檔名與算式照原樣。`check_pptx.py` 會把投影片上漏掉的逐處列成 WARN，交付前補上，或在回報寫明理由。
 
 ## 什麼時候不用
 
@@ -5279,6 +5280,7 @@ check_pptx.py 呼叫 review()，不單獨執行。讀檔在 slide_reader.py，�
 
   content_warnings   規格的上版文字與頁面逐行對帳、名稱和數值有沒有配錯（pair_checks.py）、頁面與圖表上的數字有沒有核對過、備註和講稿一不一樣
   layout_warnings    溢出、超出頁面、文字相疊或被蓋住、圖表與卡片相疊、字太小、標題字級與位置、只有文字或只有圖片、表格欄數
+                     中文字緊貼英文字母或數字（spacing_warnings；網址、信箱、路徑、檔名、`程式碼`、$算式$ 與圖表上的字不算）
   contrast_findings  字色和底色太接近；底色讀不出來的，說明哪幾頁沒判斷
   glyph_warnings     指定的字型沒有這個字，會臨時換成別的字型
 """
@@ -5883,10 +5885,49 @@ def _title_warnings(pages: list[Page], slides: list) -> list[str]:
     return warnings
 
 
+# ---- 中文和英數之間的半形空白（只提醒）----
+SPACING_CJK = r"\u3400-\u4dbf\u4e00-\u9fff"
+SPACING_GAP = re.compile(rf"(?<=[{SPACING_CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{SPACING_CJK}])")
+# 不算的片段：數學式、行內程式碼、樣板變數、網址、信箱、帳號與主題標籤、路徑、檔名。整段換成一個佔位字元再找交界。
+SPACING_EXEMPT = re.compile(
+    r"\$\$.+?\$\$|\$[^$\n]+\$|\\\(.+?\\\)|\\\[.+?\\\]|`[^`\n]+`|\{\{.*?\}\}|\$\{.*?\}"
+    r"|(?:https?://|www\.)[^\s\u3000-\u303f\uff00-\uffef" + SPACING_CJK + r"]+"
+    r"|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
+    r"|[@#][^\s@#\u3000-\u303f\uff00-\uffef]+"
+    r"|(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*"
+    r"|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])", re.S)
+SPACING_MASK = "\ufffc"
+
+
+def spacing_gaps_in_text(text: str) -> list[str]:
+    """一段給人看的文字裡，中文字緊貼英文字母或數字的地方（兩個方向都算），回傳每一處的前後文；
+    擠在一起的幾個交界（「用AI做圖」）合成一處。"""
+    masked = SPACING_EXEMPT.sub(SPACING_MASK, text)
+    spans: list[list[int]] = []
+    for match in SPACING_GAP.finditer(masked):
+        if spans and match.start() - spans[-1][1] <= 8:
+            spans[-1][1] = match.start()
+        else:
+            spans.append([match.start(), match.start()])
+    return [masked[max(0, start - 5):end + 5].replace("\n", " ").replace(SPACING_MASK, "…").strip() for start, end in spans]
+
+
+def spacing_warnings(pages: list[Page], shown: int = 30) -> list[str]:
+    """文字框與表格裡，中文字緊貼英文字母或數字：整份一行，每一處寫頁碼與前後文。圖表上的字不看（那是資料的標籤）。"""
+    found = [(page.number, words) for page in pages for item in page.texts if item.kind != "chart"
+             for line in item.lines for words in spacing_gaps_in_text(line)]
+    if not found:
+        return []
+    spots = "；".join(f"第 {number} 頁{quote(words, 24)}" for number, words in found[:shown])
+    more = f"…（只列前 {shown} 處）" if len(found) > shown else ""
+    return [f"{page_list(number for number, _ in found)}有中文字緊貼英文字母或數字，中間補一個半形空白（共 {len(found)} 處：{spots}{more}）；"
+            "使用者給的原文、引文、程式碼、網址、檔名與算式不用改。"]
+
+
 def layout_warnings(pages: list[Page], slides: list, width: float, height: float) -> list[str]:
     found = [f"第 {page.number} 頁{message}" for page in pages
              for message in _text_problems(page, width, height) + _object_problems(page, width, height) + _density_problems(page)]
-    return found + _sparse_pages(pages, width, height) + _small_text(pages) + _title_warnings(pages, slides)
+    return found + _sparse_pages(pages, width, height) + _small_text(pages) + _title_warnings(pages, slides) + spacing_warnings(pages)
 
 
 # ── 對比 ──────────────────────────────────────────
@@ -10544,6 +10585,43 @@ class LeakTests(SlideCase):
         self.card(self.slide(), "重點")
         self.deck.core_properties.last_modified_by = "Steve Canny"
         self.warned("Steve Canny")
+
+
+class MixedSpacingTests(SlideCase):
+    """中文字緊貼英文字母或數字只提醒；有空白的、網址、檔名、程式碼、算式記號裡的不算。"""
+
+    def test_text_reports_all_four_directions(self):
+        gaps = slide_checks.spacing_gaps_in_text
+        for words in ("打開Claude", "Claude很好", "第3", "3章"):
+            self.assertEqual(len(gaps(words)), 1, words)
+        self.assertEqual(gaps("用AI做圖卡"), ["用AI做圖卡"])      # 擠在一起的兩個交界算一處
+        self.assertEqual(len(gaps("打開Claude Code的設定")), 2)
+
+    def test_text_leaves_spaced_words_and_exceptions_alone(self):
+        for words in ("打開 Claude Code 的設定", "第 3 章", "3D 列印、A4 紙、4K 螢幕、H3 模型、MP4 檔、1080p 畫質",
+                      "「AI」很強（GPT）好，Claude。", "到https://example.com/a看", "寄到me@example.com即可",
+                      "改report.html再跑", "放在assets/fonts/裡", "用`npm install`安裝", "算$x^2+1$的值",
+                      "標籤#AI工具 帳號@someone", "色碼#E27F2E很亮", "填{{name}}這格", "純中文，沒有英數。", "plain English 123"):
+            self.assertEqual(slide_checks.spacing_gaps_in_text(words), [], words)
+
+    def test_slides_with_gaps_get_one_warning_line(self):
+        slide = self.slide()
+        self.card(slide, "正常的卡片", y=4)
+        self.text(slide, "今天用AI做簡報")
+        self.text(self.slide(), "共3個步驟\n第 2 步有空白")
+        message = self.warned("緊貼英文字母或數字")
+        self.assertIn("第 1、2 頁", message)
+        self.assertIn("共 2 處", message)
+        self.assertIn("第 1 頁「今天用AI做簡報」", message)
+        self.assertIn("第 2 頁「共3個步驟」", message)
+
+    def test_spaced_slides_are_quiet(self):
+        slide = self.slide()
+        self.card(slide, "正常的卡片", y=4)
+        self.text(slide, "今天用 AI 做簡報，共 3 個步驟")
+        errors, warnings = self.review()
+        self.assertEqual(errors, [])
+        self.assertFalse(any("緊貼英文字母或數字" in warning for warning in warnings), warnings)
 
 
 if __name__ == "__main__":

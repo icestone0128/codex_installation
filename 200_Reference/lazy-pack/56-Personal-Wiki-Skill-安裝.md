@@ -184,8 +184,8 @@ name: personal-wiki
 description: "觸發：做個人 Wiki、把素材整理成百科、更新／健檢 Wiki、讓 AI 更認識我。輸出第三人稱條目與本機預覽。"
 metadata:
   short-description: 把個人素材整理成有公開／私人標記的第三人稱 Wiki
-  version: "0.2.5"
-  last-updated: "2026-12-30"
+  version: "0.2.6"
+  last-updated: "2027-01-02"
 ---
 
 # 個人 Wiki（personal-wiki）
@@ -200,6 +200,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 條目的標題與內文，中文和英文、數字之間留一個半形空白（「2019 年加入」「用 Obsidian 寫筆記」），全形標點旁邊不留；引用素材的原話、檔名、網址與 `[[連結]]` 指到的檔名照原樣。
 
 ## 何時使用
 

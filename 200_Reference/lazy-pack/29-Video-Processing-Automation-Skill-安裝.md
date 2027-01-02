@@ -1379,6 +1379,7 @@ tests/test_follow_face.py
 tests/test_font_widths.py
 tests/test_gate_review4.py
 tests/test_gate_review_1230.py
+tests/test_hdr_roundtrip.py
 tests/test_layout_probe.py
 tests/test_macwhisper_speakers.py
 tests/test_media_regressions.py
@@ -1555,7 +1556,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.12.7"
+  version: "1.12.9"
   last-updated: "2027-01-02"
 ---
 
@@ -3502,6 +3503,10 @@ Use this structure for `metadata.md`.
 - **日期和星期幾對一次**：標題、說明、貼文、封面上同時寫了日期與星期（「12 月 24 日（四）」）時，用日曆算過才交，
   不憑印象：`python3 -c "import datetime; print('一二三四五六日'[datetime.date(2026, 12, 24).weekday()])"`（換成那個日期）。
   沒寫年份的先向使用者確認是哪一年。也可以交給程式對：`python3 {{SYNC_ROOT}}/skills/code-animation-video/scripts/date_check.py --text <檔>`（可給多個文字檔；那個技能沒裝時照上面自己算）。
+- **中文和英文、數字之間空一個半形空格**：標題、說明、章節、貼文、封面字與精華短片標題都照字幕那一條（「打開 Claude Code 的設定」「第 3 集」），
+  全形標點旁不空。不動的：hashtag、網址、檔名、使用者指定的原句。寫完用
+  `python3 {{SYNC_ROOT}}/skills/code-animation-video/scripts/spacing_check.py --text titles.md --text metadata.md` 列出漏掉的地方
+  （只列不改檔；那個技能沒裝時自己逐行看），封面字在讀圖校字時一起看。
 - **發布或上傳每次都要使用者確認**，這份檔案只準備內容，不代替使用者按發布。
 - **英文內容的字數換算**：上面的字數都是中文字數，英文要改用單字數算，否則
   文案會短得不自然：
@@ -12490,8 +12495,13 @@ def summarize(probe: dict) -> dict:
 
 HDR_TRANSFERS = {"arib-std-b67": "HLG", "smpte2084": "PQ"}
 VARIABLE_FRAMES = 1.5      # 把畫面當固定幀率播，任何一格和原本的時間差超過這麼多格，就算可變幀率
-# HDR 轉一般亮度：先轉線性光、換成 bt709 的原色、壓高光（hable）、再編回 bt709。要 ffmpeg 有 zscale 與 tonemap。
-TONE_MAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+# HDR 轉一般亮度：先轉線性光、換成 bt709 的原色、壓高光、再編回 bt709。要 ffmpeg 有 zscale 與 tonemap。
+# npl=203：HDR 的參考白是 203 尼特（BT.2408；HLG 訊號 75%），轉成線性光後剛好是 1.0，也就是一般亮度的白。
+# mobius、param=0.7：線性光 0.7 以下（一般畫面的中間調、膚色）原樣不動，以上才平順地往 1.0 收，留位置給比白更亮的高光。
+# 2027-01-02 前是 npl=100 加 hable：參考白落在 2.03、整條曲線連中間調一起壓，把一般亮度的測試畫面照 BT.2408 轉成
+# HLG 再轉回來，平均亮度少 21%、白 235 變 183、亮膚色 228 變 180（PQ 也一樣）；現在這組是少 3% 上下、白 231、
+# 色塊最多差 4（tests/test_hdr_roundtrip.py；param 0.6 少 5%、0.8 少 2%，取中間留一點高光的位置）。desat=0：不另外把高光洗白。手機拍的真 HLG／Dolby Vision 檔沒有樣本，未驗。
+TONE_MAP = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.7:desat=0,"
             "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 SDR_TAGS = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
 _FILTERS: dict[str, bool] = {}
@@ -26733,6 +26743,125 @@ class MixWarnings(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_GATE_REVIEW_1230_PY_729188A56E
+
+# video-processing-automation/tests/test_hdr_roundtrip.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_hdr_roundtrip.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_hdr_roundtrip.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_HDR_ROUNDTRIP_PY_EC4CDEE217'
+"""HDR 轉一般亮度的色調對應：一般亮度的畫面照 BT.2408 轉成 HLG／PQ 再轉回來，要和原本差不多。
+
+素材用 ffmpeg 合成：testsrc2 加一排色塊（白、灰、三種膚色、紅綠藍、天空、葉子）。轉成 HDR 的做法是 zscale 先轉線性光
+（npl=203：一般亮度的白放在 HDR 的參考白 203 尼特）、換 bt2020 原色、再編成 arib-std-b67 或 smpte2084，10 位元並寫上標籤。
+只把一般亮度的畫面貼上 HLG 標籤（沒有真的轉）不算數：那樣的檔本身就不是正確的 HLG。
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import probe_media  # noqa: E402
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+PATCHES = [("白", "EBEBEB"), ("中灰", "808080"), ("暗灰", "4A4A4A"), ("膚色一", "C68E72"), ("膚色二", "E0AC8A"), ("膚色三", "8D5A3C"),
+           ("紅", "C03030"), ("綠", "30A040"), ("藍", "3050C0"), ("天空", "87B5E0"), ("葉子", "5E8C4A"), ("黃", "E0C040")]
+W, H, CELL = 960, 360, 80
+OLD = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+       "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+LUMA_LIMIT, PATCH_LIMIT = 0.05, 6         # 平均亮度差 5% 以內；每個色塊每個色版差 6（滿分 255）以內
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, args)], check=True)
+
+
+def measure(path: Path):
+    """(平均亮度 0–255, {色塊: (R, G, B)})，取第一格。"""
+    data = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-frames:v", "1", "-vf",
+                           "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24", "-f", "rawvideo", "-"],
+                          capture_output=True, check=True).stdout
+    assert len(data) == W * H * 3, len(data)
+    total = count = 0
+    for y in range(0, H, 4):
+        for x in range(0, W, 4):
+            r, g, b = data[(y * W + x) * 3:(y * W + x) * 3 + 3]
+            total += 0.2126 * r + 0.7152 * g + 0.0722 * b
+            count += 1
+    spots = {}
+    for i, (name, _) in enumerate(PATCHES):
+        at = ((H - CELL // 2) * W + i * CELL + CELL // 2) * 3
+        spots[name] = tuple(data[at:at + 3])
+    return total / count, spots
+
+
+@unittest.skipUnless(HAVE_FFMPEG and probe_media.can_tone_map(), "需要有 zscale 與 tonemap 的 ffmpeg")
+class RoundTrip(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.desk = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.desk.name)
+        cls.sdr = cls.dir / "sdr.mp4"
+        inputs = []
+        for _, colour in PATCHES:
+            inputs += ["-f", "lavfi", "-i", f"color=c=0x{colour}:s={CELL}x{CELL}:r=25:d=0.2"]
+        inputs += ["-f", "lavfi", "-i", f"testsrc2=s={W}x{H - CELL}:r=25:d=0.2"]
+        n = len(PATCHES)
+        graph = ("".join(f"[{i}:v]" for i in range(n)) + f"hstack=inputs={n}[p];[{n}:v][p]vstack,format=yuv420p,"
+                 "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[v]")
+        ff(*inputs, "-filter_complex", graph, "-map", "[v]", "-c:v", "libx264", "-crf", "6", "-preset", "ultrafast", cls.sdr)
+        cls.base = measure(cls.sdr)
+        cls.hdr = {}
+        for kind, transfer in (("HLG", "arib-std-b67"), ("PQ", "smpte2084")):
+            out = cls.dir / f"{kind}.mov"
+            chain = ("zscale=tin=bt709:min=bt709:pin=bt709:rin=tv:t=linear:npl=203,format=gbrpf32le,zscale=p=bt2020,"
+                     f"zscale=t={transfer}:m=bt2020nc:r=tv:npl=203,format=yuv420p10le")
+            ff("-i", cls.sdr, "-vf", chain, "-c:v", "libx264", "-crf", "6", "-preset", "ultrafast",
+               "-x264-params", f"colorprim=bt2020:transfer={transfer}:colormatrix=bt2020nc",
+               "-color_primaries", "bt2020", "-color_trc", transfer, "-colorspace", "bt2020nc", out)
+            cls.hdr[kind] = out
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.desk.cleanup()
+
+    def back(self, source: Path, chain: str):
+        out = self.dir / f"back-{source.stem}-{abs(hash(chain))}.mp4"
+        ff("-i", source, "-vf", chain, "-c:v", "libx264", "-crf", "6", "-preset", "ultrafast", *probe_media.SDR_TAGS, out)
+        luma, spots = measure(out)
+        worst = max(abs(a - b) for name in spots for a, b in zip(spots[name], self.base[1][name]))
+        return luma / self.base[0] - 1, worst, spots
+
+    def test_the_sample_really_is_hdr(self):
+        for kind, path in self.hdr.items():
+            plan = probe_media.hdr_plan(path)
+            self.assertEqual((plan["hdr"], plan["chain"]), (kind, probe_media.TONE_MAP + ","))
+            self.assertEqual(probe_media.measure(path)["pix_fmt"], "yuv420p10le")
+
+    def test_back_to_sdr_is_close_to_the_original(self):
+        for kind, path in self.hdr.items():
+            with self.subTest(kind=kind):
+                drift, worst, spots = self.back(path, probe_media.hdr_plan(path)["chain"].rstrip(","))
+                self.assertLess(abs(drift), LUMA_LIMIT, f"{kind} 轉回來平均亮度差 {drift:+.1%}")
+                self.assertLessEqual(worst, PATCH_LIMIT, f"{kind} 色塊差太多：{spots}")
+                for name in ("膚色一", "膚色二", "膚色三", "中灰"):          # 中間調要原樣回來
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(spots[name], self.base[1][name])), 4, name)
+
+    def test_the_curve_used_before_fails_the_same_measurement(self):
+        """這個量法分得出好壞：2027-01-02 前的那一組（npl=100 加 hable）在同一份樣本上暗超過一成。"""
+        drift, worst, _ = self.back(self.hdr["HLG"], OLD)
+        self.assertLess(drift, -0.10)
+        self.assertGreater(worst, 30)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_HDR_ROUNDTRIP_PY_EC4CDEE217
 
 # video-processing-automation/tests/test_layout_probe.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_layout_probe.py")"

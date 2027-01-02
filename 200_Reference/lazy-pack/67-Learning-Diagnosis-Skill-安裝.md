@@ -181,8 +181,8 @@ name: learning-diagnosis
 description: "觸發：學習紀錄診斷、孩子哪裡弱、彙整考卷與練習紀錄、有沒有進步、一直犯的錯、下一步練什麼、補強卷考哪些代碼；各科。"
 metadata:
   short-description: "彙整批改結果、考卷、自習與適性練習、練習遊戲與錯題總表，依學習內容代碼找出弱點、持續的誤解與走勢，產出補強卷代碼、建議行動與複習日"
-  version: "0.4.1"
-  last-updated: "2026-12-28"
+  version: "0.4.2"
+  last-updated: "2027-01-02"
 ---
 
 # 學習紀錄診斷（learning-diagnosis）
@@ -247,6 +247,7 @@ metadata:
 - `DIAGNOSIS.json`：格式見 `references/diagnosis-schema.md`；`next_paper` 是主要科目（`--subject` 或批改題數最多的那一科）的補強卷建議，各科的在 `subjects.<科目>.next_paper`。
 - `學習診斷報告.md`：每科的成績走勢、代碼狀態表、誤解、練習、補強卷、建議交給誰、複習日、資料提醒。
 - 輸出放紀錄旁邊或呼叫端指定的資料夾，不放技能資料夾或 Agent 私有沙盒；有學生作答的資料夾不進 Git、不放公開網站。
+- 報告裡自己寫的說明與建議，中文和英文、數字之間留一個半形空白（「近 3 次」「錯了 5 題」）；題目原文、代碼、分數與學生作答照原樣，`diagnose.py` 不查這一項。
 
 ## 停止條件
 

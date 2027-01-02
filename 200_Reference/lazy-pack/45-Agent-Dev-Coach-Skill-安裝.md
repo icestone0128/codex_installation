@@ -308,7 +308,7 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.4.5"
+  version: "0.4.6"
   last-updated: "2026-12-30"
 ---
 
@@ -320,6 +320,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 規格頁、切票與給學員的訊息裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「第 2 關」「跑 TDD」），全形標點旁邊不留；學員的原話、程式碼、指令、檔名與欄位名照原樣。
 
 ## 和學員說話的方式
 

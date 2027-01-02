@@ -219,7 +219,7 @@ name: image-generator
 description: "觸發：生圖、修圖、圖像提示、教學圖片、封面、插圖、角色、背景、去背素材、縮圖、漫畫分格。"
 metadata:
   short-description: Generate and edit images across three agents
-  version: "1.0.5"
+  version: "1.0.6"
   last-updated: "2027-01-02"
 ---
 
@@ -233,6 +233,7 @@ capability or an approved shared fallback, not an automatic API-key setup.
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 要畫進圖裡的中文字（標題、標籤、對白），寫進提示詞前先在中文和英文、數字之間補一個半形空白（「用 AI 備課」「第 3 步」）；使用者指定逐字的字不改，提示詞裡給模型看的英文描述不適用。
 - 生圖時把風格檔的顏色寫成 Colors 欄的色名描述（例如「深藍主色、淺灰底」），不把色碼表整段貼進提示詞；風格檔沒有生圖用得上的項目就用本技能預設。
 - 例外：選了風格庫裡的風格時，整張照該風格（`core-rules.md`〈個人風格優先序〉的例外）；沒選風格時才照上面的順序。
 

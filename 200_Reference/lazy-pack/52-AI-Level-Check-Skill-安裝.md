@@ -271,7 +271,7 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6+arry.7"
+  version: "0.4.6+arry.8"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
   last-updated: "2026-12-30"
@@ -553,7 +553,7 @@ python3 "$SKILL_DIR/scripts/collect.py" --days 14
 
 報告 HTML 存在使用者指定的位置；沒指定就放 `$AGENT_DATA_HOME/ai-level-check/reports/`，不放技能資料夾、git repo 或 Obsidian（報告裡有工作內容摘錄）。
 
-先跑程式檢查，FAIL 要修到通過，NOTE 逐條看過：
+先跑程式檢查，FAIL 要修到通過，NOTE 逐條看過。報告裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「常用 Claude 寫稿」「共 3 個案例」），全形標點旁邊不留；原始摘錄、引號裡的原話、指令與檔名照原樣，沒留的地方檢查逐處列成 NOTE：
 
 ```bash
 python3 "$SKILL_DIR/scripts/check_report.py" <報告.html>
@@ -19775,6 +19775,38 @@ def source_entry(summary, name):
     return next(x for x in summary["sources"] if x["name"] == name)
 
 
+class ReportSpacing(unittest.TestCase):
+    """中文和英文、數字之間的半形空白：只列 NOTE，不擋。"""
+
+    def hits(self, sentence):
+        sys.path.insert(0, str(CHECK.parent))
+        import check_report
+        return check_report.missing_spaces(GOOD_REPORT.replace("尚未觀察。", sentence))
+
+    def test_reports_all_four_directions(self):
+        for sentence in ("常用Claude寫稿", "常用 Claude寫稿", "共3 個案例", "共 3個案例"):
+            self.assertEqual(len(self.hits(sentence)), 1, sentence)
+        self.assertEqual(self.hits("常用<b>Claude</b>寫稿"), ["常用Claude寫"])
+
+    def test_not_reported(self):
+        self.assertEqual(self.hits("尚未觀察。"), [])
+        for sentence in ("常用 Claude 寫稿，共 3 個案例。", "用 A4 紙、MP4 與 1080p。", "指令是<code>claude -p</code>這一句",
+                         "<blockquote>幫我把這份PDF轉成3頁摘要</blockquote>", "他說「用GPT改3次」", "檔名是notes_v2.md那份",
+                         "見https://example.com/a的說明", "路徑在~/work/notes裡", "執行`git status`後",
+                         '<span class="n">1</span><span>案例</span>'):
+            self.assertEqual(self.hits(sentence), [], sentence)
+
+    def test_note_does_not_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "r.html"
+            p.write_text(GOOD_REPORT.replace("尚未觀察。", "常用Claude寫稿，共3個案例。"), encoding="utf-8")
+            r = subprocess.run([sys.executable, "-I", str(CHECK), str(p), "--json"], capture_output=True, text=True)
+        row = [x for x in json.loads(r.stdout)["results"] if x["rule"] == "中文和英數之間留半形空白"]
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(row[0]["status"], "NOTE")
+        self.assertIn("2 處", row[0]["detail"])
+
+
 class RobustReading(unittest.TestCase):
     @unittest.skipIf(collect._zstd is None, "需要 Python 3.14 以上的 compression.zstd")
     def test_corrupt_and_truncated_zst_are_counted_not_fatal(self):
@@ -22832,6 +22864,54 @@ def visible_text(raw):
     return html.unescape(t)
 
 
+# 中文字緊貼英文字母或數字（兩個方向都算）只列 NOTE。只看中英、中數的交界，A4、MP4、1080p 這類英數混合的
+# 一個詞內部不算。不看的：<code>／<pre>／<kbd>／<samp> 與 <blockquote>（原始摘錄照抄）裡的字、引號裡的原話、
+# 反引號、網址、信箱、路徑與檔名、$…$ 數學式、{{佔位}}。兩個元素的交界不算（編號徽章接內文），
+# 只有粗體、連結這類純排版標籤的前後照樣看。
+SPACING_QUIET = re.compile(r"<(code|pre|kbd|samp|blockquote)\b[^>]*>.*?</\1\s*>", re.S | re.I)
+SPACING_FORMAT = {"b", "i", "u", "em", "strong", "a", "mark", "small", "del", "ins", "s"}
+SPACING_CJK = "\u3400-\u9fff"
+SPACING_SKIP = re.compile(
+    r"`[^`\n]*`|\$[^$\n]+\$|\{\{[^}\n]*\}\}|「[^「」\n]*」|『[^『』\n]*』"
+    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
+    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
+    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*"
+    r"|(?<![A-Za-z0-9])(?=[0-9_.\-/]*[A-Za-z_])[A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)+/?"
+    r"|[A-Za-z0-9_\-\u3400-\u9fff]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|srt|sh|zip)(?![A-Za-z0-9])",
+    re.I,
+)
+SPACING_GAP = re.compile("(?=([%s][A-Za-z0-9]|[A-Za-z0-9][%s]))" % (SPACING_CJK, SPACING_CJK))
+SPACING_STOP = "\x00，。；：！？、,;:!?（）()「」『』"
+
+
+def missing_spaces(raw):
+    """讀者看得到的字裡，中文和英文字母、數字之間沒有半形空白的每一小段。"""
+    t = strip_comments(raw)
+    t = re.sub(r"<(style|script|title)\b.*?</\1\s*>", "\x00", t, flags=re.S | re.I)
+    t = SPACING_QUIET.sub("\x00", t)
+
+    def tag(m):
+        return "" if (m.group(1) or "").lower() in SPACING_FORMAT else "\x00"
+    text = html.unescape(TAG_RE.sub(tag, t))
+    masked = SPACING_SKIP.sub(lambda m: "\x00" * len(m.group(0)), text)
+    found, seen_to = [], 0
+    for m in SPACING_GAP.finditer(masked):
+        lo, hi = m.start(), m.start() + 2
+        if lo < seen_to:
+            continue  # 已經在上一小段裡
+        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SPACING_STOP:
+            lo -= 1
+        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in SPACING_STOP:
+            hi += 1
+        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
+            hi += 1
+        found.append(text[lo:hi])
+        seen_to = hi
+    return found
+
+
 def has_class(attrs, cls):
     m = re.search(r"""\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", attrs, re.I)
     if not m:
@@ -22970,6 +23050,11 @@ def check(raw):
 
     stars = [ln[:60] for ln in lines if "**" in ln]
     add("沒有 Markdown 星號", not stars, "畫面上出現 **：%s" % "／".join(stars[:3]) if stars else "沒有 **")
+
+    gaps = missing_spaces(raw)
+    add("中文和英數之間留半形空白", not gaps,
+        "沒留的有 %d 處（原始摘錄、引號裡的原話、程式碼、網址、檔名不算）：%s" % (len(gaps), "／".join(gaps)) if gaps
+        else "自己寫的句子都有留", "NOTE")
     return results
 
 

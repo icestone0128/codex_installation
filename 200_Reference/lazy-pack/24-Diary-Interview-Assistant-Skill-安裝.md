@@ -255,7 +255,7 @@ name: diary-interview-assistant
 description: "觸發：寫今天的日記、每日日記、日記訪談助手、間歇式日記訪談、learning journal。收足跡寫成日記存進筆記庫，或訪談出寫作亮點。"
 metadata:
   short-description: Write the day's diary from its footprint, or interview a diary into writing insights
-  version: "0.5.3"
+  version: "0.5.4"
   last-updated: "2027-01-02"
 ---
 
@@ -467,6 +467,10 @@ rule applies).
 - Final synthesis: exactly 3 key highlights (fewer only under the thin-material
   rule in 〈Final Output〉, stated explicitly).
 - Draft prompts are directions, not complete articles.
+- In the diary, the questions and the final synthesis, leave one half-width space
+  between Chinese and Latin letters or digits (「用 Notion 記錄」「第 3 天」), none next
+  to full-width punctuation. The user's own diary text, quoted words, file names
+  and links stay as written.
 - If the diary is missing but the user wants to proceed, use the empty-start
   interview instead of fabricating diary content.
 - Interview mode: do not create folders, write journal files, inspect existing

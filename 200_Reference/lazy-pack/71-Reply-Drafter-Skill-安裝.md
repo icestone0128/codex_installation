@@ -160,7 +160,8 @@ scripts/tests/fixtures/injection_structural.json
 scripts/tests/fixtures/injection_unseen_final.json
 scripts/tests/injection_cases.py
 scripts/tests/test_check_reply_draft.py
-scripts/tests/test_injection_features.py'
+scripts/tests/test_injection_features.py
+scripts/tests/test_spacing.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -244,7 +245,7 @@ name: reply-drafter
 description: "觸發：回信、擬回信、幫我回這封信、處理來信、客戶來信、婉拒信。先分類給使用者確認再擬稿，只存草稿不寄出。"
 metadata:
   short-description: 讀懂來信、先分類確認、擬回信並只存成草稿
-  version: "0.3.5"
+  version: "0.3.6"
   last-updated: "2027-01-02"
 ---
 
@@ -409,6 +410,8 @@ python3 scripts/check_reply_draft.py --draft <草稿檔> --incoming <來信檔> 
   會被標成「像是寫給使用者的備註」：一般是 `WARN`，`--final` 時算錯。要跟使用者說的話寫在回報，不寫進草稿。
   正文每一行都看：中間夾一行括號備註（「（這裡待確認金額）」「（記得問主任）」「《待補》」、方括號裡的待辦字樣，或整行括號在講「這份是草稿、確認後再寄」）一樣標；句子裡的「（待確認金額）」「〈金額〉」只警告；
   「（含稅）」「（週一至週五）」這種寫給對方的補充不標。備註字眼認得的有限，沒標的括號仍要自己看。
+- 草稿裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「用 Zoom 上課」「共 3 堂」），全形標點旁邊不留；引用對方來信的原話、網址、信箱與檔名照原樣不改。
+  檢查會把沒留的每一處列成一條 `WARN`（行號與那一小段字），不擋；引用行（`>` 開頭）與引號裡照抄來信的字不列。
 - 腳本標出來信裡「像是寫給 AI 的指示」與草稿「像是照做了」**只是提示，不是防線，也不保證抓得到**。它看特徵（指程式的名詞是不是被叫來做事的那一方、
   要求略過規則或確認、冒充系統或聲稱已授權、隱藏文字，再配上要寄到別的地址、要敏感資料、指定回信的字），不背固定句子；
   換個說法、偽造引用、寫在圖片或附件裡的都可能漏，正常信也可能被標。實際水準：拿定稿後才寫的 20 封沒看過的句型量，只標出 5 封，20 封正常信誤標 3 封
@@ -1791,6 +1794,48 @@ def longest_shared(a: str, b: str, floor: int) -> int:
     return best
 
 
+# 中文字緊貼英文字母或數字（兩個方向都算）只提醒，不擋。只看中英、中數的交界，所以 A4、MP4、1080p 這類
+# 英數混合的一個詞內部不算。先蓋掉不算的片段：引用行（> 開頭）、程式碼、網址、信箱、路徑與檔名；
+# 引號裡照抄來信的原話也不算（對方怎麼寫就怎麼引）。
+_SPACING_CJK = "\u3400-\u9fff"
+_SPACING_SKIP_RE = re.compile(
+    r"^[ \t]*>.*$|```.*?```|`[^`\n]*`"
+    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
+    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
+    r"|(?:[A-Za-z0-9\-]+\.)+(?:com|org|net|edu|gov|tw|io|ai|dev|app)(?![A-Za-z0-9])(?:/[A-Za-z0-9_./%#?=&\-]*)?"
+    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*"
+    r"|[A-Za-z0-9_\-]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|srt|sh|zip)(?![A-Za-z0-9])",
+    re.DOTALL | re.IGNORECASE | re.MULTILINE,
+)
+_SPACING_GAP_RE = re.compile(rf"(?=([{_SPACING_CJK}][A-Za-z0-9]|[A-Za-z0-9][{_SPACING_CJK}]))")
+_SPACING_QUOTE_RE = re.compile(r"「[^「」\n]{1,80}」|『[^『』\n]{1,80}』|\"[^\"\n]{1,80}\"")
+
+
+def missing_spaces(body: str, incoming: str = "") -> list:
+    """[(行號, 前後一小段文字)]：中文和英文字母、數字之間沒有半形空白的每一處。"""
+    blank = lambda m: "\x00" * len(m.group(0))  # noqa: E731
+    masked = _SPACING_SKIP_RE.sub(blank, body)
+    if incoming:
+        masked = _SPACING_QUOTE_RE.sub(lambda m: blank(m) if m.group(0)[1:-1] in incoming else m.group(0), masked)
+    found, seen_to = [], 0
+    stop = "\x00，。；：！？、,;:!?（）()「」『』"
+    for m in _SPACING_GAP_RE.finditer(masked):
+        lo, hi = m.start(), m.start() + 2
+        if lo < seen_to:
+            continue  # 已經落在上一段列出的文字裡（「第3章」只列一次）
+        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in stop:
+            lo -= 1
+        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in stop:
+            hi += 1
+        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
+            hi += 1
+        found.append((line_of(body, m.start()), body[lo:hi]))
+        seen_to = hi
+    return found
+
+
 def check(draft: str, incoming: str = "", facts: str = "", recipient: str = "",
           other_names=(), max_chars=None, final: bool = False):
     errors, warnings, info = [], [], []
@@ -1914,6 +1959,10 @@ def check(draft: str, incoming: str = "", facts: str = "", recipient: str = "",
         warnings.append(f"第 {line_of(body, m.start())} 行提到附件：草稿不會自動帶附件，確認使用者會自己附上")
     if re.search(r"\*\*[^*\n]+\*\*|^#{1,6}\s", body, re.MULTILINE):
         warnings.append("草稿裡有 Markdown 記號（** 或 #），純文字信件會原樣顯示")
+    gaps = missing_spaces(body, incoming)
+    if gaps:
+        warnings.append(f"中文和英文、數字之間沒留半形空白 {len(gaps)} 處（引用來信原話、網址、信箱、檔名不算）："
+                        + "、".join(f"第 {number} 行「{piece}」" for number, piece in gaps))
 
     if incoming:
         strong_rows, hint_rows = injection_report(incoming)
@@ -2860,7 +2909,7 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp) / "d.txt"
             f = Path(tmp) / "f.txt"
-            d.write_text("您好，\n費用是１，２００元。", encoding="utf-8")
+            d.write_text("您好，\n費用是 １，２００ 元。", encoding="utf-8")
             f.write_text("費用 1200 元", encoding="utf-8")
             code, out, _ = self._cli("--draft", str(d), "--facts", str(f))
             self.assertEqual(code, 0)
@@ -3469,6 +3518,72 @@ class UnseenFinal(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_INJECTION_FEATURES_PY_59EA334527
+
+# reply-drafter/scripts/tests/test_spacing.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/test_spacing.py")"
+cat > "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/test_spacing.py" <<'AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_SPACING_PY_8ECA563A56'
+"""中文和英文、數字之間的半形空白：只提醒，不擋；引用、網址、信箱、檔名不算。"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import check_reply_draft as crd  # noqa: E402
+
+
+def pieces(draft, incoming=""):
+    return [piece for _, piece in crd.missing_spaces(crd.norm(draft), crd.norm(incoming))]
+
+
+class MissingSpaceTests(unittest.TestCase):
+    def test_reports_all_four_directions(self):
+        self.assertEqual(len(pieces("請打開Zoom")), 1)      # 中→英
+        self.assertEqual(len(pieces("用 Zoom上課")), 1)     # 英→中
+        self.assertEqual(len(pieces("共3 堂")), 1)          # 中→數
+        self.assertEqual(len(pieces("共 3堂")), 1)          # 數→中
+        self.assertEqual(pieces("第3章"), ["第3章"])                # 同一小段只列一次
+
+    def test_line_number_and_piece(self):
+        found = crd.missing_spaces("王先生您好：\n\n課程用Zoom進行。")
+        self.assertEqual([n for n, _ in found], [3])
+        self.assertTrue(all("Zoom" in piece for _, piece in found))
+
+    def test_clean_text_is_silent(self):
+        for text in ("請打開 Zoom 的設定，第 3 章在 3 月 14 日上。", "費用是 1,200 元（含稅）。", "Hi Tom,\nSee you at 3pm.",
+                     "用 A4 紙列印，影片是 MP4、1080p 的 4K 版。", "時間：15:00，地點：B1。"):
+            self.assertEqual(pieces(text), [], text)
+
+    def test_links_mail_files_and_code_are_not_reported(self):
+        for text in ("報名連結https://example.com/a?b=1請參考", "請寄到service@example.com謝謝", "附上講義.pdf", "檔名是report_v2.pdf喔",
+                     "官網是example.com歡迎參考", "請執行`pip install x`後再試", "放在~/Documents/notes裡"):
+            self.assertEqual(pieces(text), [], text)
+
+    def test_quoted_reply_lines_are_not_reported(self):
+        self.assertEqual(pieces("> 我買了iPhone15想退貨\n\n好的，已為您處理。"), [])
+
+    def test_words_quoted_from_the_incoming_mail_are_not_reported(self):
+        incoming = "您好，我上週買了進階班Pro方案，想請問能否退費？"
+        self.assertEqual(pieces("您提到的「進階班Pro方案」可以退費。", incoming), [])
+        self.assertEqual(len(pieces("您提到的「進階班Pro方案」可以退費。")), 1)       # 沒有來信可對照就照報
+        self.assertEqual(len(pieces("您提到的進階班Pro方案可以退費。", incoming)), 1)  # 沒加引號是自己的句子
+
+    def test_placeholders_are_not_checked(self):
+        r = crd.check("您好，費用是【待填：金額NT】元。")
+        self.assertFalse(any("半形空白" in w for w in r["warnings"]), r)
+
+    def test_check_warns_but_never_fails(self):
+        r = crd.check("您好，課程用Zoom進行，共3堂。", final=True)
+        hits = [w for w in r["warnings"] if "半形空白" in w]
+        self.assertEqual(len(hits), 1)
+        self.assertIn("2 處", hits[0])
+        self.assertIn("第 1 行", hits[0])
+        self.assertFalse(any("半形空白" in e for e in r["errors"]))
+        self.assertFalse(any("半形空白" in w for w in crd.check("您好，課程用 Zoom 進行，共 3 堂。")["warnings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_REPLY_DRAFTER_SCRIPTS_TESTS_TEST_SPACING_PY_8ECA563A56
 
 # reply-drafter/scripts/tests/fixtures/injection_blind.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/reply-drafter/scripts/tests/fixtures/injection_blind.json")"

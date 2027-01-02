@@ -1523,7 +1523,7 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.30.4"
+  version: "0.30.5"
   last-updated: "2026-12-30"
 ---
 
@@ -1612,6 +1612,7 @@ Windows 把 `python3` 換成 `py -3`。上游副本與狀態檔放在 `LOCAL_AI_
 - 走到 BreezyVoice 備案時，挑配音候選的聽寫依路線不同：Windows 本機 runtime 走 Groq 優先（`groq-pick --enable` 安裝），失敗自動改本機 WhisperX，沒裝或失敗再用 faster-whisper；64GB Apple Silicon Mac 的 `film_mac.py` 路線不經 `groq-pick`，上游 `breezyvoice_pick.py` 的聽寫由 film_mac 交給本機 WhisperX（不能用時 faster-whisper），不上傳；全雲端時在雲端機器上用 faster-whisper，不把金鑰傳上去。交付時回報實際引擎。BreezyVoice 路線會把台詞送到微軟 Edge-TTS 做答案卷：每一片都要使用者當次同意、營利作品不走。程式擋在三個入口：Colab 的 `colab film … --allow-edge-tts`、Mac 的 `film_mac.py run … --allow-edge-tts`、Windows 本機 runtime 跑上游前的 `local_film_setup.py runtime-preflight <片資料夾> <階段…> [--allow-edge-tts]`（結束代碼 0 才跑上游，見 [references/production-flow.md](references/production-flow.md)）。
 - Colab 上的片子資料夾必須放在上游副本裡；每個人工關卡與交付時，把成片與審查結果複製到使用者的專案，不只留在副本。
 - 成片要給完整的 AI 生成標示（片尾工具名單）。
+- 自己寫、會出現在畫面上的中文（字幕、片名卡、字卡、片尾名單、封面字與上架包的標題說明）：中文和英文、數字之間留一個半形空白（「用 MiniMax H3 生成」「第 3 集」），全形標點旁不留；使用者給的原句、引文與工具的正式名稱照原樣。上游流程不查這一項，生成前試映與自審看字卡時逐張核對；上架文字可用 `code-animation-video/scripts/spacing_check.py --text <檔>` 列出漏掉的（有裝才用，只提醒）。
 
 ## 停止條件
 

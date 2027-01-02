@@ -372,6 +372,7 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 要畫進圖裡或疊在圖上的字（`visible_text`、`overlay_blocks` 的 `text`），中文和英文、數字之間留一個半形空白（「用 AI 出題」「第 3 章」）；使用者指定逐字的標題不改，`visual` 與提示詞是寫給生圖引擎看的，不適用。`validate_spec.py` 會把漏掉的列成 WARN，生圖前補上或寫明理由。
 
 ## 什麼時候用、什麼時候不用
 
@@ -1148,6 +1149,9 @@ skill folder's LICENSE. What it stops on (INVALID) and what it only points out (
 - WARN: 640 to 1280 px wide; the recorded prompt and the page differ in some words, in layout or picture brief, or it
   never asks for rounded lettering; pages that look alike; pages from different engines; a name that differs in case only;
   what picture_words.py reads in the pictures (macOS): another page's words, a line missing or too many, words in a plate.
+
+spacing_remarks() is for validate_spec.py (WARN, still VALID): the words a page shows (visible_text, overlay_blocks text) with a
+Chinese character right against a Latin letter or a digit. Maths, `code`, addresses, paths and file names in them do not count.
 """
 import argparse
 import difflib
@@ -1295,6 +1299,46 @@ def plate_remarks(slide):
     carried = plain("".join(str(block.get("text") or "") for block in blocks if isinstance(block, dict)))
     absent = [text for text in words(slide.get("visible_text")) if any(plain(line) not in carried for line in text.splitlines())]
     return [f"no overlay block carries these words of visible_text: {' / '.join(absent)}; only overlay_blocks reach the slide"] if absent else []
+
+
+# ---- a half-width space between Chinese and Latin letters or digits (a warning; the rule is about words people read)
+
+CJK = r"\u3400-\u4dbf\u4e00-\u9fff"
+SPACING_GAP = re.compile(rf"(?<=[{CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{CJK}])")
+# not looked at: maths, `code`, template variables, addresses, e-mail, @names and #tags, paths, file names
+SPACING_EXEMPT = re.compile(
+    r"\$\$.+?\$\$|\$[^$\n]+\$|\\\(.+?\\\)|\\\[.+?\\\]|`[^`\n]+`|\{\{.*?\}\}|\$\{.*?\}"
+    r"|(?:https?://|www\.)[^\s\u3000-\u303f\uff00-\uffef" + CJK + r"]+"
+    r"|[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
+    r"|[@#][^\s@#\u3000-\u303f\uff00-\uffef]+"
+    r"|(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*"
+    r"|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])", re.S)
+SPACING_MASK = "\ufffc"
+
+
+def spacing_gaps(text):
+    """The places in one text where a Chinese character stands right against a Latin letter or a digit, either way round,
+    each with a few characters around it; places within 8 characters of each other are one place."""
+    masked = SPACING_EXEMPT.sub(SPACING_MASK, text)
+    spans = []
+    for match in SPACING_GAP.finditer(masked):
+        if spans and match.start() - spans[-1][1] <= 8:
+            spans[-1][1] = match.start()
+        else:
+            spans.append([match.start(), match.start()])
+    return [masked[max(0, start - 5):end + 5].replace("\n", " ").replace(SPACING_MASK, "…").strip() for start, end in spans]
+
+
+def spacing_remarks(slide):
+    """Words a page shows (visible_text, and the text of overlay_blocks) with no space between Chinese and Latin letters or digits.
+    The picture brief and the prompt are not looked at: those are written for the image engine."""
+    blocks = slide.get("overlay_blocks")
+    texts = words(slide.get("visible_text")) + [str(block.get("text") or "") for block in (blocks if isinstance(blocks, list) else []) if isinstance(block, dict)]
+    found = list(dict.fromkeys(place for text in texts for place in spacing_gaps(text)))
+    if not found:
+        return []
+    return [f"{len(found)} place(s) where a Chinese character stands right against a Latin letter or a digit: {' / '.join(found)}; leave one "
+            "half-width space between them (用 AI 做、第 3 章) unless the user gave these words to keep as written"]
 
 
 # ---- files
@@ -4495,6 +4539,9 @@ Local changes (2026-12-28; the checks yaml-image-deck makes too are in image_dec
 - refused before any image is made: a canvas that is not 16:9, speaker notes written as a list or mapping (pack_pptx.py
   leaves them out), output names that differ only in case, pages that put their pictures in different folders;
 - warnings: no usable safe area, words of a plate page that no overlay block carries, an unquoted Yes or No in visible_text.
+Local changes (2027-01-02):
+- warning: words a page shows (visible_text, overlay_blocks text) with a Chinese character right against a Latin letter or
+  a digit; leave one half-width space (image_deck_checks.spacing_remarks). visual, visual_intent and prompts are not looked at.
 """
 import argparse
 from pathlib import Path
@@ -4504,7 +4551,7 @@ import unicodedata
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from image_deck_checks import (BAKED_TEXT_LIMIT, IMAGE_SUFFIXES, LAYOUTS as ALLOWED_LAYOUTS, canvas_remarks, drawn_length, notes_remarks,
-                                   palette_errors, pictures_folder, plate_remarks)
+                                   palette_errors, pictures_folder, plate_remarks, spacing_remarks)
     from spec_yaml import read_spec, doubtful_values
 except ImportError as error:
     raise SystemExit(f"PyYAML is required: run this with python-tools-python, or pip install PyYAML ({error})")
@@ -4600,7 +4647,7 @@ def main(argv=None):
                 errors.append(f"{where}: {key} is empty")
         notes_errors, notes_warnings = notes_remarks(slide)
         errors += [f"{where}: {remark}" for remark in notes_errors]
-        warnings += [f"{where}: {remark}" for remark in notes_warnings + (plate_remarks(slide) if deck.get("output_mode") == "plate" else [])]
+        warnings += [f"{where}: {remark}" for remark in notes_warnings + (plate_remarks(slide) if deck.get("output_mode") == "plate" else []) + spacing_remarks(slide)]
         if "visual" not in slide and "visual_intent" not in slide:
             errors.append(f"{where}: missing visual (or visual_intent)")
         elif not (_has_content(slide.get("visual")) or _has_content(slide.get("visual_intent"))):
@@ -5261,6 +5308,36 @@ class SpecTests(DeckCase):
             path.write_text(text.replace(f"visible_text:\n    title: {title}\n", f"visible_text: {value}\n"), encoding="utf-8")
             out = quiet(VALIDATE.main, ["--spec", str(path)])[1]
             self.assertEqual(out.count("put it in quotes"), warned, out)
+
+
+class MixedSpacingTests(DeckCase):
+    """Words a page shows with a Chinese character right against a Latin letter or a digit: a warning, still VALID."""
+
+    def test_all_four_directions_are_found(self):
+        for text in ("打開Claude", "Claude很好", "第3", "3章"):
+            self.assertEqual(len(CHECKS.spacing_gaps(text)), 1, text)
+        self.assertEqual(CHECKS.spacing_gaps("用AI做圖卡"), ["用AI做圖卡"])   # two places close together are one
+        self.assertEqual(len(CHECKS.spacing_gaps("打開Claude Code的設定")), 2)
+
+    def test_spaced_words_and_exceptions_are_left_alone(self):
+        for text in ("打開 Claude Code 的設定", "第 3 章", "3D 列印、A4 紙、4K 螢幕、H3 模型、MP4 檔、1080p 畫質", "「AI」很強（GPT）好，Claude。",
+                     "到https://example.com/a看", "寄到me@example.com即可", "改report.html再跑", "放在assets/fonts/裡", "用`npm install`安裝",
+                     "算$x^2+1$的值", "標籤#AI工具 帳號@someone", "色碼#E27F2E很亮", "填{{name}}這格", "純中文，沒有英數。", "plain English 123"):
+            self.assertEqual(CHECKS.spacing_gaps(text), [], text)
+
+    def test_a_page_with_such_words_is_warned_and_still_valid(self):
+        code, out = self.validate(lambda spec: spec["slides"][0].update(visible_text={"title": "用AI做簡報", "items": ["共3步"]}))
+        lines = [line for line in out.splitlines() if "right against a Latin letter or a digit" in line]
+        self.assertEqual((code, len(lines)), (0, 1), out)
+        self.assertTrue(lines[0].startswith("WARN slides[1]: 2 place(s)"), lines)
+        self.assertIn("用AI做簡報 / 共3步", lines[0])
+        code, out = self.validate(lambda spec: spec["slides"][0].update(visible_text={"title": "用 AI 做簡報", "items": ["共 3 步"]}))
+        self.assertEqual((code, "right against" in out), (0, False), out)
+
+    def test_overlay_text_is_read_and_the_picture_brief_is_not(self):
+        self.assertEqual(len(CHECKS.spacing_remarks({"visible_text": "標題", "overlay_blocks": [{"text": "第3章"}, "x", {"text": None}]})), 1)
+        self.assertEqual(CHECKS.spacing_remarks({"visible_text": "標題", "visual": "畫一台3D印表機", "visual_intent": "AI機器人", "speaker_only": "講AI的事"}), [])
+        self.assertEqual(CHECKS.spacing_remarks({}), [])
 
 
 class PictureTests(DeckCase):

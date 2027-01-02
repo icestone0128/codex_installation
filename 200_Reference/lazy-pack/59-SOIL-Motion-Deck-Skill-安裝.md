@@ -256,7 +256,7 @@ name: soil-motion-deck
 description: 製作 SOIL 動畫教學簡報與配套解說影片；使用者要簡報嵌動畫或把教材做成簡報時使用。
 metadata:
   short-description: SOIL 教學簡報與動畫影片
-  version: 0.2.7
+  version: 0.2.8
   last-updated: 2026-12-30
 ---
 
@@ -387,6 +387,7 @@ python3 <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專
 - 深淺深三明治：封面、行動頁、結語是深色，內容頁是淺色
 - 強調色和影片同一色系；淺色頁上用深一階、對比至少 4.5:1 的同色
 - 簡報和影片的數字、用語一致；講者備註含片段秒數、提問停頓與預期答案；練習題答案算過一次
+- 投影片文字、講者備註與影片畫面字，中文和英文、數字之間留一個半形空白（「用 GSAP 做」「第 3 頁」），全形標點旁不留；算式、程式碼、檔名與引用原文照原樣。影片那一半由 `code-animation-video` 的 `build` 與算圖關卡列出漏掉的；簡報用 `markitdown <簡報>.pptx > <草稿>/deck.md` 讀出文字後跑 `python3 <CAV>/scripts/spacing_check.py --text <草稿>/deck.md`（只提醒），逐條補上或寫明為什麼照原樣
 - 影片有數學內容時，交付前跑 `code-animation-video` 的數學檢查（`math_check.py verify`，見它的 `references/math-visuals.md`〈交片前的數學檢查〉），必須通過
 
 依 code-animation-video 完成影片審查。若 Agent 無法目視縮圖，需在交付紀錄中明說並提供總覽圖路徑。

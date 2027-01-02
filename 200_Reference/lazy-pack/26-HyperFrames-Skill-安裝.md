@@ -1887,6 +1887,10 @@ from `runtimes.md`.
   有裝共用技能 `motion-craft` 就再查它的動態做法目錄（`motion_pick.py … --media code-animation`）；registry 先、目錄後，
   衝突時以本技能為準，沒裝就略過。每週核對上游時這一行是刻意保留的本機差異，三方合併後要還在；
   `scripts/local-adaptations.test.mjs` 有一項測試確認它還在、而且它指到的腳本存在。本技能沒有版本欄位，不另外記版本。
+- 2027-01-02（本機，不是上游變更）：`SKILL.md`〈本機閘門〉加一條「Chinese beside English or numbers（本機，2027-01-02）」：
+  自己寫的畫面字、字卡、標籤與字幕，中文和英文、數字之間留一個半形空白；照抄的原文、程式碼、網址、檔名與算式不動；
+  有裝 `code-animation-video` 時用它的 `spacing_check.py --project` 在算圖前列出漏掉的地方（只提醒）。上游原文沒有改，
+  references 也沒有動。每週核對上游時這一條是刻意保留的本機差異。本技能沒有版本欄位，不另外記版本。
 
 ## Merged former local skills
 
@@ -1990,6 +1994,7 @@ Build what was asked: no voiceover or captions and no new aspect ratio unless th
 - **Nothing leaves the machine by default:** no `snapshot --describe`, `capture` keeps `--skip-vision`, no `cloud`/`share`/`publish`/`auth login`/`audio --quality best` without the person's explicit go-ahead and an evaluation row.
 - **Brief from `video-spec-builder`:** a `video-spec.md` in the project root is the person's approved brief. Read it before anything else and build from it; do not interview again or write a competing spec, and use the `TOOL_EVALUATION.md` beside it as the plan gate's evaluation (validate it; do not write a second one). When its style section names one of the eight presets, copy that preset's tokens from `visual-styles.md` (this skill's root) into the project's `design.md` before the first HTML: a preset name alone changes nothing at render time. Where the preset's motion and the spec's shot list disagree, the shot list wins. Order of work, what the spec's component names mean and missing material: `references/video-spec-handoff.md`.
 - **Upstream skills not installed here:** `media-use`, `figma`, `slideshow`, `reverse-any-video`, `style-sampling` (account, credits or paid plan; listed as routes in `video-tool-evaluation`). Where upstream text names one of them, use the local route in the table below or tell the person it needs that paid route.
+- **Chinese beside English or numbers（本機，2027-01-02）:** text written here for the screen (titles, cards, labels, captions) keeps one half-width space between a Chinese character and an English word or a number (「打開 Claude Code 的設定」「第 3 章」), none beside full-width punctuation; words copied as given (a quotation, lyrics, a brand's own spelling), code, URLs, file names and math stay as written. With `code-animation-video` installed, `python3 "{{SYNC_ROOT}}/skills/code-animation-video/scripts/spacing_check.py" --project <dir>` lists every miss before a render (warnings only).
 
 ## Contract
 
@@ -61547,10 +61552,11 @@ test("sound.md keeps the two local notes that settle the clash with code-animati
   for (const { upstream, tag, names } of cases) {
     const at = lines.findIndex((line) => line.includes(upstream) && !line.includes("本機註記"));
     assert.ok(at !== -1, `upstream sentence kept: ${upstream}`);
-    const note = lines.slice(at + 1, at + 4).find((line) => line.startsWith(`> 本機註記（2026-12-29，${tag}）`));
+    const note = lines.slice(at + 1, at + 4).find((line) => line.startsWith("> 本機註記（2026-12-29，") && line.split("）")[0].endsWith(`，${tag}`)); // a later edit adds its date before the tag
     assert.ok(note, `a local note follows "${upstream}"`);
     for (const name of names) assert.ok(note.includes(name), `the ${tag} note names ${name}`);
-    assert.ok(note.includes("為準") && note.includes("例外"), `the ${tag} note says which side wins and when not`);
+    // 2027-01-01: both notes were rewritten around the global rule "ask where the material comes from first"
+    assert.ok(note.includes("影片素材來源先問") && note.includes("仍然適用"), `the ${tag} note names the rule it follows and what still holds of the upstream sentence`);
   }
   assert.ok(read("../NOTICE.md").includes("本機註記（2026-12-29"), "NOTICE.md logs the two notes");
   const cav = here("../../code-animation-video/");
@@ -74855,7 +74861,7 @@ name: agent-wrapped
 description: "觸發：做我的 Wrapped、Claude／Codex／ChatGPT Wrapped、AI 年度回顧影片。只讀本機歷史不上傳，做 60 秒直式片。"
 metadata:
   short-description: "用本機 Claude／Codex／ChatGPT 歷史做 60 秒年度回顧影片"
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2027-01-02"
 ---
 
@@ -74951,6 +74957,7 @@ metadata:
 ## 踩坑
 
 - 範例 `references/claude.json`、`references/demo.json` 是虛構的，`demo: true` 會在片上印出 `FICTIONAL DEMO`。
+- **自己寫的中文欄位留半形空白。** 片上由 Agent 寫的字（標籤、旁註、稱號、回憶的前後兩句這類）裡，中文和英文、數字之間留一個半形空白（「用 Claude Code 寫了 3 支腳本」），全形標點旁不留；從對方歷史引用的原句、重複短句與關鍵字一字不改。`check` 不查這一項，建置前的確認清單與 `snapshot --review` 時自己逐欄看。
 - **版型與計數器只認英文。** 重複提示只收 39 字以內、英文字母開頭的短句；心情關鍵字只有英文。中文為主的歷史，`repeated` 與 `cues` 常常是空的（用真實的中文歷史實測過），那幾段就省略；非英文的重複短句（20 字以內）另外列在 `repeatedOtherScripts`，要用就照下一句放中文字型。片上的介面字也是英文；要放中文字時，主題本身沒有中文字型，照〈個人風格優先序〉第 ② 順位用 `arry-personal-style.yaml` 的內文字型（沒有這個檔就用 Noto Sans TC），照 `hyperframes` 的 `references/format.md`〈Fonts〉把字型檔放進專案 `assets/fonts/` 並加 `@font-face`，渲染後抽格確認字形。
 - 心情關鍵字也會命中貼上的範例、反話與否定句，一定要回原文看。
 - Codex 讀取器只算互動對話（`threads.source` 是 `vscode` 或 `cli`、不是子代理）；其他來源（例如非互動執行）不算。

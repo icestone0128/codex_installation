@@ -180,7 +180,8 @@ scripts/transcribe.bat
 scripts/transcribe.command
 tests/test_audio_notes.py
 tests/test_audio_to_md.py
-tests/test_context_default.py'
+tests/test_context_default.py
+tests/test_notes_spacing.py'
 if [ -d "$lazypack_skill_dir" ]; then
   lazypack_real="$(cd -P "$lazypack_skill_dir" && pwd -P)"
   lazypack_links="$(printf '%s\n' "$lazypack_shipped" | while IFS= read -r lazypack_rel; do
@@ -263,7 +264,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/SKILL.md" <<'AGENT_LAZYPACK_AUDIO_TO_MD_
 name: audio-to-md
 description: "要把錄音、podcast、會議、訪談、演講或課程錄影轉成帶時間戳的逐字稿 Markdown 時使用；也把短口述整理成待辦、把錄影或直播整理成精華筆記。"
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   last-updated: "2027-01-02"
 ---
 
@@ -622,6 +623,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" "<原稿.m
 - **語音備忘**（幾十秒到幾分鐘的口述）：`audio_notes.py memo <逐字稿或音檔>` → `<名稱>_語音備忘.md`。整理成待辦條列，每項一行（動作、對象、期限有講才寫）；聽不準的詞標 `〔？…〕` 不猜；原始逐字稿附在最後一節。
 - **精華筆記**（錄影、直播、課程）：`audio_notes.py highlights <逐字稿…或音檔>` → `<名稱>_精華筆記.md`。依主題重排，每條重點附 `[時間點]`；講者口誤或事後更正另列在「更正」；原始逐字稿留著。長錄影把所有 part 一起給，一次讀一個 part。
 - 整理完跑 `audio_notes.py check <筆記.md>`，看到 `RESULT=PASS` 才交付；回報附這一行與所有 WARN。
+- 校稿成品與這兩種筆記裡，中文和英文字、數字之間留一個半形空白（「打開 Notion 的資料庫」「買 3 瓶」），全形標點旁邊不留：摘要、重點、待辦是自己寫的照留，逐字行只補空白、不動字（`check_proofread.py` 不把空白算成字）；Phase 1 原稿、「原始逐字稿」一節與引號裡講者的原話不改。`audio_notes.py check` 會把筆記裡沒留的逐處列成 `WARN`。
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_notes.py" memo "<口述.m4a>" --local-only
@@ -2394,6 +2396,48 @@ def check_highlights(text: str, sources: list[Path]) -> tuple[list[str], list[st
     return fails, warns
 
 
+# 整理出來的筆記裡，中文字緊貼英文字母或數字（兩個方向都算）只 WARN。只看中英、中數的交界，A4、MP4、1080p 這類
+# 英數混合的一個詞內部不算。不看的：「原始逐字稿」「聽錯詞表命中」兩節（照抄來源）、開頭的 YAML、〔？…〕裡聽不準的詞、
+# 引號裡講者的原話、程式碼、網址、信箱、路徑與檔名、$…$ 數學式。
+SPACING_CJK = "\u3400-\u9fff"
+SPACING_SKIP = re.compile(
+    r"```.*?```|`[^`\n]*`|\$[^$\n]+\$|〔？[^〕\n]*〕|「[^「」\n]*」|『[^『』\n]*』"
+    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
+    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
+    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*"
+    r"|(?<![A-Za-z0-9])(?=[0-9_.\-/]*[A-Za-z_])[A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)+/?"
+    r"|[A-Za-z0-9_\-\u3400-\u9fff]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|m4a|wav|srt|vtt|sh|zip)(?![A-Za-z0-9])",
+    re.DOTALL | re.IGNORECASE,
+)
+SPACING_GAP = re.compile(rf"(?=([{SPACING_CJK}][A-Za-z0-9]|[A-Za-z0-9][{SPACING_CJK}]))")
+SPACING_STOP = "\x00，。；：！？、,;:!?（）()「」『』"
+
+
+def missing_spaces(note: str) -> list[str]:
+    """筆記裡（不含照抄來源的兩節）中文和英文字母、數字之間沒有半形空白的每一小段。"""
+    body = note.split("\n---", 1)[1] if note.startswith("---") and "\n---" in note else note
+    kept = [f"{title}\n" + "\n".join(lines) for _, title, lines in sections_of(body)
+            if not title.startswith(("原始逐字稿", "聽錯詞表命中"))]
+    text = "\n".join(kept).replace("**", "")
+    masked = SPACING_SKIP.sub(lambda m: "\x00" * len(m.group(0)), text)
+    found, seen_to = [], 0
+    for m in SPACING_GAP.finditer(masked):
+        lo, hi = m.start(), m.start() + 2
+        if lo < seen_to:
+            continue  # 已經在上一小段裡
+        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SPACING_STOP:
+            lo -= 1
+        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in SPACING_STOP:
+            hi += 1
+        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
+            hi += 1
+        found.append(text[lo:hi])
+        seen_to = hi
+    return found
+
+
 def command_check(args) -> int:
     if not args.note.is_file():
         raise Problem(f"找不到 {args.note}")
@@ -2416,6 +2460,10 @@ def command_check(args) -> int:
         found = check_memo(text, sources) if kind == "voice-memo" else check_highlights(text, sources)
         fails += found[0]
         warns += found[1]
+    gaps = missing_spaces(text)
+    if gaps:
+        warns.append(f"中文和英文、數字之間沒留半形空白 {len(gaps)} 處（原始逐字稿、引號裡的原話、檔名、網址不算）："
+                     + "、".join(f"「{g}」" for g in gaps))
     left = text.count(PLACEHOLDER)
     if left:
         fails.append(f"還有 {left} 處「{PLACEHOLDER}…）」沒換掉")
@@ -9069,6 +9117,64 @@ class SkeletonTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_CONTEXT_DEFAULT_PY_A03D3F4BA7
+
+# audio-to-md/tests/test_notes_spacing.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_notes_spacing.py")"
+cat > "{{SYNC_ROOT}}/skills/audio-to-md/tests/test_notes_spacing.py" <<'AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_NOTES_SPACING_PY_912A83FF4B'
+"""audio_notes.py check 的中英文空白提醒：只 WARN、不 FAIL；照抄來源的兩節不看。"""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper
+
+import test_audio_notes as base
+
+notes = base.notes
+
+
+def hits(sentence):
+    return notes.missing_spaces(f"---\ntype: voice-memo\nsources: [\"a1b2逐字稿.md\"]\n---\n# 備忘\n\n## 待辦\n\n- [ ] {sentence}\n")
+
+
+class SpacingUnit(unittest.TestCase):
+    def test_reports_all_four_directions(self):
+        for sentence in ("把檔案傳到Notion", "打開 Notion的資料庫", "買3 瓶牛奶", "買 3瓶牛奶", "用**Notion**整理"):
+            self.assertEqual(len(hits(sentence)), 1, sentence)
+
+    def test_not_reported(self):
+        for sentence in ("把檔案傳到 Notion，買 3 瓶牛奶（期限：明天 15:00 前）", "印 A4、轉 MP4、1080p。", "先講工具 [21:00]",
+                         "他說「用GPT改3次」", "聽到〔？Call Desk的設定〕", "檔案是meeting_01.m4a那個", "執行`ffmpeg -i a.mp4`後",
+                         "見https://example.com/x的說明", "放在100_Todo/drafts/裡"):
+            self.assertEqual(hits(sentence), [], sentence)
+
+    def test_copied_sections_and_front_matter_are_skipped(self):
+        note = ("---\ntype: highlights\nnote: 共3段\n---\n## 主題：工具\n\n- 先講工具 [00:01]\n\n"
+                "## 聽錯詞表命中\n\n- 第3行Call Desk\n\n## 原始逐字稿\n\n**[00:01]** 我用GPT寫了3次\n")
+        self.assertEqual(notes.missing_spaces(note), [])
+
+
+class SpacingInCheck(base.MemoTests):
+    def test_missing_space_is_a_warning_not_a_failure(self):
+        note = self.make()
+        self.fill(note, todo="- [ ] 把報價單傳到Notion（期限：明天 15:00 前）")
+        code, out, _ = base.run("check", note)
+        self.assertEqual((code, out.strip().splitlines()[-1]), (0, "RESULT=PASS"), out)
+        self.assertIn("WARN  中文和英文、數字之間沒留半形空白 1 處", out)
+        self.assertIn("傳到Notion", out)
+
+    def test_spaced_note_has_no_spacing_warning(self):
+        note = self.make()
+        self.fill(note, todo="- [ ] 把報價單傳到 Notion（期限：明天 15:00 前）")
+        self.assertNotIn("半形空白", base.run("check", note)[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AUDIO_TO_MD_TESTS_TEST_NOTES_SPACING_PY_912A83FF4B
 
 if [ -n "$lazypack_backup" ]; then
   lazypack_changed="$(find "$lazypack_backup" -type f -not -name .DS_Store -not -path '*/.venv/*' -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/__pycache__/*' -not -path '*/.pytest_cache/*' -not -path '*/local-examples/*' | LC_ALL=C sort | while IFS= read -r lazypack_file; do

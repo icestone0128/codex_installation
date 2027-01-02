@@ -245,7 +245,7 @@ name: social-cards
 description: "觸發：Social Cards、$social-cards、做圖卡、幫我做 IG 圖、IG 圖卡、輪播貼文、/cards。把文章、筆記、網址或文字轉成品牌風格的社群 PNG 圖卡。"
 metadata:
   short-description: Social Cards
-  version: "0.3.3"
+  version: "0.3.4"
   last-updated: "2027-01-02"
 ---
 
@@ -257,6 +257,7 @@ metadata:
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 卡上給人看的字，中文和英文、數字之間留一個半形空白（「用 AI 做圖卡」「第 3 步」），全形標點旁邊不留；帳號、主題標籤、網址照原樣，使用者逐字給的標題與引文不改（那個元素加 `data-verbatim`）。截圖前檢查會把漏掉的逐處列成提醒，匯出前補上，或在回報寫明為什麼不改。
 
 ## Trigger Phrases
 
@@ -5160,6 +5161,101 @@ export function templateColorsLeft(html) {
     .map(([theme, color]) => `${theme} ${color}`);
 }
 
+// ---- 中文和英數之間的半形空白（只提醒）----
+const CJK = '\\u3400-\\u4dbf\\u4e00-\\u9fff';
+const SPACING_GAP = new RegExp(`(?<=[${CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[${CJK}])`, 'g');
+// 不算的片段：數學式、行內程式碼、樣板變數、網址、信箱、帳號與主題標籤、路徑、檔名。整段換成一個佔位字元再找交界。
+const SPACING_EXEMPT = new RegExp([
+  '\\$\\$.+?\\$\\$', '\\$[^$\\n]+\\$', '\\\\\\(.+?\\\\\\)', '\\\\\\[.+?\\\\\\]', '`[^`\\n]+`', '\\{\\{.*?\\}\\}', '\\$\\{.*?\\}',
+  `(?:https?://|www\\.)[^\\s\\u3000-\\u303f\\uff00-\\uffef${CJK}]+`,
+  '[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+',
+  '[@#][^\\s@#\\u3000-\\u303f\\uff00-\\uffef]+',
+  '(?:[A-Za-z0-9_.~-]*/)+[A-Za-z0-9_.~-]*',
+  '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\.[A-Za-z][A-Za-z0-9]{1,4}(?![A-Za-z0-9])',
+].join('|'), 'gs');
+const SPACING_INLINE = new Set('a abbr b bdi bdo cite del dfn em font i ins mark s small span strong u'.split(' '));
+const SPACING_SKIP = new Set('script style code pre kbd samp var sub sup math textarea blockquote q template noscript'.split(' '));
+const SPACING_SKIP_INLINE = new Set('code kbd samp var sub sup q'.split(' '));
+const SPACING_VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
+const SPACING_SKIP_CLASS = /(?:^|[\s_-])(?:katex|mathjax|math|formula|code|verbatim)(?:$|[\s_-])/i;
+const SPACING_TOKEN = /<!--[\s\S]*?(?:-->|$)|<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>|[^<]+|</g;
+const SPACING_CLASS = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const SPACING_ENTITY = { '&nbsp;': ' ', '&ensp;': ' ', '&emsp;': ' ', '&thinsp;': ' ', '&#160;': ' ', '&amp;': '&' };
+const SPACING_MASK = '\ufffc';
+
+// 一段給人看的文字裡，中文字緊貼英文字母或數字的地方（兩個方向都算）；擠在一起的幾個交界（「用AI做圖」）合成一處。
+export function spacingGapsInText(text) {
+  const masked = String(text).replace(SPACING_EXEMPT, SPACING_MASK);
+  const spans = [];
+  for (const match of masked.matchAll(SPACING_GAP)) {
+    const last = spans[spans.length - 1];
+    if (last && match.index - last[1] <= 8) last[1] = match.index;
+    else spans.push([match.index, match.index]);
+  }
+  return spans.map(([start, end]) => masked.slice(Math.max(0, start - 5), end + 5).replace(/\n/g, ' ').replaceAll(SPACING_MASK, '…').trim());
+}
+
+// 卡片原始碼裡看得到的字：回傳 [{ line, text }]。粗體、連結這類行內標籤前後的字接起來看（兩個行內元素緊鄰並排時不接）；
+// script、style、code、pre、kbd、數學式、引文（blockquote、q）、上下標、屬性值，以及標了 data-verbatim 的元素不看。
+export function spacingGapsInHtml(html) {
+  const found = [];
+  let pieces = [];
+  let firstLine = 1;
+  const skipping = [];
+  let justClosed = false;
+  const flush = () => {
+    for (const text of spacingGapsInText(pieces.join(''))) found.push({ line: firstLine, text });
+    pieces = [];
+  };
+  for (const match of html.matchAll(SPACING_TOKEN)) {
+    const closing = match[1];
+    const name = (match[2] || '').toLowerCase();
+    const attrs = match[3] || '';
+    if (!name) {
+      let token = match[0];
+      if (token.startsWith('<!--')) continue;
+      if (!skipping.length) {
+        if (!pieces.length) {
+          const lead = token.length - token.trimStart().length;
+          firstLine = html.slice(0, match.index + lead).split('\n').length;
+        }
+        for (const [entity, plain] of Object.entries(SPACING_ENTITY)) token = token.replaceAll(entity, plain);
+        pieces.push(token);
+        justClosed = false;
+      }
+      continue;
+    }
+    const selfClosed = attrs.trimEnd().endsWith('/') || SPACING_VOID.has(name);
+    if (skipping.length) {
+      if (name === skipping[skipping.length - 1]) {
+        if (closing) skipping.pop();
+        else if (!selfClosed) skipping.push(name);
+      }
+      continue;
+    }
+    const classes = SPACING_CLASS.exec(attrs);
+    const marked = /\bdata-verbatim\b/i.test(attrs) || (classes && SPACING_SKIP_CLASS.test(classes[1] || classes[2] || classes[3] || ''));
+    if (!closing && !selfClosed && (SPACING_SKIP.has(name) || marked)) {
+      skipping.push(name);
+      if (SPACING_INLINE.has(name) || SPACING_SKIP_INLINE.has(name)) pieces.push(SPACING_MASK);  // 行內的略過段：前後的字不要接在一起
+      else flush();
+      continue;
+    }
+    if (name === 'wbr') continue;
+    if (!SPACING_INLINE.has(name) || (justClosed && !closing)) flush();
+    justClosed = Boolean(closing) && SPACING_INLINE.has(name);
+  }
+  flush();
+  return found;
+}
+
+export function spacingWarning(gaps, shown = 30) {
+  const spots = gaps.map((gap) => (typeof gap === 'string' ? `「${gap}」` : `第 ${gap.line} 行「${gap.text}」`));
+  const more = spots.length > shown ? `…（只列前 ${shown} 處）` : '';
+  return `中文和英文、數字之間沒有半形空白：${spots.length} 處：${spots.slice(0, shown).join('；')}${more}`
+    + '（自己寫的字補上空白；使用者逐字給的標題與引文不改，在那個元素加 data-verbatim；程式碼、網址、檔名、帳號不用改）';
+}
+
 export function scanSource(html) {
   const problems = [];
   const warnings = [];
@@ -5174,6 +5270,8 @@ export function scanSource(html) {
   if (/fonts\.(googleapis|gstatic)\.com/i.test(source)) {
     warnings.push('還連著 Google Fonts（截圖時網路會被擋，字型改由技能內附檔案載入；可刪掉那行 <link>）');
   }
+  const gaps = spacingGapsInHtml(html);
+  if (gaps.length) warnings.push(spacingWarning(gaps));
   return { problems, warnings };
 }
 
@@ -6763,6 +6861,7 @@ import {
   TEMPLATE_MAIN_COLORS, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, otherFileProblems, outside, overlap, parseArgs,
   parseFontStack, scanSource, templateColorsLeft, unmatchedFamilies,
   LONE_PLACEHOLDER, NEAR_SAME_CONTRAST, UPSCALE_LIMIT, backdropColours, contrastRatio, lowestContrast, upscale,
+  spacingGapsInHtml, spacingGapsInText, spacingWarning,
 } from '../scripts/card_checks.mjs';
 import { aliasKey, collectFontUsage, resolveFamilies } from '../scripts/card_fonts.mjs';
 import { BUNDLED_FACES, FONT_DIR, buildFontCss, missingFontFiles, nearestWeight } from '../scripts/fonts.mjs';
@@ -7234,6 +7333,43 @@ test('字色和底色幾乎相同只提醒；看得見的淡字、有描邊陰�
   const both = evaluateWarnings(textWith([{ front: [{ label: 'div.patch', color: [255, 255, 255, 1], stops: [] }], color: [253, 253, 253, 1], layers: [WHITE] }]));
   assert.equal(both.length, 1);
   assert.match(both[0], /色塊蓋住/);
+});
+
+test('中文字緊貼英文字母或數字只提醒：中英、英中、中數、數中都列出來', () => {
+  for (const words of ['打開Claude', 'Claude很好', '第3', '3章']) assert.equal(spacingGapsInText(words).length, 1, words);
+  assert.deepEqual(spacingGapsInText('用AI做圖卡'), ['用AI做圖卡'], '擠在一起的兩個交界算一處');
+  assert.equal(spacingGapsInText('打開Claude Code的設定').length, 2);
+  const { problems, warnings } = scanSource('<div class="card"><h1>用AI做圖卡</h1><p>共3步驟</p></div>');
+  assert.deepEqual(problems, [], '只提醒，不擋匯出');
+  const lines = warnings.filter((w) => w.includes('沒有半形空白'));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /2 處/);
+  assert.match(lines[0], /第 1 行「用AI做圖卡」/);
+  assert.match(spacingWarning(['甲A', '乙B', '丙C', '丁D'], 3), /只列前 3 處/);
+});
+
+test('有空白的字、程式碼、網址、檔名、帳號、數學式、引文與屬性值不提醒', () => {
+  for (const words of ['打開 Claude Code 的設定', '第 3 章', '3D 列印、A4 紙、4K 螢幕、H3 模型、MP4 檔、1080p 畫質',
+    '「AI」很強（GPT）好，Claude。', '到https://example.com/a看', '寄到me@example.com即可', '改report.html再跑',
+    '放在assets/fonts/裡', '用`npm install`安裝', '算$x^2+1$的值', '標籤#AI工具 帳號@someone', '色碼#E27F2E很亮',
+    '填{{name}}這格', '純中文，沒有英數。', 'plain English 123']) {
+    assert.deepEqual(spacingGapsInText(words), [], words);
+  }
+  const page = '<html><head><title>報告</title><style>.a{color:red}/*中文abc*/</style></head><body>\n'
+    + '<h1>用<b>AI</b>做圖卡</h1>\n'
+    + '<p>執行<code>npm</code>安裝，見<a href="中文abc.html" title="圖1說明">說明</a>。</p>\n'
+    + '<p class="katex">設x為3則</p><div data-verbatim>原文abc照抄</div>\n'
+    + '<blockquote>他說AI很好</blockquote><pre>中文abc</pre>\n'
+    + '<p>第 3 章<br>共5頁</p><script>var a="中文abc"</script><!-- 註解abc -->\n'
+    + '<div><b>0.9s</b><span>載入時間</span></div>\n</body></html>';
+  assert.deepEqual(spacingGapsInHtml(page), [{ line: 2, text: '用AI做圖卡' }, { line: 6, text: '共5頁' }]);
+});
+
+test('16 個範本與版型總覽本身沒有中英緊貼的字', () => {
+  const files = ['orange-light', 'blue-dark', 'brand-light', 'brand-dark']
+    .flatMap((theme) => readdirSync(join(SKILL, 'assets', theme)).filter((f) => f.endsWith('.html')).map((f) => join(SKILL, 'assets', theme, f)));
+  assert.equal(files.length, 16);
+  for (const file of [...files, join(SKILL, 'preview-all.html')]) assert.deepEqual(spacingGapsInHtml(readFileSync(file, 'utf8')), [], file);
 });
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_CARD_CHECKS_TEST_MJS_B84A825384
 

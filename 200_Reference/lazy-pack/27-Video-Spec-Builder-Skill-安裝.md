@@ -1863,7 +1863,7 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 metadata:
   short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
-  version: "1.4.2"
+  version: "1.4.3"
   last-updated: "2026-12-30"
 ---
 
@@ -10779,7 +10779,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - **時間**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暫停頓」；下一鏡的開始 = 上一鏡的結束，中間不留空隙也不重疊（轉場的時間算進前後鏡，或獨立成一鏡）
 - **型別**：A-roll（主線講解）/ B-roll（輔助鏡頭）/ 轉場（獨立成鏡的過場如反白閃屏）
 - **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記。這一格只放元件 ID（多個用 `+` 連接，括號裡可加一句用途）；檔案路徑寫到「素材依賴」，不寫在這裡。照片、實拍、螢幕錄影為主的鏡頭用 `media.*`，要疊字幕、關鍵詞、大字就用 `+` 接疊加層元件（`components-catalog.md` [使用方式]、[實拍與照片]）
-- **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）
+- **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）；兩格裡給觀眾看的中文和英文、數字之間留一個半形空白（「打開 Claude Code 的設定」「第 3 章」，字幕跟著旁白走），全形標點旁不留，使用者指定的原句與引文照原樣
 - **期待內容**：這一鏡傳達的具體資訊（資料 / 概念 / 情緒 / 動作），不接受空話
 - **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
 - **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來。用了 `media.*` 的鏡頭要寫取景：預設保持原比例、原取景，整張放進畫面；要裁切、改比例、推近到切掉人或物，在同一句寫明誰要求的（「使用者要求裁成 9:16」「依王老師要求推近到臉」），沒要求就不做；沒寫的檢查程式會擋（保留原取景是常設規則）。使用者給過常設同意的素材，同一句寫「依使用者常設同意：…」引用，不必每支片重問；涵蓋範圍見 `components-catalog.md`〈實拍與照片〉
@@ -10845,6 +10845,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 | 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上（`media.*` 不算）；用了佔位元件 |
 | 實拍與照片（`media.*`） | 一鏡有兩個以上 media 主體（`media.archival-footage` 不算）；畫面描述寫了裁切、改比例、重新取景、拉伸，同一句卻沒寫誰要求的（「使用者／本人／客戶／委託人／業主（的）要求或同意」「Alex 要求」這類英文名字、「王老師的要求」這類帶稱謂的名字、「依 某某 要求／指示」都算；常設同意要在「常設」前面寫是誰的：「依使用者常設同意：…」「（使用者常設同意）」「依 Alex 常設同意」算，「依常設同意」「依先前的常設同意」「依常設之同意」不算；主體和常設之間可以寫時間（「依使用者 2026 年 12 月的常設同意」算），寫了「以外」「撤回」「撤銷」這類排除或收回的字不算；括號裡的逗號不切句；「不裁切」「無裁切」「不拉伸變形」「裁切：無」這類否定不算裁切；「非使用者要求」「未經使用者同意」不算同意）；素材依賴寫「無」（「無，…」也算）；用了 `media.archival-footage` 卻在屏顯文案、畫面描述、素材依賴都找不到明確的出處寫法：出處、來源：／來源加名稱或網址／來源頁、版權、授權：、©、credit、courtesy、畫面提供／提供：，或「畫面：」後面接英文名稱（「左畫面：發射塔」「光線來源在左」「素材：a.mp4」不算）。素材依賴整格是待補標記時，出處這條跟著待補規則走（`--draft` 時警告） | 播影片的 media 元件沒寫入出點：「入點」「出點」「原片 …」「整段」「定格」或原片的時間區間（`00:12–00:22`、`12.0s–22.0s`；寫在聲音檔或旁白後面的區間不算）都算；照片元件不必寫，`media.archival-footage` 只接照片元件時也不必 |
 | A-roll 旁白 | 寫「無」或用省略號 | — |
+| 中英文間距 | — | 旁白文案、屏顯文案（有引號時只看引號裡的字）裡中文貼著英文字母或數字、中間沒有半形空白；程式碼、網址、檔名、算式、色碼不算 |
 | 動效、轉場 | 出現 ms、ease、cubic-bezier 這類動畫參數 | — |
 | 反白閃屏 | 超過 2 次；兩次間隔不到 8s（轉場欄、元件、畫面描述、動效要點都算；同一鏡重複描述同一次不重複算，「不用反白閃屏」不算） | — |
 | TTS | 沒寫男聲或女聲；寫了但還是待定（含只寫一種、後面標待確認，或寫都可以） | 沒寫 `voice-reply` 路線；出現 voice ID |
@@ -11707,6 +11708,29 @@ def text_units(value: str) -> int:
     return len(re.findall(r"[㐀-鿿]", value)) + len(re.findall(r"[A-Za-z0-9]+", value))
 
 
+SPACING_GAP = re.compile(r"(?=[㐀-䶿一-鿿][A-Za-z0-9]|[A-Za-z0-9][㐀-䶿一-鿿])")
+SPACING_EXEMPT = re.compile(r"`[^`\n]*`|(?:https?://|www\.)[^\s\"'「」，。）]+|\$[^$\n]+\$|#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])"
+                            r"|[A-Za-z0-9_./-]*[A-Za-z0-9_]\.(?:md|txt|json|html|js|css|srt|mp4|mov|mp3|wav|png|jpe?g|svg|pdf)(?![A-Za-z0-9])")
+SHOWN_QUOTE = re.compile(r"[\"“]([^\"“”\n]+)[\"”]|「([^「」\n]+)」")
+
+
+def unspaced(value: str | None, quoted_only: bool = False) -> list[str]:
+    """Where Chinese touches a Latin letter or a digit with no half-width space between (either order), as short
+    snippets. Code spans, URLs, $math$, colour codes and file names are left out. `quoted_only`: a cell that mixes
+    directions with the words shown on screen (屏顯文案) is read inside its quotation marks when it has any."""
+    value = value or ""
+    parts = [a or b for a, b in SHOWN_QUOTE.findall(value)] if quoted_only and SHOWN_QUOTE.search(value) else [value]
+    out = []
+    for part in parts:
+        masked = SPACING_EXEMPT.sub(lambda m: "\ue001" * len(m.group(0)), part)
+        last = -99
+        for m in SPACING_GAP.finditer(masked):
+            if m.start() - last > 12:
+                out.append(part[max(0, m.start() - 6):m.start() + 8].strip())
+            last = m.start()
+    return out
+
+
 def spoken_or_shown(value: str | None) -> str:
     """The cell's text, or "" when it says there is none (`無`, `無（純演示）`) or is still pending."""
     value = value or ""
@@ -12217,6 +12241,7 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
     usage: dict[str, int] = {}
     extras: dict[str, list[str]] = {}
     have_no_path: list[str] = []
+    unspaced_cells: list[str] = []
     narration: list[tuple[str, int, float]] = []
     for idx, sc in enumerate(scenes, 1):
         tag = f"Scene {sc['num']}"
@@ -12296,6 +12321,11 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
             elif shown_text and idx == len(scenes) and dur <= LAST_LINE_SECONDS + EPS:
                 rep.warn(f"{tag}：末鏡有屏顯文字但只有 {dur:.1f}s；算圖端要求全片最後一行字在畫面上停滿 "
                          f"{LAST_LINE_SECONDS:g}s（line_unread），進場和淡出還要佔時間，這一鏡要比 {LAST_LINE_SECONDS:g}s 長")
+        # Half-width space between Chinese and English words or numbers: what the viewer reads (captions follow the narration).
+        for name, text, quoted in (("旁白文案", said, False), ("屏顯文案", shown_text, True)):
+            gaps = unspaced(text, quoted)
+            if gaps:
+                unspaced_cells.append(f"{tag}「{name}」{'、'.join('「' + g + '」' for g in gaps[:3])}{'…' if len(gaps) > 3 else ''}")
         # Narration length, compared with the declared rate after the loop.
         if start is not None and end is not None and end > start:
             narration.append((tag, spoken_units(said)["total"] if said else 0, end - start))
@@ -12350,6 +12380,10 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
         rep.warn(f"元件欄有 catalog 以外的文字「{part[:30]}」（{where}，共 {len(tags)} 鏡）；"
                  "是素材就寫到「素材依賴」，是 catalog 沒有的元件就用 broll-abstract.placeholder 並在 § 9 登記")
 
+    if unspaced_cells:
+        rep.warn(f"中文和英文、數字之間沒有半形空白（{len(unspaced_cells)} 格）：" + "；".join(unspaced_cells[:6])
+                 + ("…" if len(unspaced_cells) > 6 else "") + "。自己寫的字補上（「打開 Claude Code 的設定」「第 3 章」）；"
+                 "使用者指定的原句、引文照原樣")
     if have_no_path:
         where = "、".join(have_no_path[:4]) + ("…" if len(have_no_path) > 4 else "")
         rep.warn(f"「素材依賴」寫了已有素材卻沒有路徑（{where}），§ 5「已有素材」也沒列；補上相對路徑")
@@ -14504,6 +14538,39 @@ class CliTests(unittest.TestCase):
             data = json.loads(r.stdout)
             self.assertTrue(data["ok"])
             self.assertTrue(data["tool_evaluation_checked"])
+
+
+class SpacingTests(unittest.TestCase):
+    """Chinese touching an English word or a number in what the viewer reads: a warning, never an error."""
+
+    def warned(self, narr="無", shown="開張"):
+        text = spec([scene("01", "0.0", "4.0", narr=narr).replace("屏顯文案：開張", f"屏顯文案：{shown}"),
+                     scene("02", "4.0", "10.0", comp="broll-hero.big-number")])
+        rep, _ = run(text)
+        self.assertEqual(rep.errors, [])
+        return [w for w in rep.warnings if "半形空白" in w]
+
+    def test_all_four_directions_are_reported(self):
+        for cell in ("打開Claude", "Claude的設定", "第3", "3章"):
+            with self.subTest(cell=cell):
+                self.assertEqual(len(self.warned(shown=cell)), 1)
+                self.assertEqual(len(self.warned(narr=cell + "今天開張")), 1)
+
+    def test_one_warning_names_each_cell(self):
+        found = self.warned(narr="今天用AI做麵包", shown='hero 大字 "第3家店"，accent 色')
+        self.assertEqual(len(found), 1)
+        self.assertIn("Scene 01「旁白文案」「今天用AI做麵包」", found[0])
+        self.assertIn("Scene 01「屏顯文案」「第3家店」", found[0])
+
+    def test_what_is_written_right_or_is_not_prose_stays_quiet(self):
+        for cell in ("打開 Claude Code 的設定", "第 3 章", "4K 與 MP4、1080p", "見`npm run build`的輸出", "網址https://example.com/a在這",
+                     "檔名是index.html喔", "算$x^2$的值", "主色#FF7A1A很亮", 'hero大字 "第 3 家店"，用accent色'):
+            with self.subTest(cell=cell):
+                self.assertEqual(self.warned(shown=cell), [])
+
+    def test_the_bundled_example_has_none(self):
+        rep, _ = run((SKILL / "examples" / "video-spec-spacex.md").read_text(encoding="utf-8"))
+        self.assertEqual([w for w in rep.warnings if "半形空白" in w], [])
 
 
 if __name__ == "__main__":

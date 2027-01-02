@@ -372,7 +372,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先確認需求與計劃再實作。"
 metadata:
   short-description: 先確認需求與計劃（Quick 或 RDQ），同意後才實作
-  version: "0.3.13"
+  version: "0.3.14"
   last-updated: "2027-01-02"
 ---
 
@@ -433,7 +433,7 @@ metadata:
 
 ## 共用溝通原則
 
-- 全程使用繁體中文。
+- 全程使用繁體中文。規格卡、計劃與提問裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「名額 20 人」「用 Google 表單」），全形標點旁邊不留；使用者的原話放引號照抄，程式碼、檔名、路徑與網址不動。`check_rdq_spec.py` 會逐處 `WARN`。
 - 不重問對話、附件、專案規則、`HANDOFF.md` 或現有檔案已經回答的事項。
 - Quick 模式一次只問一個主要問題。
 - RDQ 模式可在同一輪列出多個選項題與建議，題數與輪數照 `rdq-method.md` 的互動預算。
@@ -1633,6 +1633,45 @@ def find_section(sections, name):
     return None
 
 
+# 中文字緊貼英文字母或數字（兩個方向都算）只 WARN。只看中英、中數的交界，A4、MP4、1080p 這類英數混合的
+# 一個詞內部不算；粗體記號先拿掉再看（「用**Zoom**上課」照樣算）。不看的：程式碼區塊與反引號、引號裡的
+# 原話、網址、信箱、路徑與檔名、$…$ 數學式、<!-- 註解 -->。
+SPACING_CJK = "\u3400-\u9fff"
+SPACING_SKIP = re.compile(
+    r"```.*?```|~~~.*?~~~|`[^`\n]*`|<!--.*?-->|\$[^$\n]+\$|「[^「」\n]*」|『[^『』\n]*』"
+    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
+    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
+    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)*"
+    r"|(?<![A-Za-z0-9])(?=[0-9_.\-/]*[A-Za-z_])[A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)+/?"
+    r"|[A-Za-z0-9_\-\u3400-\u9fff]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|srt|sh|zip)(?![A-Za-z0-9])",
+    re.DOTALL | re.IGNORECASE,
+)
+SPACING_GAP = re.compile(rf"(?=([{SPACING_CJK}][A-Za-z0-9]|[A-Za-z0-9][{SPACING_CJK}]))")
+SPACING_STOP = "\x00，。；：！？、,;:!?（）()「」『』"
+
+
+def missing_spaces(body: str) -> list[str]:
+    """本文裡中文和英文字母、數字之間沒有半形空白的每一小段。"""
+    text = body.replace("**", "")
+    masked = SPACING_SKIP.sub(lambda m: "\x00" * len(m.group(0)), text)
+    found, seen_to = [], 0
+    for m in SPACING_GAP.finditer(masked):
+        lo, hi = m.start(), m.start() + 2
+        if lo < seen_to:
+            continue  # 已經在上一小段裡
+        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SPACING_STOP:
+            lo -= 1
+        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in SPACING_STOP:
+            hi += 1
+        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
+            hi += 1
+        found.append(text[lo:hi])
+        seen_to = hi
+    return found
+
+
 def check(text: str, expect_status: str | None = None):
     errors: list[str] = []
     warnings: list[str] = []
@@ -1701,6 +1740,10 @@ def check(text: str, expect_status: str | None = None):
                 if re.match(r"^\s*[-*]\s+\S", ln) and not SOURCE_TAG.search(ln.strip())]
     if untagged:
         warnings.append(f"已確認有 {len(untagged)} 條沒標來源象限（行尾加（Ⅰ）／（Ⅱ）／（Ⅲ））")
+    gaps = missing_spaces("\n".join(body))
+    if gaps:
+        warnings.append(f"中文和英文、數字之間沒留半形空白 {len(gaps)} 處（引號裡的原話、程式碼、網址、檔名不算）："
+                        + "、".join(f"「{g}」" for g in gaps))
     return errors, warnings
 
 
@@ -2913,6 +2956,34 @@ def run_cli(*args, stdin=None):
 def template_block():
     text = TEMPLATE.read_text(encoding="utf-8")
     return re.search(r"```markdown\n(.*?)```", text, re.S).group(1)
+
+
+class SpacingTests(unittest.TestCase):
+    """中文和英文、數字之間的半形空白：只 WARN，不擋。"""
+
+    def hits(self, sentence):
+        card = GOOD.replace("做一個讓社區居民報名每月讀書會的單頁表單。", sentence)
+        return crs.missing_spaces(card.split("---", 2)[2])
+
+    def test_reports_all_four_directions(self):
+        for sentence in ("用Google表單收件", "用 Google表單收件", "名額20 人", "名額 20人", "名額**20**人", "用**Notion**記錄"):
+            self.assertEqual(len(self.hits(sentence)), 1, sentence)
+
+    def test_not_reported(self):
+        for sentence in ("用 Google 表單收件，名額 **20** 人。", "印成 A4，影片是 MP4、1080p。", "欄位叫`phone_tail`就好",
+                         "居民說「想用LINE報名」", "見https://example.com/form的範例", "存成signup.csv備查",
+                         "放在200_Reference/scripts/裡", "寄到host@example.com確認", "<!-- 內部備註abc -->"):
+            self.assertEqual(self.hits(sentence), [], sentence)
+
+    def test_warns_without_failing(self):
+        errors, warnings = crs.check(GOOD.replace("做一個讓社區居民", "用Google表單做一個讓社區居民"))
+        self.assertEqual(errors, [])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("半形空白 1 處", warnings[0])
+        self.assertIn("用Google表", warnings[0])
+        done = run_cli("-", stdin=GOOD.replace("名額 **20** 人（Ⅰ）", "名額**20**人（Ⅰ）"))
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("WARN: 中文和英文、數字之間沒留半形空白", done.stdout)
 
 
 class CheckTests(unittest.TestCase):

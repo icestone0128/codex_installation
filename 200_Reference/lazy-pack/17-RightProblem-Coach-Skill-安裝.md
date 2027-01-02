@@ -220,7 +220,7 @@ name: rightproblem-coach
 description: "想釐清模糊問題、找根因或寫問題規格書時使用。用「問對問題」思考習慣，生成視覺化 HTML 規格書。"
 metadata:
   short-description: 把模糊問題整理成九個區塊的問題規格書
-  version: "1.1.5"
+  version: "1.1.7"
   last-updated: "2027-01-02"
 ---
 
@@ -316,7 +316,7 @@ Codex、Claude、AntiGravity 都用同一行指令（只用 Python 標準函式�
 檢查的格子清單從模板讀出（9 個區塊、49 格），結束碼的意思：
 
 - **結束碼 0**：通過，才回報路徑。可能附「提醒」，不擋，看一眼再決定要不要改：其他區塊的含糊字眼（能寫具體就改，固定名稱與引用原話可以留）、已用數字＋單位量化的含糊字眼、看不到數字的成功標準（確認別人驗證得出來）、不會顯示出來的標籤與會被換成符號的 `&…`。
-- **結束碼 1**：照印出的項目改完重跑。包括缺區塊、格子不見或空白（方案表至少 3 列）、留下 `{欄位名}`、TODO／TBD／【待填】、格子裡沒跳脫的 `<…>`、目標或成功標準有含糊字眼，以及沒有資料的格子超過一半（「[待補充]」；整格只在說沒有資料的，例如「—」「無」「待確認」「使用者未提供」「資訊不足」「N/A」；帶「假設」「推測」「建議值」「待……確認」「未查證」標記的格子，清單裡標〔假設或建議值〕，區塊 09 的假設兩格不算），或同一句話填了超過一半的格子——這代表資訊不夠，照〈回覆規則〉先回頭問使用者，不要硬交。
+- **結束碼 1**：照印出的項目改完重跑。包括缺區塊、格子不見或空白（方案表至少 3 列）、留下 `{欄位名}`、TODO／TBD／【待填】、格子裡沒跳脫的 `<…>`、目標或成功標準有含糊字眼，以及沒有資料的格子超過一半（「[待補充]」；整格只在說沒有資料的，例如「—」「無」「待確認」「使用者未提供」「資訊不足」「N/A」；把這一格內容本身標成「假設…」「推測…」「建議值」「待……確認」「未查證」的格子，清單裡標〔假設或建議值〕；只是提到別處的假設，例如「驗證區塊 09 的兩個假設」「如果假設不成立」，不算；區塊 09 的假設兩格也不算），或同一句話填了超過一半的格子——這代表資訊不夠，照〈回覆規則〉先回頭問使用者，不要硬交。
 - **結束碼 2**：規格書或模板讀不到、不是 UTF-8，或參數打錯；先修路徑再跑。
 
 沒有資料的格數與是哪幾格每次都會印出來，怎麼告訴使用者見〈回覆規則〉。引用使用者的原話（例如「希望盡量快速」）放在問題定義就不會被擋；目標或成功標準一定要照寫固定名稱或原話時，才加 `--no-vague`，它只讓這兩區的含糊字眼改成列出、不擋，其他檢查照跑。程式不看外連資源，也判斷不出根因、障礙和方案對不對得上，交出前自己讀一遍。通過後再請使用者用瀏覽器打開。
@@ -381,7 +381,7 @@ Codex、Claude、AntiGravity 都用同一行指令（只用 Python 標準函式�
 
 ## 語言
 
-一律使用繁體中文與台灣慣用語。
+一律使用繁體中文與台灣慣用語。規格書裡自己寫的句子，中文和英文字、數字之間留一個半形空白（「每週 120 張」「改用 Zendesk」），全形標點旁邊不留；使用者的原話放引號照抄，程式碼、欄位名、網址與檔名不動。`check_spec.py` 會逐處提醒，不擋。
 AGENT_LAZYPACK_RIGHTPROBLEM_COACH_SKILL_MD_0E95F5A366
 
 # rightproblem-coach/references/analysis-framework.md
@@ -1247,8 +1247,9 @@ cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/scripts/check_spec.py" <<'AGENT_L
   5. 「[待補充]」的格數與是哪幾格會印出來；整格只在說沒有資料的（「—」「無」「待確認」
      「使用者未提供」「資訊不足」「N/A」這類）一起算。單格不擋，合計超過一半判失敗（代表資訊根本不夠，該回頭問使用者）。
      不管寫的是什麼，超過一半的格子填同一句話，也當成沒有資料、判失敗。
-     教練自己猜的或提議的（格子裡有「假設」「推測」「建議值」「待……確認」「未查證」這類標記）寫法可以留，
-     但一樣算進沒有資料的格數，清單裡標〔假設或建議值〕。區塊 09 的「假設」兩格本來就是放假設的，不算。
+     教練自己猜的或提議的（把這一格的內容本身標成猜的：分句或括號開頭的「假設…」、「是假設」「推測…」、
+     「建議值」「待……確認」「未查證」）寫法可以留，但一樣算進沒有資料的格數，清單裡標〔假設或建議值〕。
+     只是提到別處的假設不算（「驗證區塊 09 的兩個假設」「如果假設不成立」）。區塊 09 的「假設」兩格本來就是放假設的，不算。
   6. 格子裡沒有跳脫的 <…>：瀏覽器會當成標籤，那段字在畫面上看不到。成對、看得到內容的標籤
      （<b>…</b>、<del>…</del>、<pre>…</pre>）不算；只有開頭的 <p>、夾在空格中間的 <br>、沒寫成 &amp; 的 &copy= 只提醒。
   7. 含糊字眼。「目標」「成功標準」兩區判失敗，其他區塊只提醒（固定名稱、引用原話常有這些字）。
@@ -1256,6 +1257,8 @@ cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/scripts/check_spec.py" <<'AGENT_L
      或後面寫了目標（例如「大幅降低客訴率到 5%」「24 小時以內」）。年份與「第 N 週」這類序數不算。
      --no-vague：兩區也改成只列出、不擋。
   8. 成功標準看不到數字時提醒（程式看不懂內容，不擋）。
+  9. 中文字緊貼英文字母或數字（兩個方向都算）時逐處提醒，不擋；引號裡的原話、<code>／<pre>、反引號、
+     網址、信箱、路徑與檔名、$…$ 數學式不算。
 
 結束碼：0 通過（可能附提醒）；1 有缺區塊、缺格、空白格、未填佔位符、待填標記、沒跳脫的 <…>、
         沒有資料的格子過半，或目標／成功標準有含糊字眼；2 檔案或模板讀不到、不是 UTF-8，或參數不對。
@@ -1289,7 +1292,16 @@ NO_DATA = re.compile(
     r"))+(?:資料|資訊|數據|內容)?")
 # 教練自己猜的或提議的：使用者沒說過，寫法可以留，計數時算沒有資料。「待……確認」要在句尾或括號尾，
 # 「待客戶確認的訂單有 12 筆」這種事實不算。
-GUESS = re.compile(r"假設|推測|猜測|猜想|建議值|待[^，。；、,;\s（）()]{0,8}確認(?=$|[\s，。；、,;）)])|未經?(?:查證|證實)")
+# 只算「把這一格的內容本身標成猜的」寫法，不算提到別處的假設：
+#   算：分句或括號開頭的「假設…」（假設是排程太滿、（假設，待確認））、「是假設／只是推測」、當動詞用的「推測／猜測／猜想」、
+#       「建議值」、「待…確認」、「未查證」。
+#   不算：名詞用法（驗證區塊 09 的兩個假設、這個推測）、條件句（如果假設不成立、假設不成立就…）、編號（假設一：…）。
+GUESS = re.compile(
+    r"(?:^|(?<=[，。；、,;：:\s（(「『]))假設"
+    r"(?!不成立|成立|錯|有誤|被|是否|都|皆|已|之|的|清單|列表|\s*[一二三四五六七八九十0-9]+\s*[：:、.)）])"
+    r"|(?:是|為|屬於?|純屬|只是|僅是|都是|仍是)(?:教練的|我的|一個|個)?(?:假設|推測|猜測|猜想)(?![的不成])"
+    r"|(?<![的個項條些證述這那])(?:推測|猜測|猜想)(?!不成立|成立|錯|有誤|是否)"
+    r"|建議值|待[^，。；、,;\s（）()]{0,8}確認(?=$|[\s，。；、,;）)])|未經?(?:查證|證實)")
 GUESS_TAG = "〔假設或建議值〕"
 ASSUMPTION_FIELDS = "assumption_"  # 模板區塊 09 的「假設」格：本來就是放假設的，不算
 NO_DATA_LENGTH = 30  # 只在說「沒有資料」的格子不會更長；限制長度，比對時間才不會暴增
@@ -1359,6 +1371,26 @@ ENTITY = re.compile(r"&([A-Za-z][A-Za-z0-9]*)(?![A-Za-z0-9;])")
 BARE_ENTITIES = {name for name in html5 if not name.endswith(";")}
 HEADER_LABEL = "頁首"
 
+# 中文字緊貼英文字母或數字（兩個方向都算）只提醒。只看中英、中數的交界，A4、MP4、1080p 這類英數混合的
+# 一個詞內部不算。不算的片段先蓋掉：<code>、<pre>、<kbd>、<samp>、<var> 裡的字、反引號、引號裡的原話、
+# 網址、信箱、路徑與檔名、$…$ 數學式、{欄位名}、aria-hidden 的圖示字。兩個元素的交界也不算（編號徽章接內文），
+# 只有粗體、連結這類純排版標籤的前後照樣看。
+CODE_TAGS = {"code", "pre", "kbd", "samp", "var"}
+FORMAT_TAGS = {"b", "i", "u", "em", "strong", "a", "mark", "small", "del", "ins", "s"}
+ARIA_HIDDEN = re.compile(r"aria-hidden\s*=\s*[\"']?true", re.I)
+SPACING_CJK = "\u3400-\u9fff"
+SPACING_SKIP = re.compile(
+    r"`[^`\n]*`|\$[^$\n]+\$|\{[^{}\s]+\}|「[^「」\n]*」|『[^『』\n]*』"
+    r"|https?://[^\s\u3400-\u9fff，。；：！？、）」』】]+"
+    r"|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"
+    r"|(?<![A-Za-z0-9])(?:~|\.{1,2})?/[A-Za-z_{][A-Za-z0-9_.{}\-]*(?:/[A-Za-z0-9_.{}\-]+)*"
+    r"|(?<![A-Za-z0-9])(?=[0-9_.\-/]*[A-Za-z_])[A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)+/?"
+    r"|[A-Za-z0-9_\-\u3400-\u9fff]+\.(?:md|txt|py|js|json|ya?ml|html?|css|csv|pdf|docx?|xlsx?|pptx?|png|jpe?g|mp[34]|srt|sh|zip)(?![A-Za-z0-9])",
+    re.I,
+)
+SPACING_GAP = re.compile(rf"(?=([{SPACING_CJK}][A-Za-z0-9]|[A-Za-z0-9][{SPACING_CJK}]))")
+SPACING_STOP = "\x00，。；：！？、,;:!?（）()「」『』"
+
 
 class TemplateError(Exception):
     pass
@@ -1389,6 +1421,7 @@ class _Walker(HTMLParser):
         self.visible = []
         self.attr_text = []
         self.visible_in = []     # 和 visible 同步，記每段文字在哪個區塊
+        self.prose = []          # (區塊, 文字)，給空白檢查用：程式碼類標籤與 aria-hidden 裡的字、元素交界都換成 \x00
         self.cells = {}          # sig -> [文字, ...]
         self.hidden = {}         # sig -> [每格裡看不到的 <…>, ...]，順序和 cells 相同
         self.maybe_hidden = {}   # 同上，但可能只是省略了結尾標籤
@@ -1415,6 +1448,8 @@ class _Walker(HTMLParser):
         if self._skipping():
             return
         self.attr_text.extend(v for _, v in attrs if v)
+        if tag not in FORMAT_TAGS:
+            self.prose.append((self.label, "\x00"))
         raw = self.get_starttag_text() or f"<{tag}>"
         if tag not in CELL_TAGS and not (tag == "img" and dict(attrs).get("src")):
             self._swallowed(raw)
@@ -1441,6 +1476,8 @@ class _Walker(HTMLParser):
     def handle_endtag(self, tag):
         if tag in VOID:
             return
+        if tag not in FORMAT_TAGS and not self._skipping():
+            self.prose.append((self.label, "\x00"))
         idx = next((i for i in range(len(self.stack) - 1, -1, -1) if self.stack[i][0] == tag), None)
         if idx is None:
             if tag not in CELL_TAGS:
@@ -1481,6 +1518,8 @@ class _Walker(HTMLParser):
         if self._skipping():
             return
         self._show(data)
+        quiet = any(e[0] in CODE_TAGS or ARIA_HIDDEN.search(e[4]) for e in self.stack)
+        self.prose.append((self.label, "\x00" * len(data) if quiet else data))
         if self._after_br and data.startswith(" ") and self._in_cell():
             self._maybe.append(self._after_br)
         self._after_br = ""
@@ -1576,6 +1615,27 @@ def _vague_words(text: str):
     return hits, quantified
 
 
+def _missing_spaces(text: str):
+    """中文和英文字母、數字之間沒有半形空白的每一小段文字。"""
+    masked = SPACING_SKIP.sub(lambda m: "\x00" * len(m.group(0)), text)
+    found, seen_to = [], 0
+    for m in SPACING_GAP.finditer(masked):
+        lo, hi = m.start(), m.start() + 2
+        if lo < seen_to:
+            continue  # 已經在上一小段裡
+        while lo > seen_to and m.start() - lo < 5 and not masked[lo - 1].isspace() and masked[lo - 1] not in SPACING_STOP:
+            lo -= 1
+        while hi < len(masked) and hi - m.start() < 7 and not masked[hi].isspace() and masked[hi] not in SPACING_STOP:
+            hi += 1
+        while hi < len(masked) and masked[hi].isascii() and masked[hi].isalnum():
+            hi += 1  # 把這個英文詞或數字列完，緊接的中文字一起列
+        if hi < len(masked) and "\u3400" <= masked[hi] <= "\u9fff":
+            hi += 1
+        found.append(text[lo:hi])
+        seen_to = hi
+    return found
+
+
 def check(raw: str, vague: bool = True, spec: TemplateSpec = None):
     spec = spec or load_template()
     w = _Walker(want=set(spec.slots))
@@ -1634,7 +1694,13 @@ def check(raw: str, vague: bool = True, spec: TemplateSpec = None):
             strict |= hits
         else:
             elsewhere.extend(f"{word}（{label or '頁首前'}）" for word in sorted(hits))
+    prose, spacing = {}, []
+    for label, part in w.prose:
+        prose[label] = prose.get(label, "") + part
+    for label, part in prose.items():
+        spacing.extend(f"{piece}（{label or '頁首前'}）" for piece in _missing_spaces(part))
     return {
+        "spacing": spacing,
         "missing": missing, "lost": lost, "blank": blank, "placeholders": placeholders,
         "markers": markers, "hidden": hidden, "maybe_hidden": maybe_hidden, "symbols": symbols,
         "vague": sorted(strict) if vague else [], "vague_allowed": [] if vague else sorted(strict),
@@ -1702,6 +1768,9 @@ def main(argv):
         print("目標或成功標準有含糊字眼，因為 --no-vague 沒有擋：" + "、".join(r["vague_allowed"]))
     if r["vague_elsewhere"]:
         print("提醒（其他區塊的含糊字眼，能寫具體就改；固定名稱或引用原話可以留）：" + "、".join(r["vague_elsewhere"]))
+    if r["spacing"]:
+        print(f"提醒（中文和英文、數字之間沒留半形空白，共 {len(r['spacing'])} 處；引號裡的原話、程式碼、網址、檔名不算）："
+              + "、".join(r["spacing"]))
     if r["vague_warn"]:
         print("提醒（同一分句已用數字＋單位量化，只提醒不擋）：" + "、".join(r["vague_warn"]))
     if fail:
@@ -2166,6 +2235,26 @@ class Guessed(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout)
             self.assertNotIn("假設或建議值", r.stdout, text)
 
+    def test_mentioning_an_assumption_elsewhere_is_not_a_guess(self):
+        """2027-01-02 盲測：實施計劃寫「驗證區塊 09 的兩個假設」被算成缺格，只好改寫句子避開。"""
+        for text in ("訪談 3 位客服，並驗證區塊 09 的兩個假設", "驗證手機號碼一致的假設", "先確認區塊 09 的假設",
+                     "如果假設不成立，改走方案 B", "假設不成立就回到第 1 步", "逐一檢查這些假設", "驗證這個推測需要 2 週",
+                     "假設一：三個管道的手機號碼一致", "把每個假設寫成可驗證的句子", "這是假設的前提，不是結論",
+                     "檢查沒說出口的假設是否成立"):
+            self.assertIsNone(check_spec.GUESS.search(text), text)
+            r = run(fill(risk_1=text))
+            self.assertEqual(r.returncode, 0, (text, r.stdout))
+            self.assertNotIn("假設或建議值", r.stdout, text)
+
+    def test_marking_the_cell_itself_is_still_a_guess(self):
+        for text in ("假設是排程太滿，待確認", "原因是排程太滿（假設，待確認）", "原因是排程太滿（假設）", "每週 20 張以下，是建議值，待確認",
+                     "推測和人力有關", "原因推測是排程太滿", "這只是推測", "這一點是假設", "門市反映的，未查證", "先抓 6 個（待團隊確認）",
+                     "3 小時（建議值）", "人力不足；假設每人每天處理 15 張"):
+            self.assertIsNotNone(check_spec.GUESS.search(text), text)
+        r = run(fill(risk_1="原因是排程太滿（假設，待確認）"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("risk_1（風險與假設）〔假設或建議值〕", r.stdout)
+
     def test_marked_criteria_without_number_still_reminds(self):
         r = run(fill(success_criteria_1="主管滿意（建議值，待確認）"))
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -2329,6 +2418,38 @@ class TemplateWording(unittest.TestCase):
     def test_no_latest_version_claim(self):
         # L4：模板不寫「目前最新版」
         self.assertNotIn("最新版", TPL)
+
+
+class Spacing(unittest.TestCase):
+    """中文和英文、數字之間的半形空白：逐處提醒，不擋。"""
+
+    def hits(self, extra):
+        return check_spec.check(with_text(extra))["spacing"]
+
+    def test_good_and_template_are_silent(self):
+        self.assertEqual(self.hits(""), [])
+        done = run(GOOD)
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertNotIn("半形空白", done.stdout)
+
+    def test_reports_all_four_directions_without_failing(self):
+        for extra in ("改用Zendesk", "改用 Zendesk處理", "每週120 張", "每週 120張"):
+            self.assertEqual(len(self.hits(extra)), 1, extra)
+        done = run(with_text("改用Zendesk處理，每週120張。"))
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("半形空白，共 2 處", done.stdout)
+        self.assertIn("用Zendesk處（問題定義）", done.stdout)
+
+    def test_bold_and_link_do_not_hide_a_missing_space(self):
+        self.assertEqual(len(self.hits("改用<b>Zendesk</b>處理")), 1)
+
+    def test_not_reported(self):
+        for extra in ("改用 Zendesk 處理，每週 120 張。", "紙本用 A4，影片是 MP4、1080p。", "欄位是<code>ticket_id</code>這一欄",
+                      "客戶說「App很慢」", "執行`retry_job`後", "見https://example.com/a?b=1的說明", "寄給amy@example.com處理",
+                      "檔案是report_v2.csv那份", "路徑是/users/{id}這支", "算式$x=3$成立",
+                      '<span class="num">1</span><span>同一客戶</span>', '<span class="mi" aria-hidden="true">download</span>下載'):
+            self.assertEqual(self.hits(extra), [], extra)
+
 
 
 if __name__ == "__main__":

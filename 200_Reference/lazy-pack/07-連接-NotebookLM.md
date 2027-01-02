@@ -910,7 +910,7 @@ cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/SKILL.md" <<'AGENT_LAZYPACK_
 name: notebooklm-architecture
 description: "觸發：NotebookLM／Gemini Notebook 控制提示、Soul／Body Framework、來源檔、YAML 設定。建立可重用的架構來源檔。"
 metadata:
-  last-updated: "2026-12-27"
+  last-updated: "2027-01-02"
 ---
 
 # NotebookLM Architecture
@@ -983,6 +983,8 @@ Body Frameworks must include the relevant subset of:
 - Specific output sections, tables, or formatting rules requested by the user.
 
 Keep framework text operational and source-friendly. Write instructions that NotebookLM can follow after the source is checked, not commentary about the process.
+
+框架裡寫給人看的中文（輸出範例、標題、`[對話風格]` 或 `[視覺格式]` 要 NotebookLM 照著輸出的句子），中文和英文、數字之間留一個半形空白（「第 3 章」「用 AI 備課」）；固定宣告句、段落標記、YAML 鍵名與使用者逐字給的內容不改。
 
 ## Presentation Architecture Pattern
 
@@ -2427,7 +2429,7 @@ cat > "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md" <<'AGENT_LAZYPACK_PR
 name: presentation-workflow
 description: "觸發：簡報、規劃或健檢簡報、NotebookLM／Gemini Notebook 簡報、YAML 控制簡報風格、參考圖萃取風格；要產 .pptx／.html 時轉交 SOIL 簡報技能。"
 metadata:
-  last-updated: "2026-12-27"
+  last-updated: "2027-01-02"
 ---
 
 # Presentation Workflow
@@ -2438,6 +2440,7 @@ Use this skill to analyze, plan and revise presentations, and to control Noteboo
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 簡報上給人看的中文字（標題、頁面文字、YAML 裡要上版的 `title` 與內文欄），中文和英文、數字之間留一個半形空白（「用 AI 備課」「第 3 章」），全形標點旁邊不留；`generation_prompt` 這類寫給模型的英文、色碼、檔名與使用者逐字給的原文不適用。
 
 ## 產出格式分派（先看這裡）
 
