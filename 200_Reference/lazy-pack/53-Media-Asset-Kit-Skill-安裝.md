@@ -207,7 +207,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" status
 ## 踩坑修正
 
 - **`minimax_h3.py`（付費）0.36.2 修好的**：不支援的解析度、秒數或支數不再報 US$0.00；同一個 `--out` 再送，舊片與紀錄先存進 `_prev/`；下載不完整不算完成；查詢斷線會繼續查到時限；只估價不換掉 `prompt.txt`；資料夾記著別的任務時拒絕下載；`cancel` 先查狀態，只取消還在排隊的（MiniMax 用同一個動作刪除已做完任務的紀錄）；重製把原任務的圖片與參考影片算進報價；金鑰檔多一行備註就停下，不會把金鑰印在錯誤訊息裡；`regen` 會用雜湊值認出這支片，`prompt.txt` 和它當初的提示詞不同就停下（要用別的就用 `--prompt` 直接給文字；只對 0.36.1 之後下載的片有效）；送出途中改了 `prompt.txt`，改的字會留著。exit 5 代表任務已建立、已計費：不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回。同時送兩次的鎖只管同一台電腦，兩台不要同時送同一個資料夾。還沒用真的 MiniMax 任務驗過，第一次先送一鏡。2027-01-02 起，同一個指令做好後再跑會停下（結束碼 3），要重抽加 `--again`。
-- **Kie.ai 兩支（`kie_video.py`、`kie_suno.py`）送出後沒收到回應**：不要重跑同一個指令，會再付一次；先到 kie.ai 的紀錄頁看有沒有任務（2027-01-02 用假伺服器重現，修正還沒放進這一版）。
+- **Kie.ai 兩支（`kie_video.py`、`kie_suno.py`）2027-01-02 修好的**：送出後沒收到回應、被中斷或兩個程序同時送，再跑同一個指令不會再付一次，會停下並教你用 `poll --task`（影片）或 `poll --task-id`（歌）把任務接回來；專案搬家或改名也認得已付費的鏡；下載不完整不算完成，失敗以非 0 結束；金鑰不會出現在錯誤訊息裡。還沒用真的 Kie.ai 任務驗過，第一次先送一鏡。更新前建立的 `tasks.json` 沒有存內容，那些鏡的資料夾不要改名，改了會認不出來、再送一次。
 - **更新套件後顯示已安裝、其實不能用**：numpy 升到 2.6 時 uv 會把 numba 降到舊版，`vcswap` 的 librosa 就載不起來。安裝器 2027-01-02 起裝完會真的算一次，不過就停下並標成壞掉。
 - **audio-separator 少列相依套件**：0.47.0 會 import `audioread` 卻沒宣告，安裝時一併裝上。
 - **人聲分離模型下載中斷留下壞檔**：audio-separator 看到檔案存在就直接載入。安裝器改自己續傳並驗證大小與 SHA-256，`status` 只認安裝紀錄裡的大小。
@@ -1437,6 +1437,7 @@ tests/test_followup_20261219.py
 tests/test_followup_review_20261219.py
 tests/test_install_planned.py
 tests/test_keep_takes.py
+tests/test_kie_paid.py
 tests/test_kie_video.py
 tests/test_minimax_paid_clips.py
 tests/test_minimax_submit_unknown.py
@@ -1544,7 +1545,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.42.1"
+  version: "0.43.0"
   last-updated: "2027-01-02"
 ---
 
@@ -1714,7 +1715,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 ## 判斷與規則
 
 - **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；同一個指令已經做好片子又再跑，也以 3 停下，真的要重抽才加 `--again`（會再付一次）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。任務已建立（已計費）、片子還沒到手是 exit 5（不要重送，7 天內用 `status <task_id> --download --out <資料夾>` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
-- **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
+- **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。送出結果不明以 7 結束、不重送，先到 kie.ai 後台查任務（`kie_suno.py` 同）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
 - **讀音換字**：`ming_tts.py`、`breezyvoice_tts.py`、`drama3_tts.py` 合成前套用 `pron_rules.json` 裡這個引擎的 `auto` 規則（只改送進模型的文字，參考音逐字稿不換，`MEDIA_KIT_PRON_RULES=0`／`false`／`off`／`no` 關掉）；`auto: false` 的只列成建議，由人看語境。**行為改變（0.25.0）**：使用者自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json` 以前只用在 `film_mac` 的讀音自審，現在標 `auto: true` 的條目也會在這三個引擎合成前自動換字。內建規則表壞掉時合成停下（不會沒換字就念）。`film_mac` 把同一份規則（只取短片會用到的引擎、一律不自動換）併進上游 `pron_guard` 的自審。
 - **工具評估**：MiniMax 與 Kie.ai 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。程式會擋（`tool_eval_gate.py`）：`minimax_h3.py run／regen` 與 `kie_suno.py submit／replace` 加 `--yes` 時，從 `--out`（與 `--shot`、歌詞檔、任務檔）往上找這份檔案（找到專案根，也就是有 `AGENTS.md`、`.git` 或 `HANDOFF.md` 的那層就停，不撿上層別專案的），或用 `--tool-evaluation <檔案或資料夾>` 指定，跑共用驗證腳本，並要求 `gen-minimax-h3-cloud`（MiniMax）或 `audio-song-generation`（Kie.ai）那一列是 `selected` 或 `fallback`；不通過就 `STOP：` 並以 6 結束，不送出。用過的評估記在 `meta.json`／任務檔，`regen`、`replace` 自動沿用。不是影片工作的單首歌，`kie_suno.py` 加 `--not-for-video`。
 - 雲端 H3 不能同時「固定首幀」又「照指定聲音對嘴」：要構圖準就用首幀模式（H3 自己念台詞），要聲音準就用參考模式（首幀改當參考圖）。首幀模式的鏡頭有台詞時先告知並詢問：那段聲音由 H3 生成，不受男聲／女聲路線控制。拿不定時先各做一鏡給使用者看。
@@ -2695,7 +2696,7 @@ python3 "$K" estimate out/h3/S07/spec.json out/h3/S12/spec.json
 python3 "$K" submit out/h3/S07/spec.json --out out/sd25 --dry-run   # 印出會送出的內容：不讀 key、不連網、不上傳
 python3 "$K" submit out/h3/S07/spec.json --out out/sd25           # 沒加 --yes：印估價後 exit 3
 python3 "$K" submit out/h3/S07/spec.json --out out/sd25 --yes     # 使用者同意後才加
-python3 "$K" poll --out out/sd25                                  # 不用 --yes，但會讀 key、連網查已送出的任務（不扣點）；每 20 秒查一次，最多 --timeout 秒（預設 1 小時），做好下載成 out/sd25/<鏡>.mp4；還沒做完 exit 1，稍後再跑
+python3 "$K" poll --out out/sd25                                  # 不用 --yes，但會讀 key、連網查已送出的任務（不扣點）；每 20 秒查一次，最多 --timeout 秒（預設 1 小時），做好下載成 out/sd25/<鏡>.mp4；結束碼見下方
 ```
 
 - 吃的是 `h3_shot.py` 同一份分鏡 spec（每鏡一個 `spec.json`）。
@@ -2704,13 +2705,20 @@ python3 "$K" poll --out out/sd25                                  # 不用 --yes
 - 擋下時印出的範本列裡有 `<…>` 佔位文字，原樣貼上一定驗證不過，要改成這支片的理由與使用者同意的價格。
 - 加 `--yes` 時依序擋下：沒有 key（`NO_KEY`，exit 2）、`TOOL_EVALUATION.md` 沒過，或 `paid-seedance-kie` 這一列沒寫、寫成 `excluded`／`fallback`，只有 `selected` 放行（exit 6，訊息會印出要加的那一列）、Kie.ai 點數不夠整批（exit 1）。三關都在第一次上傳之前，擋下就是沒送出、沒扣款。
 - 送件模式：有台詞而且 spec 有 `audio.voice_ref`（或 `audio.fixed`）→ 參考模式（首幀當參考圖、角色參考音只當音色）；有台詞但沒有參考音 → 擋下，角色真的沒有參考音才在 spec 寫 `"self_voice": true`；沒有台詞 → 首幀模式。Kie.ai 規定首幀與參考素材不能混用，所以參考模式的首幀不會被釘成第 0 格，提示詞改成要求照首幀構圖開場。
-- 送過的鏡記在 `<out>/tasks.json`，重跑會跳過；失敗的鏡也不會自動重送，要重送先刪掉那一鏡的紀錄。
-- **送出後沒收到回應（逾時、斷線、HTTP 5xx）時，不要重跑同一個指令**：任務可能已經建立並扣點，再跑會再付一次。先到 kie.ai 後台的任務紀錄看有沒有這個任務。
+- 送過的鏡記在 `<out>/tasks.json` 的 `shots`（點數與工具評估記在 `about`；舊格式的檔照樣讀得懂）。鏡名是 `spec.json` 所在的資料夾名，不能用 `_`、`.` 開頭或含 `=`、`:` 這類字；同一批裡同名、只差大小寫或重複的 spec，估價前就擋。
+- 每一鏡送出後是下面其中一種，重跑同一個 `submit` 時各自處理：
+  - **送出了**（有任務編號）：不再送，用 `poll` 取回。
+  - **被拒收**（點數不夠、限速、內容被拒）或**沒有送到**（連不上）：沒有建立任務、沒有扣點；處理好原因，重跑同一個指令就會送。
+  - **結果不明**（見下一條）：不再送。
+  - **任務失敗**（Kie.ai 收下後沒做成）：不再送；要重送先刪掉 `shots` 裡那一鏡，會再收一次，先問過使用者。
+- **認的是內容，不是位置**：專案搬家、改資料夾名（連鏡的資料夾也算）、從捷徑進去、雲端硬碟換掛載點之後再跑，內容（spec、提示詞與設定、首幀、參考音）相同就是「已送過」，不再送。同一個鏡名但內容不同時不送、以 1 結束並說哪裡不同：真的是另一鏡就取別的資料夾名；同一鏡改過要重做，先確認舊的取回了，再告訴使用者價格、取得同意、刪掉 `shots` 裡那一鏡。不要為了讓它送出而換 `--out`，會再付一次。（2027-01-02 以前的紀錄沒有內容可比：同名一律算已送過，改了鏡的資料夾名就認不出來。）
+- **送出後沒收到回應時不重送**：每一鏡送出前先記 `submitting`；逾時、斷線、回應只來一半、HTTP 408／5xx／轉址、回應裡沒有任務編號，都記成 `submit-unknown`，以 7 結束，後面的鏡也不送（別的程序正在送的鏡會照實說「正在送」，等它做完就好）。任務可能已經建立並扣點，這個資料夾之後的 `submit` 都會擋（exit 1），直到查清楚：到 kie.ai 後台的任務紀錄找時間對得上的任務，用 `poll --out <out> --task <鏡>=<任務編號>` 接回來（會核對模型、提示詞、秒數與建立時間，對不上就不收）；後台確定沒有，才刪掉 `shots` 裡那一鏡再送。「暫時查不到」不等於沒有這個任務。兩個程序同時送同一鏡，只有一個會送出（鎖在這台電腦，擋不住另一台）。
+- **結束碼**：`submit` 0 全部送出、1 有鏡沒送（訊息寫明原因與下一步）、5 送出了但紀錄寫不進去（會印任務編號，記下來）、7 結果不明。`poll` 0 全部拿到、1 有鏡失敗、還在做或還沒送，5 片子做好了還沒拿到，或 Kie.ai 沒有回狀態（不要重送，再跑一次 `poll`；收到的檔不完整時另存成 `<鏡>.unchecked.mp4`）、7 有鏡的送出結果還沒查清楚；另外沒有金鑰是 2、金鑰格式不對或每一鏡都被拒絕（金鑰失效）是 1，紀錄都不動。一鏡查不到或沒有權限（403）不影響其他鏡。
 
 ## 拍好之後
 
 - Seedance 會重念台詞（參考音只學音色），接回後要重新逐句聽寫；只吃一個角色參考音，多人對話鏡先拆成單人；不能鎖尾幀。
-- 接回片子、片尾工具名單與 `TOOL_EVALUATION.md` 的理由欄寫明哪幾鏡用了它與實際花費（`tasks.json` 有送出前後的點數）。
+- 接回片子、片尾工具名單與 `TOOL_EVALUATION.md` 的理由欄寫明哪幾鏡用了它與實際花費（`tasks.json` 的 `about` 有送出前後的點數）。
 
 ## 出處
 
@@ -2936,7 +2944,7 @@ python3 "$S" poll song/kie_task_a1.json                   # 下載 2 版 MP3；�
 ```
 
 - 每次送出生 2 版。不滿意先改曲風再抽，換 `--tag a2`，每次送出前都再報一次點數。
-- **送出後沒收到回應（逾時、斷線、HTTP 5xx）時，不要重跑同一個指令**（`submit`、`replace` 都一樣）：任務可能已經建立並扣點，再跑會再付一次。先到 kie.ai 後台的任務紀錄看有沒有這個任務。
+- **送出後沒收到回應時不重送**（`submit` 和 `replace` 都一樣）：逾時、斷線、回應只來一半、HTTP 408／5xx 或回應裡沒有任務編號，任務檔記 `submit-unknown`、以 7 結束，同一個 `--tag` 不會再送；也不要換 `--tag` 重送，會再付一次。到 kie.ai 後台的任務紀錄找時間對得上的任務，用 `poll <任務檔> --task-id <任務編號>` 接回來（會核對模型、歌名、歌詞與建立時間，也不收別首歌的）；後台確定沒有，才把任務檔移走再送。被拒收或沒有送到的（exit 1，訊息會寫「沒有扣點」）處理好原因就重跑同一個指令。`poll` 以 5 結束表示歌做好了還沒全部拿到，或 Kie.ai 沒有回狀態：不要重送，再跑一次 `poll`；沒有金鑰或金鑰失效是 1，紀錄不動。
 - 金鑰由使用者本人存：在 kie.ai 建立 API key 並複製後，執行 `kie_suno.py save-key --from-clipboard`，再 `key-check`。Agent 不經手金鑰內容。
 
 **局部重唱（只限 1a 生出來的歌）**
@@ -10434,7 +10442,14 @@ Subcommands:
   key-check  verify the key and show remaining credits (free, read-only)
   submit     lyrics + style -> one Suno task (2 versions); asks for --yes first
   replace    re-sing one window (>= 10 s) of a finished version (Kie.ai replace-section); asks for --yes first
-  poll       wait for a task (submit or replace) and download its MP3 files
+  poll       wait for a task (submit or replace) and download its MP3 files; --task-id names the task of a send whose
+             answer never came
+
+A send is written down before it goes out (paid_tasks.py). It ends in one of four ways: sent (0); refused by Kie.ai or
+never on its way (1: no task, nothing charged, the same command may run again once the reason is gone); or unknown (7: no
+clear answer; the task file says "submit-unknown" and the same --tag is not sent again until somebody has looked at
+Kie.ai's own task list). poll ends with 5 when the song is made and paid for but not here, or Kie.ai does not say how it
+stands: run poll again, never send again.
 
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 Nothing is sent and nothing is charged unless --yes is given: submit and replace first print the
@@ -10455,6 +10470,7 @@ Suno's nor Kie.ai's terms say its songs may be published or sold, so the licence
 from __future__ import annotations
 
 import argparse
+import contextlib
 import getpass
 import http.client
 import json
@@ -10473,7 +10489,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import shared_files  # noqa: E402
 import keep_edits  # noqa: E402
-import placing  # noqa: E402
+import paid_tasks  # noqa: E402
 import tool_eval_gate  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
@@ -10514,13 +10530,12 @@ def key_path() -> Path:
 
 
 def load_key() -> str | None:
-    value = os.environ.get("KIE_API_KEY", "").strip()
-    if value:
-        return value
-    path = key_path()
-    if path.is_file():
-        return path.read_text(encoding="utf-8").strip() or None
-    return None
+    """The key, or None. One that cannot go into a header stops here, without being shown."""
+    key = paid_tasks.read_key("KIE_API_KEY", key_path())
+    trouble = key and paid_tasks.key_trouble(key, "Kie.ai", key_path(), "KIE_API_KEY", "kie_suno.py save-key --from-clipboard")
+    if trouble:
+        raise SystemExit(trouble)
+    return key
 
 
 def require_key() -> str:
@@ -10557,25 +10572,150 @@ def clear_clipboard() -> None:
         pass
 
 
+class KieError(SystemExit):
+    """What went wrong with a request, in words (left uncaught, it ends the run with them). `unknown`: Kie.ai may have
+    taken the request all the same. `passing`: asking again later may help. `code`: HTTP's or Kie.ai's own; None when
+    no answer came."""
+    def __init__(self, text: str, unknown: bool, passing: bool, number: int | None = None):
+        super().__init__(text)
+        self.unknown, self.passing, self.number = unknown, passing, number
+
+    @property
+    def no_such_task(self) -> bool:
+        return self.number in (400, 404, 410, 422)
+
+    @property
+    def about_the_key(self) -> bool:
+        return self.number in (401, 402, 403)
+
+
 def call(key: str, path: str, body: dict | None = None) -> dict:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(API + path, data=data, headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": UA})
+    hide = lambda text: paid_tasks.masked(text, key)      # an answer may quote it
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with (urllib.request.urlopen if data is None else paid_tasks.open_send)(req, timeout=60) as resp:
             raw = resp.read().decode("utf-8", "replace")
-        try:
-            return json.loads(raw)
-        except ValueError:
-            raise SystemExit(f"Kie.ai 回應不是 JSON：{raw[:200]}")
     except urllib.error.HTTPError as err:
-        detail = err.read().decode("utf-8", "replace")[:300]
+        text = paid_tasks.answer_of(err)
         # 401 / 403: the key is wrong or revoked; 402: out of credits. Both are what key-check calls KEY_FAIL.
         tag = "KEY_FAIL" if err.code in (401, 402, 403) else "Kie.ai"
-        raise SystemExit(f"{tag} HTTP {err.code}：{detail}")
-    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
-        reason = getattr(err, "reason", err)
-        raise SystemExit(f"NET_FAIL 連不到 Kie.ai（{reason}）；網路恢復後再跑；submit 逾時可能已經送出，重送前先到 Kie.ai 確認沒有新任務")
+        theirs = text is None or err.code == 408 or err.code >= 500 or err.code < 400
+        raise KieError(f"{tag} HTTP {err.code}：{'回應只傳來一半就斷了' if text is None else hide(text)[:300]}", theirs,
+                       theirs or err.code == 429, err.code) from None
+    except (OSError, http.client.HTTPException) as err:   # URLError and TimeoutError are OSErrors
+        raise KieError(f"NET_FAIL 連不到 Kie.ai，或連線中斷（{hide(str(getattr(err, 'reason', None) or err))}）",
+                       paid_tasks.outcome_unknown(err), True) from None
+    except ValueError:       # http.client quotes what it refuses to send: never pass its words on
+        raise KieError("請求送不出去：金鑰或網址的格式不對（內容不印出來）", False, False) from None
+    try:
+        answer = hide(json.loads(raw))      # here, before any of it is printed or written down
+    except ValueError:
+        answer = None
+    if not isinstance(answer, dict):
+        raise KieError(f"Kie.ai 回應不是 JSON：{hide(raw)[:200]}", True, True)
+    return answer
+
+
+def ask(key: str, path: str, via=None):
+    """A question that costs nothing: the answer's `data`. Kie.ai also says no with HTTP 200 and its own code inside."""
+    res = (via or call)(key, path)
+    code = res.get("code")
+    if code in (None, 200, "200"):
+        return res.get("data")
+    number = int(code) if str(code).isdigit() else None
+    tag = "KEY_FAIL" if number in (401, 402, 403) else "Kie.ai"
+    raise KieError(f"{tag} {code}：{str(res.get('msg') or '')[:300]}", False, number is None or number in (408, 429) or number >= 500, number)
+
+
+def task_info(key: str, task_id: str, via=None) -> dict:
+    """What Kie.ai says about a task; {} when it says nothing (which is no proof that there is none)."""
+    found = ask(key, f"/jobs/recordInfo?taskId={task_id}", via)
+    return found if isinstance(found, dict) else {}
+
+
+def create_task(key: str, body: dict, via=None) -> tuple[str, str]:
+    """One POST, never repeated here: ("sent", task id); ("refused", why): Kie.ai said no; ("not-sent", why): it never
+    got there; or ("unknown", why): a time-out, a broken connection, HTTP 408 / 5xx / 3xx, half an answer, no JSON, no task
+    id, a code that blames the server. Only "unknown" may have been paid for."""
+    try:
+        res = (via or call)(key, "/jobs/createTask", body)
+    except KieError as err:
+        return "unknown" if err.unknown else "not-sent" if err.number is None else "refused", str(err)
+    data, code = res.get("data"), res.get("code")
+    task_id = str(data.get("taskId") or "") if isinstance(data, dict) else ""
+    if task_id:
+        return "sent", task_id
+    why = f"{code} {res.get('msg') or json.dumps(res, ensure_ascii=False)[:200]}"
+    return ("refused" if isinstance(code, int) and 400 <= code < 500 and code != 408 else "unknown"), why
+
+
+def next_step(outcome: str) -> str:
+    """After "refused" and "not-sent": nothing was made and nothing was charged, so the same command may simply run again."""
+    return ("Kie.ai 沒有收下，沒有建立任務、沒有扣點。看原因處理（點數不夠先儲值、被限速等幾分鐘、內容被拒就改提示詞或歌詞），再跑一次同一個指令就會送。"
+            if outcome == "refused" else "請求沒有到 Kie.ai，沒有扣點。網路恢復後再跑一次同一個指令就會送。")
+
+
+def differs(sent: dict, found: dict) -> str | None:
+    """Why this task is not the one that was sent; "" when what Kie.ai tells about it fits; None when it tells nothing one
+    could compare. `sent`: model, input and submitted (seconds), each only when known."""
+    told = False
+    ours, theirs = sent.get("model"), found.get("model")
+    if ours and theirs:
+        told = True
+        if ours != theirs:
+            return f"模型是 {theirs}，送出的是 {ours}"
+    given = found.get("param")
+    for _ in range(3):           # JSON in JSON: {"model": ..., "input": "{...}"}
+        with contextlib.suppress(ValueError, TypeError):
+            given = json.loads(given) if isinstance(given, str) else given
+        given = given["input"] if isinstance(given, dict) and "input" in given else given
+    for name, what in (("title", "歌名"), ("prompt", "提示詞"), ("lyrics", "歌詞"), ("style", "曲風"), ("duration", "秒數"), ("audio_id", "來源版本")):
+        if isinstance(given, dict) and given.get(name) not in (None, "") and (sent.get("input") or {}).get(name) not in (None, ""):
+            told = True
+            if str(given[name]).split() != str(sent["input"][name]).split():
+                return f"{what}和送出的不同"
+    with contextlib.suppress(KeyError, TypeError, ValueError, OverflowError, OSError):
+        made, asked = float(found["createTime"]), float(sent["submitted"])
+        made = made / 1000 if made > 1e11 else made
+        if made > 0:
+            told = True
+            if not asked - 900 <= made <= asked + 1800:
+                day = lambda s: time.strftime("%m-%d %H:%M", time.localtime(s))
+                return f"它是 {day(made)} 建立的，這次是 {day(asked)} 送出的"
+    return "" if told else None
+
+
+CANNOT_COMPARE = "注意：Kie.ai 沒有回這個任務的設定與時間，沒辦法核對是不是同一個；用之前先看過、聽過。"
+
+
+def found_task(key: str, task_id: str, sent: dict, via=None) -> tuple[dict, str, int]:
+    """The task somebody names for a send whose answer never came: (what Kie.ai says, "", 0), or ({}, why not, exit code).
+    That Kie.ai cannot tell at the moment never counts as "there is none": that would be paid for again."""
+    try:
+        found = task_info(key, task_id, via)
+    except KieError as err:
+        if err.about_the_key:
+            raise
+        if err.no_such_task:
+            return {}, f"Kie.ai 說沒有任務 {task_id}（{err}）：核對編號。紀錄沒有動；這也不代表那次沒有扣點，到後台的任務紀錄找時間對得上的", 1
+        return {}, f"暫時查不到任務 {task_id}（{err}），紀錄沒有動。這不代表沒有這個任務，不要重送；過幾分鐘再跑同一個指令", paid_tasks.EXIT_UNKNOWN
+    if not found.get("state"):
+        return {}, (f"Kie.ai 這次沒有給任務 {task_id} 的狀態，紀錄沒有動。這不代表沒有這個任務，不要重送；核對編號，過幾分鐘再跑同一個指令"), \
+            paid_tasks.EXIT_UNKNOWN
+    other = differs(sent, found)
+    if other:
+        return {}, (f"任務 {task_id} 不是這次送出的那一個（{other}），紀錄沒有動。拿它來抵，真正付過錢的那個會被忘記；到後台找設定與時間對得上的"), 1
+    if other is None:
+        print(CANNOT_COMPARE, flush=True)
+    return found, "", 0
+
+
+def look_first(what: str, have_task: str, have_none: str) -> str:
+    """What to do about a send whose answer never came."""
+    return (f"{what}。Kie.ai 可能已經建立任務並扣點，所以不會再送，也不要換名字重送。先到 kie.ai 後台的任務紀錄找時間對得上的任務："
+            f"找到就用 {have_task} 接回來；後台確定沒有（等幾分鐘再看一次），{have_none}。")
 
 
 def cmd_save_key(args: argparse.Namespace) -> int:
@@ -10586,6 +10726,9 @@ def cmd_save_key(args: argparse.Namespace) -> int:
             print("save-key 需要互動式終端機；或先複製金鑰再加 --from-clipboard。", file=sys.stderr)
             return 2
         value = "".join(getpass.getpass("貼上 Kie.ai API key（不會顯示），按 Enter：").split())
+    if value and paid_tasks.key_trouble(value, "", Path(), "", ""):
+        print("內容不像 Kie.ai API key（有英數符號以外的字），沒有儲存。", file=sys.stderr)
+        return 1
     if len(value) < 20:
         print("內容不像 Kie.ai API key（太短），沒有儲存。", file=sys.stderr)
         return 1
@@ -10603,14 +10746,11 @@ def cmd_save_key(args: argparse.Namespace) -> int:
 
 
 def cmd_key_check(args: argparse.Namespace) -> int:
-    if not load_key():
+    key = load_key()
+    if not key:
         print(f"NO_KEY {key_path()}")
         return 1
-    res = call(require_key(), "/chat/credit")
-    if res.get("code") != 200:
-        print(f"KEY_FAIL {res.get('code')} {res.get('msg')}")
-        return 1
-    print(f"KEY_OK credits={res.get('data')}")
+    print(f"KEY_OK credits={ask(key, '/chat/credit')}")
     return 0
 
 
@@ -10624,18 +10764,105 @@ def checked_tag(tag: str) -> str:
 
 
 def save_task(task_file: Path, task_id: str, record: dict) -> None:
-    """Print the paid task id before writing, so a failed write never loses it."""
-    print(f"SUBMITTED {task_id}", flush=True)
-    payload = json.dumps({"taskId": task_id, **record}, ensure_ascii=False, indent=1)
+    """Written down first, then said: the number of a paid task must not get lost with the output."""
     try:
-        task_file.write_text(payload, encoding="utf-8")
+        paid_tasks.put(task_file, json.dumps({"taskId": task_id, **record}, ensure_ascii=False, indent=1), last_resort=True)
     except OSError as err:
+        print(f"SUBMITTED {task_id}", flush=True)
         # ASCII-only escapes keep this valid JSON on any stdout; safe_console() would turn an emoji into \U0001f338,
         # which json.loads rejects.
         print(json.dumps({"taskId": task_id, **record}, ensure_ascii=True, indent=1))
         raise SystemExit(f"任務已送出（taskId {task_id}），但寫不進 {task_file}：{err}。不要重送：把上面整段 JSON "
                          f"存成可寫資料夾裡的 {task_file.name}，再對它跑 poll")
-    print(f"TASK_FILE {task_file}")
+    print(f"SUBMITTED {task_id}\nTASK_FILE {task_file}", flush=True)
+
+
+SEND_TIME = 300          # seconds; a request gives up after 60
+
+
+def me() -> dict:
+    """Who is sending: goes into the "submitting" mark, so that others can tell a send that is still going on."""
+    return {"pid": os.getpid(), "host": platform.node()}
+
+
+def being_sent(entry: dict) -> bool:
+    """Another run is waiting for the answer to this send right now. (One that was killed is not there any more; on another
+    computer only the time tells.)"""
+    by = entry.get("by")
+    try:
+        if (entry.get("state") or entry.get("status")) != paid_tasks.SUBMITTING or not 0 <= time.time() - entry["submitted"] < SEND_TIME:
+            return False
+        return by["host"] != platform.node() or by["pid"] != os.getpid() and keep_edits.running(by["pid"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def unsettled(task_file: Path, task: dict) -> str | None:
+    """Why this task file's send is still open, or None: its answer never came, or the run was killed while sending."""
+    if task.get("taskId") or task.get("status") not in paid_tasks.UNSETTLED:
+        return None
+    if being_sent(task):
+        return f"另一個程序正在送這首（{task_file}），還沒有結果，這裡不送。等它做完（最多幾分鐘）看它的結果；不要換 --tag 重送"
+    return look_first(f"{task_file} 記錄這次送出沒有收到回應（{task['status']}）",
+                      f"poll {paid_tasks.shown(task_file)} --task-id <任務編號>", "才把這個任務檔移到別處再送")
+
+
+def refuse_existing(task_file: Path) -> None:
+    """One task file, one send. What to do next depends on how that one stands; a new --tag always means paying again."""
+    if not task_file.exists():
+        return
+    try:
+        task = json.loads(task_file.read_text(encoding="utf-8"))
+        state, have = task.get("state"), task.get("taskId")
+        why = unsettled(task_file, task)
+    except (OSError, ValueError, AttributeError) as err:
+        raise SystemExit(f"STOP：{task_file} 已存在，但讀不出內容（{type(err).__name__}），看不出送過沒有、付過錢沒有。不要換 --tag 重送："
+                         "先到 kie.ai 後台的任務紀錄看；確定沒有沒取回的任務，才把這個檔移到別處再送。") from None
+    fetch = f"poll {paid_tasks.shown(task_file)}"
+    if why:
+        raise SystemExit(f"STOP：{why}")
+    if have and state not in ("success", "fail"):
+        raise SystemExit(f"STOP：這首已經送過（任務 {have}，已扣點），還沒取回。先跑 {fetch}；不要換 --tag 重送，會再付一次。")
+    if state == "fail":
+        raise SystemExit(f"STOP：{task_file.name} 的任務 {have} 失敗了（{(task.get('raw') or {}).get('failMsg') or '沒有說原因'}）。"
+                         "再試一次要再付一次點數：先把原因與點數告訴使用者、取得同意（做法見 references/song-vocals.md）。")
+    raise SystemExit(f"STOP：{task_file} 已存在，這首已經做好（{'、'.join(task.get('files') or []) or '檔名見任務檔'}）。"
+                     "直接用它，不用再送；另外再抽一版要再付一次點數，先告訴使用者、取得同意（做法見 references/song-vocals.md）。")
+
+
+def send(task_file: Path, body: dict, record: dict) -> int:
+    """Take the task file's name, write down that the request goes out, send it once, and write down what came back."""
+    key = require_key()
+    record = {"model": body["model"], **record, "submitted": time.time()}
+    mark = json.dumps({"status": paid_tasks.SUBMITTING, "by": me(), **record}, ensure_ascii=False, indent=1)
+    made = False
+    try:
+        task_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(task_file, "x", encoding="utf-8") as f:   # "x": of two runs at once only one gets the name, and sends
+            made = True
+            f.write(mark)
+    except FileExistsError:
+        refuse_existing(task_file)
+        raise SystemExit(f"STOP：{task_file} 建不起來。沒有送出、沒有扣點。") from None
+    except OSError as err:
+        if made:                 # an empty or half a record would stop the next try
+            with contextlib.suppress(OSError):
+                task_file.unlink()
+        raise SystemExit(f"STOP：寫不進 {task_file}（{err}）。沒有送出、沒有扣點。") from None
+    outcome, said = create_task(key, body)
+    if outcome == "sent":
+        save_task(task_file, said, record)
+        return 0
+    if outcome != "unknown":   # nothing was made: the name is free again, as before the send
+        with contextlib.suppress(OSError):
+            if task_file.read_text(encoding="utf-8") == mark:
+                task_file.unlink()
+        raise SystemExit(f"沒有送出：{said}\n{next_step(outcome)}")
+    with contextlib.suppress(OSError):   # "submitting" is on disk already and stops the next send just as well
+        paid_tasks.put(task_file, json.dumps({"status": paid_tasks.SUBMIT_UNKNOWN, "error": said, **record},
+                                             ensure_ascii=False, indent=1), last_resort=True)
+    print(f"送出結果不明：{said}\n{unsettled(task_file, {'status': paid_tasks.SUBMIT_UNKNOWN})}")
+    return paid_tasks.EXIT_UNKNOWN
 
 
 def safe_console(streams=None) -> None:
@@ -10696,14 +10923,17 @@ def text_file(option: str, value: str) -> str:
 def cmd_submit(args: argparse.Namespace) -> int:
     tag = checked_tag(args.tag)
     task_file = Path(args.out) / f"kie_task_{tag}.json"
-    if task_file.exists():
-        raise SystemExit(f"{task_file} 已存在；換一個 --tag，避免蓋掉之前的任務紀錄")
+    refuse_existing(task_file)
     lyrics = text_file("--lyrics", args.lyrics).strip()
     style = " ".join(text_file("--style", args.style).split())
     if len(style) > STYLE_LIMIT:
         raise SystemExit(f"風格描述 {len(style)} 字元，超過 Suno 上限 {STYLE_LIMIT}")
     if not lyrics:
         raise SystemExit("歌詞檔是空的")
+    if not style:
+        raise SystemExit("STOP：曲風檔是空的，先寫好英文曲風描述")
+    if not args.title.strip():
+        raise SystemExit("STOP：--title 是空的，先取好歌名")
     negative = " ".join(text_file("--negative", args.negative).split()) if args.negative else ""
     task_input = {
         "custom_mode": True, "instrumental": False, "model": args.model, "title": args.title,
@@ -10718,13 +10948,8 @@ def cmd_submit(args: argparse.Namespace) -> int:
     stop, evaluation = evaluation_gate(args, [Path(args.out), Path(args.lyrics)], "Kie.ai Suno 生歌")
     if stop:
         return stop
-    task_file.parent.mkdir(parents=True, exist_ok=True)
-    res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/generate", "input": task_input})
-    if res.get("code") != 200:
-        raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
-    save_task(task_file, res["data"]["taskId"],
-              {"input": task_input, "submitted": time.time(), "tool_evaluation": evaluation})
-    return 0
+    return send(task_file, {"model": "ai-music-api/generate", "input": task_input},
+                {"input": task_input, "tool_evaluation": evaluation})
 
 
 def build_replace_input(source: dict, version: int, start: float, end: float,
@@ -10794,8 +11019,7 @@ def cmd_replace(args: argparse.Namespace) -> int:
     part = part_file.read_text(encoding="utf-8").strip()
     task_input = build_replace_input(source, args.version, args.start, args.end, args.swap or [], part, args.prompt)
     task_file = source_file.parent / f"kie_task_{tag}.json"
-    if task_file.exists():
-        raise SystemExit(f"{task_file} 已存在；換一個 --tag，避免蓋掉之前的任務紀錄")
+    refuse_existing(task_file)
     if not args.yes:
         print(f"ESTIMATE 局部重唱的點數本腳本不知道：先看 {PRICING_URLS[0]} 上 Replace Section 標的點數"
               f"（沒有再查 {PRICING_URLS[1]}），把數字報給使用者；兩頁都查不到就照實說價格未知（上游經驗是每次回 2 版）。"
@@ -10806,48 +11030,112 @@ def cmd_replace(args: argparse.Namespace) -> int:
     stop, evaluation = evaluation_gate(args, [source_file], "Kie.ai Suno 局部重唱", str(source.get("tool_evaluation") or ""))
     if stop:
         return stop
-    res = call(require_key(), "/jobs/createTask", {"model": "ai-music-api/replace-section", "input": task_input})
-    if res.get("code") != 200:
-        raise SystemExit(f"送出失敗：{res.get('code')} {res.get('msg')}")
-    save_task(task_file, res["data"]["taskId"],
-              {"input": task_input, "source": source_file.name, "submitted": time.time(), "tool_evaluation": evaluation})
-    return 0
+    return send(task_file, {"model": "ai-music-api/replace-section", "input": task_input},
+                {"input": task_input, "source": source_file.name, "tool_evaluation": evaluation})
+
+
+def other_file_of(task_file: Path, task_id: str) -> str | None:
+    """Another task file beside this one that holds the same task."""
+    for other in sorted(task_file.parent.glob("*.json")):
+        if other.name != task_file.name:
+            with contextlib.suppress(OSError, ValueError, AttributeError):
+                if json.loads(other.read_text(encoding="utf-8")).get("taskId") == task_id:
+                    return other.name
+    return None
 
 
 def cmd_poll(args: argparse.Namespace) -> int:
     task_file = Path(args.task)
-    task = json.loads(task_file.read_text(encoding="utf-8"))
-    key = require_key()
-    deadline = time.time() + args.timeout
+    try:
+        task = json.loads(task_file.read_text(encoding="utf-8"))
+        title = task["input"]["title"]
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        raise SystemExit(f"STOP：{task_file} 讀不出任務紀錄（{type(err).__name__}：{err}）；要給 submit 或 replace 產生的 "
+                         "kie_task_<標籤>.json") from None
+    given, have = (getattr(args, "task_id", None) or "").strip(), task.get("taskId")
+    if given and have and given != have:
+        raise SystemExit(f"STOP：{task_file} 已經記著任務 {have}，不能換成 {given}")
+    if not have and not given:
+        print(f"STOP：{unsettled(task_file, task) or f'{task_file} 裡沒有 taskId'}")
+        return paid_tasks.EXIT_PENDING if being_sent(task) else paid_tasks.EXIT_UNKNOWN
+    if not have and being_sent(task):
+        raise SystemExit(f"STOP：{unsettled(task_file, task)}。")
+    key, fetch = require_key(), f"poll {paid_tasks.shown(task_file)}"
+    if not have:
+        twin = other_file_of(task_file, given)
+        if twin:
+            raise SystemExit(f"STOP：任務 {given} 是 {twin} 的，不是這次沒收到回應的那一個；拿它來抵，真正付過錢的那個會被忘記。")
+        model = task.get("model") or f"ai-music-api/{'replace-section' if task.get('source') else 'generate'}"
+        found, why, code = found_task(key, given, {"model": model, "input": task["input"], "submitted": task.get("submitted")})
+        if why:
+            print(f"STOP：{why}。")
+            return code
+        task = {"taskId": given, **{k: v for k, v in task.items() if k not in ("status", "error", "by")}}
+        keep_edits.update(task_file, json.dumps(task, ensure_ascii=False, indent=1))
+        have = given
+    later = f"不要重送；之後再跑一次：{fetch}"
+    deadline, last, info = time.time() + args.timeout, "", {}
     while True:
-        info = call(key, f"/jobs/recordInfo?taskId={task['taskId']}").get("data") or {}
-        state = info.get("state")
-        print(f"{task['taskId']} {state} {info.get('failMsg') or ''}", flush=True)
-        if state in ("success", "fail") or time.time() > deadline:
+        try:
+            info, last = task_info(key, have), ""
+        except KieError as err:
+            if err.about_the_key:
+                raise
+            if not last and err.passing:
+                print(f"查詢沒有成功（{err}），任務不受影響，繼續查。", flush=True)
+            info, last = {}, str(err)
+            if not err.passing:
+                break
+        else:
+            print(f"{have} {info.get('state') or '（Kie.ai 沒有給狀態）'} {info.get('failMsg') or ''}", flush=True)
+        if info.get("state") in ("success", "fail") or time.time() > deadline:
             break
         time.sleep(args.interval)
+    state = info.get("state")
+    if not state:        # nothing learned: the record stays as it is, a finished song keeps its versions
+        print(f"查不到任務 {have} 現在的狀態{f'（{last}）' if last else ''}，紀錄沒有動。這不代表任務不見了，{later}")
+        return paid_tasks.EXIT_PENDING
+    if task.get("state") == "success" and state != "success":
+        print(f"Kie.ai 現在說任務 {have} 是 {state}，但它先前已經做好並取回；紀錄沒有動。")
+        return 1
     task.update(state=state, raw=info, files=[])
     if state == "success":
-        for n, item in enumerate(json.loads(info["resultJson"])["data"], 1):
-            suffix = Path(item["audio_url"].split("?")[0]).suffix or ".mp3"
-            stem = f"{file_safe(task['input']['title'])}{NAME_SEP}{file_tag(task_file)}"
-            dest = task_file.parent / f"{stem}_v{n}{suffix}"
-            req = urllib.request.Request(item["audio_url"], headers={"User-Agent": UA})
+        try:
+            songs = [(item.get("audio_url"), item.get("duration")) for item in json.loads(info["resultJson"])["data"]]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            songs = []
+        lost = [] if songs else ["Kie.ai 的回應裡沒有歌"]
+        for n, (url, seconds) in enumerate(songs, 1):
+            if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+                lost.append(f"第 {n} 版沒有下載網址")
+                continue
+            suffix = Path(url.split("?")[0]).suffix or ".mp3"
+            dest = task_file.parent / f"{file_safe(title)}{NAME_SEP}{file_tag(task_file)}_v{n}{suffix}"
             try:
-                with urllib.request.urlopen(req, timeout=300) as resp:
-                    audio = resp.read()
-            except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as err:
-                raise SystemExit(f"NET_FAIL 下載中斷（{getattr(err, 'reason', err)}）；歌已經生成，網路恢復後重跑 poll 即可，不用重送")
-            try:
-                with placing.making(dest, paid=True) as new:
-                    new.write_bytes(audio)
-            except OSError as err:
-                raise SystemExit(f"WRITE_FAIL 歌已經生成也下載了，但寫不進 {dest}（{err}）；確認資料夾可寫、空間夠，檔名太長時改短任務檔裡的 title，再重跑 poll，不用重送")
+                paid_tasks.receive(url, dest, UA, paid_tasks.song_problem(seconds), timeout=300)
+            except paid_tasks.NET_ERRORS as err:
+                lost.append(f"第 {n} 版：{getattr(err, 'reason', None) or err}")
+                continue
             task["files"].append(dest.name)
             print(f"SAVED {dest}", flush=True)
+        if lost:
+            print(f"DOWNLOAD_FAIL 歌已經生成（已扣點），但沒有全部拿到：{'；'.join(lost)}。{later}"
+                  "（寫不進去時先確認資料夾可寫、空間夠；檔名太長就改短任務檔裡的 title）")
+            return paid_tasks.EXIT_PENDING
         print(LICENCE_NOTE, flush=True)
-    keep_edits.update(task_file, json.dumps(task, ensure_ascii=False, indent=1))
+    try:
+        keep_edits.update(task_file, json.dumps(task, ensure_ascii=False, indent=1))
+    except OSError as err:
+        print(f"{'歌已經在資料夾裡' if state == 'success' else '任務失敗了'}，只是 {task_file} 寫不進去（{err}；可能在 Finder 鎖住）。{later}")
+        return paid_tasks.EXIT_PENDING
     return 0 if state == "success" else 1
+
+
+def positive(value: str) -> int:
+    seconds = int(value)
+    if seconds <= 0:
+        raise argparse.ArgumentTypeError("要大於 0")
+    return seconds
 
 
 def add_evaluation_args(p: argparse.ArgumentParser) -> None:
@@ -10857,6 +11145,9 @@ def add_evaluation_args(p: argparse.ArgumentParser) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     safe_console()
+    if getattr(paid_tasks, "VERSION", 0) < 3:
+        raise SystemExit("STOP：paid_tasks.py 是舊版，和這支程式對不上。沒有送出。")
+    paid_tasks.keep_talking()
     parser = argparse.ArgumentParser(description="Kie.ai Suno 生歌（media-asset-kit）")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -10873,7 +11164,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--title", required=True)
     p.add_argument("--negative", help="不要的元素描述檔（選用）")
     p.add_argument("--gender", choices=["m", "f"], required=True, help="人聲性別")
-    p.add_argument("--duration", type=int, default=120, help="秒數，預設 120")
+    p.add_argument("--duration", type=positive, default=120, help="秒數，預設 120")
     p.add_argument("--model", default="V6")
     p.add_argument("--out", required=True, help="輸出資料夾")
     p.add_argument("--tag", default="a1", help="同一首重抽時換標籤，例如 a2")
@@ -10897,6 +11188,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("poll", help="等待任務完成並下載 MP3")
     p.add_argument("task", help="submit 或 replace 產生的 kie_task_<標籤>.json")
+    p.add_argument("--task-id", help="上次送出結果不明、在 Kie.ai 後台查到任務時：那個任務的編號")
     p.add_argument("--interval", type=int, default=20)
     p.add_argument("--timeout", type=int, default=900)
     p.set_defaults(func=cmd_poll)
@@ -10926,10 +11218,14 @@ cannot do. Takes the same shot spec as upstream's h3_shot.py (one spec.json per 
                                                           print every request that would be sent; no key, no network
   kie_video.py submit <spec.json ...> --out <dir> --yes [--tool-evaluation <TOOL_EVALUATION.md>]
                                                           upload, then create one task per shot (charged)
-  kie_video.py poll --out <dir> [--timeout 3600]          needs the key; checks every 20 s until each task ends or
+  kie_video.py poll --out <dir> [--timeout 3600] [--task <shot>=<task id>]
+                                                          needs the key; checks every 20 s until each task ends or
                                                           the timeout, downloads <dir>/<shot>.mp4 (an earlier one
-                                                          always stays as <shot>.before-<time>.mp4), exit 1 when
-                                                          some are still running (run poll again later)
+                                                          always stays as <shot>.before-<time>.mp4). Exit 1: some are
+                                                          still running (run poll again later), failed or not sent;
+                                                          5: a clip is made but not here, or Kie.ai does not say how
+                                                          it stands (run poll again, never send again); 7: a send has
+                                                          no answer yet (see below)
 
 --yes guards only the step that spends money: submit. Nothing is uploaded and nothing is charged unless submit gets
 --yes: without it submit prints the estimate and exits 3, and the agent must show the shots, seconds and price to the
@@ -10943,8 +11239,24 @@ online). With --yes, submit also needs:
     stop with exit 6 and print the row to add);
   - enough Kie.ai credits for the whole batch (checked before the first upload).
 A shot with dialogue needs the speaker's reference voice (audio.voice_ref or audio.fixed in the spec); only
-"self_voice": true lets Seedance make up a voice. Each shot goes once: a shot already submitted is skipped, and a
-failed one is not resent unless its line in tasks.json is removed.
+"self_voice": true lets Seedance make up a voice. Each shot goes once: a shot already submitted is skipped, and one that
+Kie.ai took and then failed is not resent unless its entry in tasks.json is removed (that is paid for again).
+
+A shot that was paid for is told by what was sent for it (content_of()), not by where its spec lies: after the project was
+moved, renamed or opened through a link it is still "already submitted", also when its own folder got another name. Another
+spec under the name of a shot that was paid for is not sent either.
+
+A shot is known by the name of its folder (or of its spec file). Names that differ only in capitals are one name on a Mac
+and stop the batch, as do the same spec twice and names tasks.json or a file could not hold (see name_problem()).
+
+A shot is written down as "submitting" before its request goes out (paid_tasks.py). Afterwards it is one of these:
+  sent           it has a taskId; poll fetches it
+  refused        Kie.ai said no: no task, nothing charged; the next submit sends it, once the reason is gone
+  not-sent       the request never got there: nothing charged; the next submit sends it
+  submit-unknown no clear answer (time-out, broken connection, half an answer, HTTP 408 / 5xx, no task id): it may be paid
+                 for. The batch stops with exit 7 and nothing is sent from this folder until that is settled: look at
+                 Kie.ai's own task list, then `poll --task <shot>=<task id>` takes the task, or, when there is none, the
+                 shot's entry in tasks.json is removed.
 
 MAGI-2 (the other paid Kie.ai route upstream mentions) has no adapter: upstream ships no code for it and its Kie.ai
 documentation pages did not open on 2026-12-07, so `submit --route magi2` stops with an explanation.
@@ -10956,12 +11268,15 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import json
 import os
 import math
 import mimetypes
 import sys
 import time
+import unicodedata
 import urllib.request
 import uuid
 from pathlib import Path
@@ -10969,8 +11284,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no __pycache__ in the synced skill folder
 import kie_suno  # noqa: E402  (key location and the JSON caller, shared with the Suno route)
+import paid_tasks  # noqa: E402
 import shared_files  # noqa: E402
-import placing  # noqa: E402
 import tool_eval_gate  # noqa: E402
 sys.dont_write_bytecode = _bytecode
 
@@ -11009,8 +11324,49 @@ def load(p: Path) -> dict:
 
 
 def shot_name(p: Path) -> str:
-    p = Path(p)
+    p = Path(os.path.abspath(Path(p).expanduser()))       # `spec.json` typed inside S07/ is still S07
     return p.parent.name if p.name == "spec.json" else p.stem
+
+
+def same_name(name: str) -> str:
+    """One form for names a Mac's disk takes for the same file: capitals, and the two ways to write é."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+
+
+def name_problem(name: str) -> str:
+    """Why this cannot be the name of a shot: it is an entry in tasks.json, a file, and half of --task <shot>=<id>."""
+    if not name.strip():
+        return "沒有鏡名（spec.json 要放在以鏡命名的資料夾裡）"
+    if name[0] in "_.":
+        return f"鏡名「{name}」不能用「{name[0]}」開頭"
+    if any(c in '/\\=:*?"<>|' or unicodedata.category(c).startswith("C") for c in name):
+        return f"鏡名「{name}」有檔名或 --task 不能用的字（= / \\ : * ? \" < > | 或控制字元）"
+    if len(name.encode("utf-8")) > 200:
+        return f"鏡名「{name[:20]}…」太長（最多 200 位元組，約 66 個中文字）"
+    return ""
+
+
+def names_problem(specs: list[Path], recorded=()) -> str:
+    """What stops a batch before anything is priced; "" when every shot has a name of its own."""
+    names = [shot_name(p) for p in specs]
+    bad = [why for why in map(name_problem, names) if why]
+    if bad:
+        return "；".join(dict.fromkeys(bad)) + "。改資料夾名（或 spec 檔名）再跑"
+    gone = [str(p) for p in specs if not Path(p).expanduser().is_file()]
+    if gone:
+        return f"找不到 spec：{'、'.join(gone)}"
+    groups: dict[str, list[str]] = {}
+    for n in names:
+        groups.setdefault(same_name(n), []).append(n)
+    twice = [" 和 ".join(g) for g in groups.values() if len(g) > 1]
+    if twice:
+        return (f"{'、'.join(twice)} 在這一批出現不只一次（同一份 spec 寫了兩次，或兩個鏡同名、只差大小寫）。一個名字只記一個任務，會多付錢又找不回"
+                "前一個：拿掉重複的；真的是不同的鏡就改資料夾名")
+    near = [f"{n}（已有 {old}）" for n in names for old in recorded if old != n and same_name(old) == same_name(n)]
+    if near:
+        return (f"{'、'.join(near)} 和 tasks.json 裡的鏡只差大小寫，片子會寫到同一個檔。是同一鏡就把資料夾名改回 tasks.json 裡的寫法，"
+                "已付費的不會再送；真的是另一鏡才取別的名字")
+    return ""
 
 
 def lines(spec: dict) -> list[dict]:
@@ -11111,6 +11467,44 @@ def plan_shot(path: Path, route: dict, resolution: str, rate: float) -> dict:
             "request": {"model": route["model"], "input": body}, "files": {k: str(v) for k, v in files.items()}}
 
 
+def sha(data) -> str:
+    return hashlib.sha256(data if isinstance(data, bytes) else json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def content_of(path: Path, plan: dict) -> dict:
+    """What a shot is made from, wherever it lies: the spec's words, the request without the addresses of its files, and what
+    is in those files. A file that is not there any more has no say."""
+    body = {k: v for k, v in plan["request"]["input"].items() if k not in plan["files"]}
+    return {"spec": sha(load(path)), "request": sha({"model": plan["request"]["model"], **body}),
+            "files": {k: sha(Path(f).read_bytes()) for k, f in plan["files"].items() if Path(f).is_file()}}
+
+
+def what_differs(entry: dict, content: dict, plan: dict) -> str | None:
+    """"" when the shot on record was made from the same; else what is not the same; None when the record does not tell
+    (from before 2027-01-02)."""
+    told = entry.get("content")
+    if not isinstance(told, dict):
+        return None
+    for field, was in (told.get("files") or {}).items():
+        if content["files"].get(field, was) != was:
+            return "參考音" if "audio" in field else "首幀"
+    if content["spec"] == told.get("spec") or content["request"] == told.get("request"):
+        return ""
+    return "提示詞" if entry.get("prompt") != plan["request"]["input"]["prompt"] else "秒數" if entry.get("seconds") != plan["seconds"] else "設定"
+
+
+def renamed_from(shots: dict, spec: Path, content: dict, plan: dict) -> str | None:
+    """The name under which this very shot was sent before its folder got another one: the same content, and the spec on
+    record is gone or is this same file."""
+    for name, entry in shots.items():
+        if not free(entry) and entry.get("spec") and what_differs(entry, content, plan) == "":
+            with contextlib.suppress(OSError):
+                if Path(entry["spec"]).exists() and not os.path.samefile(entry["spec"], spec):
+                    continue
+            return name
+    return None
+
+
 def print_plan(plans: list[dict], route_name: str, rate: float) -> tuple[float, float]:
     route = ROUTES[route_name]
     credits = sum(p["credits"] for p in plans if not p["problems"])
@@ -11137,19 +11531,47 @@ def upload(key: str, path: Path, tag: str) -> str:
     req = urllib.request.Request(UPLOAD_URL, data=body, headers={
         "Authorization": f"Bearer {key}", "User-Agent": UA, "Content-Type": f"multipart/form-data; boundary={boundary}"})
     with urllib.request.urlopen(req, timeout=180) as resp:
-        res = json.loads(resp.read().decode("utf-8", "replace"))
-    if not res.get("success", res.get("code") == 200):
-        raise SystemExit(f"上傳 {path.name} 失敗：{res}")
-    return res["data"]["downloadUrl"]
+        res = paid_tasks.masked(json.loads(resp.read().decode("utf-8", "replace")), key)
+    where = res.get("data") if isinstance(res, dict) and res.get("success", res.get("code") == 200) else None
+    if not isinstance(where, dict) or not where.get("downloadUrl"):
+        raise paid_tasks.BadDownload(f"上傳 {path.name} 失敗：{str(res)[:300]}")
+    return where["downloadUrl"]
 
 
 def call(key: str, path: str, body: dict | None = None, query: str = "") -> dict:
     return kie_suno.call(key, path + query, body)
 
 
+ABOUT = {"_credit_before": "credit_before", "_credit_after": "credit_after", "_tool_evaluation": "tool_evaluation"}
+
+
 def load_tasks(out: Path) -> dict:
-    tf = out / "tasks.json"
-    return json.loads(tf.read_text(encoding="utf-8")) if tf.exists() else {}
+    """tasks.json as {"version": 2, "about": {...}, "shots": {name: entry}}; empty when there is none. Files from before
+    2027-01-02 kept both in one place, notes of its own with a leading "_": those three are notes, all the rest are shots
+    (a shot called _S07 was paid for and never fetched). What cannot be read stops: what was sent is then not known."""
+    where = out / "tasks.json"
+    try:
+        told = json.loads(where.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"version": 2, "about": {}, "shots": {}}
+    except (OSError, ValueError) as err:
+        raise SystemExit(f"STOP：{where} 讀不出內容（{err}），看不出哪些鏡送過、付過錢。沒有送出；先還原這個檔，"
+                         "或到 kie.ai 後台的任務紀錄核對後把它移到別處。") from None
+    if not isinstance(told, dict):
+        raise SystemExit(f"STOP：{where} 不是 kie_video.py 的任務紀錄。沒有送出。")
+    if isinstance(told.get("version"), int) and isinstance(told.get("shots"), dict):
+        tasks = {**told, "about": told.get("about") if isinstance(told.get("about"), dict) else {}}
+    else:
+        tasks = {"version": 2, "about": {ABOUT[k]: v for k, v in told.items() if k in ABOUT},
+                 "shots": {k: v for k, v in told.items() if k not in ABOUT}}
+    odd = [k for k, v in tasks["shots"].items() if not isinstance(v, dict)]
+    if odd:
+        raise SystemExit(f"STOP：{where} 裡 {'、'.join(odd)} 不是一筆任務紀錄（手改過？），看不出送過沒有。沒有送出；改好再跑。")
+    for entry in tasks["shots"].values():
+        if entry.get("state") == "fail" and not entry.get("taskId"):      # written before refusals had a state of their own
+            code = entry["failMsg"].get("code") if isinstance(entry.get("failMsg"), dict) else None
+            entry["state"] = "refused" if isinstance(code, int) and 400 <= code < 500 and code != 408 else paid_tasks.SUBMIT_UNKNOWN
+    return tasks
 
 
 def save_tasks(out: Path, tasks: dict) -> None:
@@ -11157,6 +11579,38 @@ def save_tasks(out: Path, tasks: dict) -> None:
     tmp = out / ".tasks.json.tmp"
     tmp.write_text(json.dumps(tasks, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(out / "tasks.json")
+
+
+def change_tasks(out: Path, change):
+    """Read, change and write tasks.json as one step: two runs in one folder must not lose each other's shots, nor both
+    send one. Returns what change(tasks) returns; False leaves the file alone."""
+    with paid_tasks.one_send(out, "kie"):
+        tasks = load_tasks(out)
+        done = change(tasks)
+        if done is not False:
+            save_tasks(out, tasks)
+        return done
+
+
+def free(entry: dict | None) -> bool:
+    """This shot may be sent: it never was, or nothing came of it and nothing was charged."""
+    return not entry or not entry.get("taskId") and entry.get("state") in ("refused", "not-sent")
+
+
+def running(tasks: dict) -> dict[str, str]:
+    """{shot: task id} of the shots that were sent and have not ended."""
+    return {k: v["taskId"] for k, v in tasks["shots"].items() if v.get("taskId") and v.get("state") not in ("success", "fail")}
+
+
+def open_sends(tasks: dict) -> list[str]:
+    """The shots whose send has no answer yet."""
+    return [k for k, v in tasks["shots"].items() if not v.get("taskId") and not free(v)]
+
+
+def settle_first(out: Path, shots: list[str]) -> str:
+    return kie_suno.look_first(f"{'、'.join(shots)} 送出後沒有收到回應",
+                               f"poll --out {paid_tasks.shown(out)} --task {paid_tasks.shown(shots[0])}=<任務編號>",
+                               f"才刪掉 {out / 'tasks.json'} 的 shots 裡那一鏡再送")
 
 
 def cmd_routes(_args) -> int:
@@ -11206,7 +11660,12 @@ def cmd_estimate(args) -> int:
     rate = rate_for(args, route)
     if rate is None:
         return 2
-    plans = [plan_shot(Path(p), route, args.resolution, rate) for p in args.specs]
+    specs = [Path(p).expanduser() for p in args.specs]
+    why = names_problem(specs)
+    if why:
+        print(f"STOP：{why}。沒有估價。")
+        return 1
+    plans = [plan_shot(p, route, args.resolution, rate) for p in specs]
     print_plan(plans, name, rate)
     return 1 if any(p["problems"] for p in plans) else 0
 
@@ -11220,16 +11679,54 @@ def cmd_submit(args) -> int:
     rate = rate_for(args, route)
     if rate is None:
         return 2
+    specs = [Path(os.path.abspath(Path(p).expanduser())) for p in args.specs]
     tasks = load_tasks(out)
-    todo = [Path(p) for p in args.specs if not tasks.get(shot_name(Path(p)), {}).get("taskId")
-            and tasks.get(shot_name(Path(p)), {}).get("state") != "fail"]
-    skipped = [shot_name(Path(p)) for p in args.specs if Path(p) not in todo]
-    if skipped:
-        print(f"已送過、不再送：{'、'.join(skipped)}（失敗的鏡要重送，先刪掉 tasks.json 裡那一鏡）")
-    plans = [plan_shot(p, route, args.resolution, rate) for p in todo]
+    shots = tasks["shots"]
+    why = names_problem(specs, shots)
+    if why:
+        print(f"STOP：{why}。沒有送出、沒有扣款。")
+        return 1
+    waiting = open_sends(tasks)
+    now = [s for s in waiting if kie_suno.being_sent(shots[s])]
+    if now == waiting and now:
+        print(f"STOP：另一個程序正在送 {'、'.join(now)}，還沒有結果。這一批都沒有送出；等它做完（最多幾分鐘）再跑同一個指令。")
+        return 1
+    if waiting:
+        print(f"STOP：{settle_first(out, [s for s in waiting if s not in now])}\n這一批都沒有送出。")
+        return 1
+    plans, left_out = [], False
+    for p in specs:
+        shot, entry = shot_name(p), shots.get(shot_name(p))
+        if free(entry):
+            plan = plan_shot(p, route, args.resolution, rate)
+            plan["content"] = content_of(p, plan)
+            before = renamed_from({k: v for k, v in shots.items() if k != shot}, p, plan["content"], plan)
+            if before:
+                print(f"{shot} 已送過、不再送：它就是 {before}（任務 {shots[before].get('taskId')}），內容相同，只是資料夾改了名字。" +
+                      (f"片子已經取回，檔名是 {before}.mp4。" if shots[before].get("state") == "success" else
+                       f"跑 poll --out {paid_tasks.shown(out)}，取回的檔名會是 {before}.mp4。"))
+            else:
+                plans.append(plan)
+            continue
+        try:                     # only to tell whether it is still the same shot; what cannot be read has no say
+            plan = plan_shot(p, route, args.resolution, rate)
+            other = what_differs(entry, content_of(p, plan), plan)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            other = None
+        if other and entry.get("state") != "fail":
+            left_out = True
+            print(f"{shot} 沒有送：這個名字已經付過一次（任務 {entry['taskId']}），但{other}和那次送出的不同。先用 poll --out {paid_tasks.shown(out)} "
+                  f"確認那一版取回了。真的是另一鏡，就取別的資料夾名；是同一鏡改過要重做，會再收一次：先把價格告訴使用者、取得同意，再刪掉 {out / 'tasks.json'} 的 shots 裡那一鏡。")
+        elif entry.get("state") == "fail":
+            left_out = True
+            print(f"{shot} 沒有送：上次的任務失敗了（{entry.get('failMsg') or '沒有說原因'}）。要重送先刪掉 {out / 'tasks.json'} 的 shots 裡那一鏡，"
+                  "會再收一次：先把價格告訴使用者、取得同意。")
+        else:
+            print(f"{shot} 已送過、不再送（任務 {entry['taskId']}）：" + ("片子已經取回。" if entry.get("state") == "success"
+                  else f"還沒取回，跑 poll --out {paid_tasks.shown(out)}。"))
     if not plans:
         print("沒有要送的鏡。")
-        return 0
+        return 1 if left_out else 0
     credits, usd = print_plan(plans, name, rate)
     if any(p["problems"] for p in plans):
         print("STOP：有鏡過不了送件前檢查（見上面 ✗），先修好。沒有送出、沒有扣款。")
@@ -11256,68 +11753,234 @@ def cmd_submit(args) -> int:
                                            hint=f"這是選填列，使用者同意後在 TOOL_EVALUATION.md 的表格加上（或改成）這一列：{row}")
     if stop is not None:
         return stop
-    have = call(key, "/chat/credit").get("data")
+    have = kie_suno.ask(key, "/chat/credit", call)
     if not isinstance(have, (int, float)) or have < credits:
         print(f"STOP：Kie.ai 剩 {have} 點，這批約要 {credits:g} 點，先儲值。沒有送出、沒有扣款。")
         return 1
-    tasks.setdefault("_credit_before", have)
-    tasks["_tool_evaluation"] = str(evaluation)
-    for p in plans:
-        body = json.loads(json.dumps(p["request"]))
-        safe = "".join(c if c.isascii() and (c.isalnum() or c in "_-") else "_" for c in p["shot"])
+    bad = left_out
+    for n, p in enumerate(plans):
+        sent = send_shot(out, key, p, {"credit_before": have, "tool_evaluation": str(evaluation)})
+        if sent in (paid_tasks.EXIT_UNKNOWN, paid_tasks.EXIT_PENDING):
+            rest = [q["shot"] for q in plans[n + 1:]]      # how they would go is anybody's guess: they wait until this is clear
+            if rest:
+                print(f"後面的 {'、'.join(rest)} 都還沒有送；這一鏡查清楚之後再跑同一個指令就會送。", flush=True)
+            return sent
+        bad = bad or sent != 0
+    return 1 if bad else 0
+
+
+def send_shot(out: Path, key: str, p: dict, about: dict) -> int:
+    """Upload and send one shot; 0 sent (or sent by another run meanwhile), 1 not sent, EXIT_UNKNOWN, EXIT_PENDING (sent, but
+    it could not be written down)."""
+    shot, body = p["shot"], json.loads(json.dumps(p["request"]))
+    safe = "".join(c if c.isascii() and (c.isalnum() or c in "_-") else "_" for c in shot)
+    try:
         for n, (field, local) in enumerate(p["files"].items()):
             url = upload(key, Path(local), f"{safe}_{n}_{uuid.uuid4().hex[:6]}")
-            if field.endswith("urls"):
-                body["input"][field] = [url]
-            else:
-                body["input"][field] = url
-        res = call(key, "/jobs/createTask", body)
-        ok = res.get("code") == 200 and (res.get("data") or {}).get("taskId")
-        tasks[p["shot"]] = ({"taskId": res["data"]["taskId"], "mode": p["mode"], "seconds": p["seconds"],
-                             "estimate_credits": p["credits"], "submitted": time.time()} if ok else
-                            {"mode": p["mode"], "state": "fail", "failMsg": res})
-        save_tasks(out, tasks)
-        print(f"{p['shot']} {'SUBMITTED ' + res['data']['taskId'] if ok else '送件失敗 ' + str(res)}", flush=True)
+            body["input"][field] = [url] if field.endswith("urls") else url
+    except paid_tasks.NET_ERRORS as err:
+        print(f"{shot} 素材上傳沒有成功（{getattr(err, 'reason', None) or err}），這一鏡沒有送出、沒有扣款；再跑一次同一個指令就會送。", flush=True)
+        return 1
+    told = {"spec": p["spec"], "mode": p["mode"], "seconds": p["seconds"], "estimate_credits": p["credits"], "model": body["model"],
+            "prompt": body["input"].get("prompt"), "content": p["content"], "submitted": time.time()}
+    there = {}
+
+    def take(tasks: dict):
+        if not free(tasks["shots"].get(shot)):
+            there.update(tasks["shots"][shot])
+            return False
+        tasks["about"] = {"credit_before": about["credit_before"], **tasks["about"], "tool_evaluation": about["tool_evaluation"]}
+        tasks["shots"][shot] = {"state": paid_tasks.SUBMITTING, "by": kie_suno.me(), **told}
+        return True
+    try:
+        if not change_tasks(out, take):
+            if there.get("taskId"):
+                print(f"{shot} 另一個程序剛送過（任務 {there['taskId']}），這裡不再送。", flush=True)
+                return 0
+            print(f"{shot} 另一個程序正在送，還不知道結果，這裡不再送；等它做完（最多幾分鐘），照它說的做。", flush=True)
+            return paid_tasks.EXIT_UNKNOWN
+    except OSError as err:
+        print(f"STOP：{out / 'tasks.json'} 寫不進去（{err}），{shot} 沒有送出、沒有扣款。", flush=True)
+        return 1
+    outcome, said = kie_suno.create_task(key, body, call)
+    after = {"sent": {"taskId": said, **told}, "unknown": {"state": paid_tasks.SUBMIT_UNKNOWN, "error": said, **told}}.get(
+        outcome, {"state": outcome, "why": said, "spec": p["spec"]})
+    unwritten = None
+    try:
+        change_tasks(out, lambda tasks: tasks["shots"].update({shot: after}))      # first this, then the words
+    except (OSError, SystemExit) as err:
+        unwritten = err
+    if outcome == "sent":
+        print(f"{shot} SUBMITTED {said}", flush=True)
+        if unwritten:
+            print(f"注意：{out / 'tasks.json'} 寫不進去（{unwritten}）。{shot} 已經送出並扣點，不要重送：記下任務編號 {said}，能寫入之後用 "
+                  f"poll --out {paid_tasks.shown(out)} --task {paid_tasks.shown(shot)}={said} 取回。", flush=True)
+            return paid_tasks.EXIT_PENDING
+        return 0
+    if outcome == "unknown":      # "submitting" is on disk in any case, and stops the next send just as well
+        print(f"{shot} 送出結果不明：{said}\n{settle_first(out, [shot])}", flush=True)
+        return paid_tasks.EXIT_UNKNOWN
+    print(f"{shot} 沒有送出：{said}\n{kie_suno.next_step(outcome)}", flush=True)
+    if unwritten:
+        print(f"注意：{out / 'tasks.json'} 寫不進去（{unwritten}），裡面的 {shot} 還寫著 submitting；能寫入之後刪掉那一鏡。", flush=True)
+    return 1
+
+
+def adopt(out: Path, key: str, pairs: list[str]) -> int:
+    """--task <shot>=<task id>: the task somebody found on Kie.ai for a send whose answer never came; with the number that is
+    there already, a clip that was fetched and is gone is fetched again. 0, or what to end with."""
+    for pair in pairs:
+        shot, sep, task_id = (x.strip() for x in pair.rpartition("="))
+        shots = load_tasks(out)["shots"]
+        entry = shots.get(shot)
+        if not sep or not task_id or not entry:
+            print(f"STOP：--task 要寫成 <鏡>=<任務編號>，鏡名照 {out / 'tasks.json'}：{pair}")
+            return 1
+        if kie_suno.being_sent(entry):
+            print(f"STOP：另一個程序正在送 {shot}，還沒有結果；等它做完再說，紀錄沒有動。")
+            return 1
+        if entry.get("taskId") == task_id:
+            if entry.get("state") == "success":
+                change_tasks(out, lambda now: now["shots"][shot].pop("state", None))
+            continue
+        twin = next((k for k, v in shots.items() if v.get("taskId") == task_id), None)
+        if entry.get("taskId") or twin:
+            print(f"STOP：{f'{shot} 已經有任務 ' + entry['taskId'] if entry.get('taskId') else f'任務 {task_id} 已經記在 {twin}'}：{pair}")
+            return 1
+        sent = {"model": entry.get("model") or ROUTES["seedance25"]["model"], "submitted": entry.get("submitted"),
+                "input": {"prompt": entry.get("prompt"), "duration": entry.get("seconds")}}
+        _found, why, code = kie_suno.found_task(key, task_id, sent, call)
+        if why:
+            print(f"STOP：{why}。")
+            return code
+        kept = {k: v for k, v in entry.items() if k not in ("state", "error", "why", "failMsg", "by")}
+        change_tasks(out, lambda now: now["shots"].update({shot: {"taskId": task_id, **kept}}))
+        print(f"{shot} 記成任務 {task_id}", flush=True)
     return 0
+
+
+def clip_url(info: dict) -> str:
+    try:
+        url = json.loads(info["resultJson"])["resultUrls"][0]
+    except (KeyError, IndexError, TypeError, ValueError):
+        url = None
+    if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+        raise paid_tasks.BadDownload("Kie.ai 的回應裡沒有下載網址")
+    return url
 
 
 def cmd_poll(args) -> int:
     out = Path(args.out).expanduser().resolve()
-    tasks = load_tasks(out)
-    pending = {k for k, v in tasks.items() if not k.startswith("_") and v.get("taskId")
-               and v.get("state") not in ("success", "fail")}
-    if not pending:
-        print("沒有等待中的鏡。")
-        return 0
-    key = kie_suno.load_key()
-    if not key:
-        print(f"NO_KEY：找不到 Kie.ai API key（{kie_suno.key_path()}）。")
-        return EXIT_NO_KEY
-    deadline = time.time() + args.timeout
-    while pending and time.time() < deadline:
-        for shot in sorted(pending):
-            d = call(key, "/jobs/recordInfo", query=f"?taskId={tasks[shot]['taskId']}").get("data") or {}
+    given = getattr(args, "task", None) or []
+    if not (out / "tasks.json").exists():
+        print(f"STOP：{out} 裡沒有 tasks.json，這裡沒有送過；確認 --out。")
+        return 1
+    key = kie_suno.load_key() if given or running(load_tasks(out)) else None
+    if given or running(load_tasks(out)):
+        if not key:
+            print(f"NO_KEY：找不到 Kie.ai API key（{kie_suno.key_path()}）。")
+            return EXIT_NO_KEY
+        stop = adopt(out, key, given)
+        if stop:
+            return stop
+    waits = running(load_tasks(out))
+    asked, silent, missing, trouble, deadline = bool(waits), {}, {}, False, time.time() + args.timeout
+    while waits:
+        denied, heard, round_ = [], False, len(waits)
+        for shot, task_id in sorted(waits.items()):       # one that cannot be asked about does not keep the others waiting
+            try:
+                d, heard = kie_suno.task_info(key, task_id, call), True
+            except kie_suno.KieError as err:
+                silent[shot] = str(err)
+                if err.about_the_key:      # the key, or only this task? the others tell
+                    denied.append(shot)
+                elif not err.passing:
+                    waits.pop(shot)
+                elif not trouble:
+                    print(f"查詢沒有成功（{err}），任務不受影響，繼續查。", flush=True)
+                    trouble = True
+                continue
             state = d.get("state")
+            if not state:
+                silent[shot] = "Kie.ai 沒有給狀態"
+                continue
+            silent.pop(shot, None)
             if state not in ("success", "fail"):
                 continue
-            tasks[shot].update(state=state, credits=d.get("creditsConsumed"), failMsg=d.get("failMsg"))
+            result = {"state": state, "credits": d.get("creditsConsumed"), "failMsg": d.get("failMsg")}
+            waits.pop(shot)
             if state == "success":
-                url = json.loads(d["resultJson"])["resultUrls"][0]
-                req = urllib.request.Request(url, headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=300) as resp, placing.making(out / f"{shot}.mp4", paid=True) as new:
-                    new.write_bytes(resp.read())
-                tasks[shot]["file"] = f"{shot}.mp4"
+                try:
+                    paid_tasks.receive(clip_url(d), out / f"{shot}.mp4", UA, paid_tasks.film_problem, timeout=300)
+                except paid_tasks.NET_ERRORS as err:      # not written down as done: the next poll fetches it
+                    missing[shot] = str(getattr(err, "reason", None) or err)
+                    print(f"{shot} 片子做好了（已扣點），但沒有拿到：{missing[shot]}", flush=True)
+                    continue
+                result["file"] = f"{shot}.mp4"
+
+            def note(now: dict):
+                entry = now["shots"].get(shot)
+                if not entry or entry.get("taskId") != task_id:
+                    return False
+                entry.update(result)
+                return True
+            try:
+                mine = change_tasks(out, note)
+            except (OSError, SystemExit) as err:
+                missing[shot] = f"片子已經是 {shot}.mp4，只是 tasks.json 寫不進去（{err}）" if state == "success" else f"tasks.json 寫不進去（{err}）"
+                print(f"{shot} {state}，{missing[shot]}", flush=True)
+                continue
             print(shot, state, d.get("creditsConsumed"), d.get("failMsg") or "", flush=True)
-            pending.discard(shot)
-        save_tasks(out, tasks)
-        if pending:
-            time.sleep(20)
-    if pending:
-        print(f"還在做：{'、'.join(sorted(pending))}；稍後再跑 poll")
+            if not mine:
+                print(f"注意：查詢途中 {shot} 換成了別的任務；剛才這一個是 {task_id}"
+                      + (f"，它的片子現在是 {shot}.mp4，新任務取回時會另外留成 .before-<時間>" if state == "success" else ""), flush=True)
+        if len(denied) == round_:
+            print(f"{silent[denied[0]]}\n查詢被拒絕，紀錄沒有動。任務不受影響，不要重送；金鑰（或這些任務的權限）處理好之後再跑 poll --out {paid_tasks.shown(out)}。")
+            return 1
+        if heard:                          # the key is good: it is about those tasks
+            for shot in denied:
+                waits.pop(shot, None)
+        if not waits or time.time() >= deadline:
+            break
+        time.sleep(20)
+    tasks = load_tasks(out)
+    shots = tasks["shots"]
+    busy = sorted(k for k in running(tasks) if k not in missing and k not in silent)
+    failed = sorted(k for k, v in shots.items() if v.get("state") == "fail")
+    unsent = sorted(k for k, v in shots.items() if v.get("state") in ("refused", "not-sent"))
+    now = [s for s in open_sends(tasks) if kie_suno.being_sent(shots[s])]
+    waiting = [s for s in open_sends(tasks) if s not in now]
+    gone = sorted(k for k, v in shots.items() if v.get("state") == "success" and not (out / str(v.get("file") or f"{k}.mp4")).exists())
+    if asked and not busy and not missing:
+        with contextlib.suppress(kie_suno.KieError, OSError):
+            left = kie_suno.ask(key, "/chat/credit", call)
+            change_tasks(out, lambda now: now["about"].update({"credit_after": left}))
+            print(f"點數 {tasks['about'].get('credit_before')} → {left}。")
+    again = f"poll --out {paid_tasks.shown(out)}"
+    if busy:
+        print(f"還在做：{'、'.join(busy)}；稍後再跑 {again}")
+    if now:
+        print(f"另一個程序正在送：{'、'.join(now)}，還沒有結果；等它做完（最多幾分鐘）再跑 {again}")
+    if failed:
+        print(f"失敗，沒有片子：{'、'.join(failed)}（原因在 tasks.json 的 failMsg；要重送先刪掉 shots 裡那一鏡，會再收一次，先問過使用者）")
+    if unsent:
+        print(f"沒有送出、沒有扣點：{'、'.join(unsent)}"
+              "（原因在 tasks.json 的 why）；處理好之後再跑一次 submit 就會送")
+    if gone:
+        print(f"取回過，但檔案不在這裡了：{'、'.join(gone)}（移去用了就不用管；要再抓一次：{again} --task <鏡>=<它的任務編號>）")
+    if missing or silent:
+        if missing:
+            print(f"做好了還沒處理完：{'、'.join(sorted(missing))}。不要重送，再跑一次 {again}")
+        if silent:
+            print("查不到現在的狀態：" + "；".join(f"{k}（任務 {shots.get(k, {}).get('taskId')}：{v}）" for k, v in sorted(silent.items()))
+                  + f"。這不代表任務不見了或沒有扣點：不要重送，過一陣子再跑 {again}，還是查不到就到 kie.ai 後台的任務紀錄看")
+        return paid_tasks.EXIT_PENDING
+    if waiting:
+        print(f"STOP：{settle_first(out, waiting)}")
+        return paid_tasks.EXIT_UNKNOWN
+    if busy or failed or unsent or now:
         return 1
-    tasks["_credit_after"] = call(key, "/chat/credit").get("data")
-    save_tasks(out, tasks)
-    print(f"完成；點數 {tasks.get('_credit_before')} → {tasks.get('_credit_after')}。拍好的鏡要重新聽寫台詞（Seedance 會重念）")
+    print("完成。拍好的鏡要重新聽寫台詞（Seedance 會重念）" if asked else "沒有等待中的鏡。")
     return 0
 
 
@@ -11342,8 +12005,13 @@ def main(argv: list[str] | None = None) -> int:
                                     "online, charges nothing (no --yes needed)")
     p.add_argument("--out", required=True)
     p.add_argument("--timeout", type=float, default=3600)
+    p.add_argument("--task", action="append", metavar="SHOT=TASK_ID",
+                   help="a send of this shot got no answer, and its task was found on Kie.ai: take it from there")
     p.set_defaults(func=cmd_poll)
     args = ap.parse_args(argv)
+    if getattr(paid_tasks, "VERSION", 0) < 3:
+        raise SystemExit("STOP：paid_tasks.py 是舊版，和這支程式對不上。沒有送出。")
+    paid_tasks.keep_talking()
     return args.func(args)
 
 
@@ -19085,14 +19753,13 @@ def swap(new: Path, dst: Path, keep=keep_paid) -> Path | None:
 
 
 @contextlib.contextmanager
-def making(dst: Path, paid: bool = False):
-    """`with making(dst) as new:` write `new`; it takes dst's place when the block ends without an error. paid: see keep_paid()."""
+def making(dst: Path):
+    """`with making(dst) as new:` write `new`; it takes dst's place when the block ends without an error. (What was paid for
+    comes in through paid_tasks.receive().)"""
     dst = Path(dst)
     with pending_path(dst) as new:
         yield new
-        if new.is_file() and paid:
-            swap(new, dst)
-        elif new.is_file() and dst.name.startswith("."):
+        if new.is_file() and dst.name.startswith("."):
             os.replace(new, dst)      # a caller's temporary name (voice-reply): it moves the file on itself, so leave no record there
         elif new.is_file():
             keep_edits.put(new, dst, shelf=True)
@@ -28141,6 +28808,13 @@ class Case(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def playable(self, kind):
+        """A short clip or song, another one each time (self.n): only what plays is taken for a finished one."""
+        made = self.d / f".made.{kind}"
+        source = ["testsrc2=s=64x36:d=1:r=5", "-pix_fmt", "yuv420p"] if kind == "mp4" else ["sine=330:d=3"]
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", *source, "-metadata", f"title={self.n}", str(made)], check=True)
+        return made.read_bytes()
+
     def files(self, folder):
         return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if (p.is_file() or p.is_symlink()) and p.name != RECORD)
 
@@ -28207,7 +28881,7 @@ class Case(unittest.TestCase):
         self.assertEqual([p.name for p in folder.glob("*.before-*")], [])
         for self.n in (2, 3):                                              # untouched, and still each one stays
             was.append(target.read_bytes())
-            self.assertRegex(go(), rf"note: 付費做的舊檔 {re.escape(target.name)} 留成 .*\.before-\d{{8}}-\d{{6}}(-\d+)?{re.escape(target.suffix)}（1 KB）")
+            self.assertRegex(go(), rf"note: 付費做的舊檔 {re.escape(target.name)} 留成 .*\.before-\d{{8}}-\d{{6}}(-\d+)?{re.escape(target.suffix)}（\d+ KB）")
         was.append(b"cut by hand")
         target.write_bytes(was[-1])
         self.n = 4
@@ -28433,13 +29107,14 @@ class VoicesAndSongs(Case):
         self.again(make, out / "bed_meta.json")
         self.assertEqual(seen[-2:], [f"vocals {self.n}", f"band {self.n}"])
 
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
     def test_songs_from_kie(self):
         task = self.d / "kie_task_a.json"
         task.write_text(json.dumps({"taskId": "t", "input": {"title": "歌"}}), encoding="utf-8")
         self.patch(kie_suno, "require_key", lambda: "k")
         self.patch(kie_suno, "call", lambda key, path, body=None: {"data": {"state": "success", "resultJson": json.dumps(
             {"data": [{"audio_url": "https://example.invalid/x.mp3"}]})}})
-        self.patch(kie_suno.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(f"song {self.n}".encode()))
+        self.patch(kie_suno.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(self.playable("mp3")))
         self.always(lambda: kie_suno.cmd_poll(types.SimpleNamespace(task=str(task), timeout=1, interval=0)), self.d / "歌+a_v1.mp3")
         self.assertEqual(json.loads(task.read_text(encoding="utf-8"))["files"], ["歌+a_v1.mp3"])
 
@@ -28582,15 +29257,16 @@ class Clips(Case):
         self.again(make, out / "clip.mp4")
         self.again(make, out / "h3_meta.json")
 
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
     def test_paid_clips(self):
         out = self.d / "kie"
         self.patch(kie_suno, "load_key", lambda: "k")
         self.patch(kie_video, "call", lambda key, path, body=None, query="": {"data": {"state": "success", "resultJson": json.dumps(
             {"resultUrls": ["https://example.invalid/x.mp4"]})}})
-        self.patch(kie_video.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(f"clip {self.n}".encode()))
+        self.patch(kie_video.urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(self.playable("mp4")))
 
         def make():
-            kie_video.save_tasks(out, {"S01": {"taskId": "t"}})
+            kie_video.save_tasks(out, {"version": 2, "about": {}, "shots": {"S01": {"taskId": "t"}}})
             self.assertEqual(kie_video.cmd_poll(types.SimpleNamespace(out=str(out), timeout=5)), 0)
         self.always(make, out / "S01.mp4")
 
@@ -28976,6 +29652,1084 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KEEP_TAKES_PY_BB7B792132
 
+# media-asset-kit/tests/test_kie_paid.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_kie_paid.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_kie_paid.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_PAID_PY_3C4EAE3DAB'
+"""Kie.ai clips and songs are paid for once, never lost, and only called done when they play (2027-01-02).
+
+Before this a lost answer left nothing written down: the same command sent, and paid, again. Everything here talks to a
+server on 127.0.0.1 with a made-up key; the key file, the tasks and the locks are in a temporary folder."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.dont_write_bytecode = True
+import kie_suno  # noqa: E402
+import kie_video  # noqa: E402
+
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
+PAGE = b"<!DOCTYPE html><html><body>This link has expired</body></html>"
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.create, self.file, self.queries = "ok", "whole", []      # what the next requests get
+        self.sent, self.states, self.before_answer = [], {}, None
+        self.upload, self.answer, self.told = None, None, {}       # what else Kie.ai says about a task
+        self.kind, self.media, self.seconds, self.model = "video", b"", 2.0, "bytedance/seedance-2-5"
+        self.base = f"http://127.0.0.1:{self.server_address[1]}"
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_a):
+        pass
+
+    def reply(self, body, code=200, sized=True, cut=None, **headers):
+        body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        for k, v in headers.items():
+            self.send_header(k, v)
+        if sized:
+            self.send_header("Content-Length", str(len(body)))
+        else:
+            self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body if cut is None else body[:cut])
+        if cut is not None or not sized:
+            self.wfile.flush()
+            self.hang_up()
+
+    def hang_up(self):
+        self.close_connection = True
+        with contextlib.suppress(OSError):
+            self.connection.shutdown(socket.SHUT_RDWR)
+
+    def do_POST(self):
+        s = self.server
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if "upload" in self.path:
+            if s.upload:
+                return self.reply(*s.upload)
+            return self.reply({"success": True, "data": {"downloadUrl": f"{s.base}/up"}})
+        if s.answer:
+            return self.reply(*s.answer)
+        task = f"T{len(s.sent) + 1}"
+        s.sent.append(json.loads(body))
+        if s.before_answer:
+            s.before_answer()
+        how = s.create.pop(0) if isinstance(s.create, list) else s.create
+        if how == "drop":
+            return self.hang_up()
+        if how == "half an error page":
+            return self.reply(b"<html>Bad Gateway</html>", 502, cut=9)
+        if how == "elsewhere":
+            return self.reply(b"", 302, Location="http://127.0.0.1:9/")
+        if isinstance(how, int):
+            return self.reply({"msg": "no"}, how)
+        if how == "page":
+            return self.reply(PAGE)
+        if isinstance(how, tuple):                       # HTTP 200, and Kie.ai's own code in the answer
+            return self.reply({"code": how[0], "msg": "its own words", "data": None})
+        self.reply({"code": 200, "data": {"taskId": task}})
+
+    def do_GET(self):
+        s = self.server
+        if "credit" in self.path:
+            return self.reply({"code": 200, "data": 99999})
+        if "recordInfo" in self.path:
+            if s.queries:
+                how = s.queries.pop(0)
+                if how == "drop":
+                    return self.hang_up()
+                if how == "half an error page":
+                    return self.reply(b"<html>Bad Gateway</html>", 502, cut=9)
+                if isinstance(how, int):
+                    return self.reply({"msg": "no"}, how)
+                if isinstance(how, tuple):
+                    return self.reply({"code": how[0], "msg": "its own words", "data": None})
+            task = self.path.split("taskId=")[1]
+            if isinstance(s.states.get(task), int):
+                return self.reply({"msg": "recordInfo is null"}, s.states[task])
+            state = s.states.get(task, "success")
+            if state == "gone":
+                return self.reply({"code": 200, "data": None})
+            found = {"state": state, "model": s.model, "creditsConsumed": 10, "failMsg": "its reason" if state == "fail" else None}
+            if state == "success":
+                urls = [f"{s.base}/f/{task}-{n}" for n in (1, 2)]
+                found["resultJson"] = json.dumps({"resultUrls": urls[:1]} if s.kind == "video" else
+                                                 {"data": [{"id": u, "audio_url": u + ".mp3", "duration": s.seconds} for u in urls]})
+            found.update(s.told.get(task, {}))
+            return self.reply({"code": 200, "data": found})
+        how, media = s.file, s.media
+        if how == "whole":
+            self.reply(media)
+        elif how == "page":
+            self.reply(PAGE)
+        elif how == "empty":
+            self.reply(b"")
+        elif how == "cut":
+            self.reply(media, cut=len(media) // 2)
+        elif how == "cut, no size":
+            self.reply(media[:len(media) // 2], sized=False)
+        elif how == "no size":
+            self.reply(media, sized=False)
+        else:
+            self.reply({"msg": "gone"}, 404)
+
+
+@unittest.skipUnless(FFMPEG, "needs ffmpeg and ffprobe")
+class Case(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        made = Path(folder.name)
+        ff = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i"]
+        subprocess.run([*ff, "testsrc2=s=160x90:d=2:r=12", "-pix_fmt", "yuv420p", str(made / "c.mp4")], check=True)
+        subprocess.run([*ff, "sine=330:d=20", "-b:a", "64k", str(made / "s.mp3")], check=True)
+        cls.clip, cls.song = (made / "c.mp4").read_bytes(), (made / "s.mp3").read_bytes()
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="kie_paid_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name).resolve()
+        self.out = self.d / "付費 鏡"
+        self.server = Server()
+        self.server.media = self.clip
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        for p in (mock.patch.dict(os.environ, {"CODEX_HOME": str(self.d / "codex"), "KIE_KEY_FILE": "", "KIE_API_KEY": "made-up-key-for-this-test",
+                                               "MEDIA_KIT_HOME": str(self.d / "kit")}),
+                  mock.patch.object(kie_suno, "API", self.server.base), mock.patch.object(kie_video, "UPLOAD_URL", self.server.base + "/upload"),
+                  mock.patch.object(kie_video.time, "sleep"),
+                  mock.patch.object(kie_video.tool_eval_gate, "gate", return_value=(None, Path("TOOL_EVALUATION.md")))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_main(self, main, *argv):
+        """(exit code, everything printed); a message given to SystemExit counts as 1, as in a shell."""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            try:
+                code = main([str(a) for a in argv])
+            except SystemExit as stop:
+                code = stop.code if isinstance(stop.code, int) else 1
+                print("" if isinstance(stop.code, int) else stop.code)
+        return code, said.getvalue()
+
+
+class Clips(Case):
+    def spec(self, *names, **more):
+        made = []
+        for name in names:
+            folder = self.d / "h3" / name
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "first.png").write_bytes(b"\x89PNG made up")
+            (folder / "spec.json").write_text(json.dumps({"first_frame": "first.png", "duration": 4, "style": "film",
+                                                          "shots": [{"action": "A ball rolls."}], **more}), encoding="utf-8")
+            made.append(folder / "spec.json")
+        return made
+
+    def submit(self, *specs):
+        return self.run_main(kie_video.main, "submit", *specs, "--out", self.out, "--yes")
+
+    def poll(self, *more):
+        return self.run_main(kie_video.main, "poll", "--out", self.out, "--timeout", "0", *more)
+
+    def tasks(self):
+        return json.loads((self.out / "tasks.json").read_text(encoding="utf-8"))["shots"]
+
+    def write(self, text):
+        self.out.mkdir(parents=True, exist_ok=True)
+        (self.out / "tasks.json").write_text(text if isinstance(text, str) else json.dumps(text), encoding="utf-8")
+
+    def test_a_lost_answer_is_never_followed_by_a_second_send(self):
+        for how in ("drop", 500, 502, 408, "half an error page", "elsewhere", "page", (200,), (500,), (501,)):
+            with self.subTest(how):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.server.sent.clear()
+                self.server.create = how
+                a, b = self.spec("S07", "S08")
+                code, said = self.submit(a, b)
+                self.assertEqual(code, 7, said)
+                self.assertIn("送出結果不明", said)
+                self.assertEqual((self.tasks()["S07"]["state"], "S08" in self.tasks()), ("submit-unknown", False), "the rest waits")
+                self.assertIn("後面的 S08 都還沒有送", said)
+                self.server.create = "ok"
+                for again in ([a], [b], [a, b]):
+                    code, said = self.submit(*again)
+                    self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+                    self.assertIn("--task S07=", said)
+                code, said = self.poll()
+                self.assertEqual(code, 7, said)
+                code, said = self.poll("--task", "S07=T1")
+                self.assertEqual(code, 0, said)
+                self.assertEqual((self.out / "S07.mp4").read_bytes(), self.clip)
+                self.assertEqual((self.tasks()["S07"]["taskId"], self.tasks()["S07"]["state"]), ("T1", "success"))
+                self.assertEqual(self.submit(b)[0], 0, "and now the others may go")
+
+    def test_what_was_not_taken_is_said_and_goes_with_the_next_run(self):
+        """Refused (no credit, too many requests, a prompt it does not like): nothing is charged, so the same command sends it
+        once the reason is gone. It used to end as "already sent", exit 0."""
+        for how in (401, 402, 422, 429, (402,), (422,), (455,)):
+            with self.subTest(how):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.server.sent.clear()
+                self.server.create = [how, "ok"]
+                specs = self.spec("S07", "S08")
+                code, said = self.submit(*specs)
+                self.assertEqual(code, 1, said)
+                self.assertIn("沒有扣點", said)
+                self.assertIn("再跑一次同一個指令就會送", said)
+                self.assertEqual((self.tasks()["S07"]["state"], self.tasks()["S08"]["taskId"]), ("refused", "T2"))
+                self.assertEqual(self.poll()[0], 1, "S07 has no clip")
+                self.server.create = "ok"
+                code, said = self.submit(*specs)
+                self.assertEqual((code, len(self.server.sent), self.tasks()["S07"]["taskId"]), (0, 3, "T3"), said)
+
+    def test_a_request_that_never_got_there_goes_with_the_next_run(self):
+        with mock.patch.object(kie_video, "call", side_effect=lambda key, path, body=None, query="": {"data": 9e9} if "credit" in path
+                               else kie_suno.call(key, path + query, body)), mock.patch.object(kie_suno, "API", "http://127.0.0.1:9"):
+            code, said = self.submit(*self.spec("S07"))
+        self.assertEqual((code, self.tasks()["S07"]["state"]), (1, "not-sent"), said)
+        self.assertIn("沒有到 Kie.ai", said)
+        self.assertEqual(self.submit(*self.spec("S07"))[0], 0)
+        self.assertEqual(self.tasks()["S07"]["taskId"], "T1")
+
+    def test_it_is_written_down_before_it_goes_out(self):
+        seen = []
+        self.server.before_answer = lambda: seen.append(self.tasks()["S07"]["state"])
+        self.assertEqual(self.submit(*self.spec("S07"))[0], 0)
+        self.assertEqual(seen, ["submitting"])
+        self.assertEqual(self.tasks()["S07"]["taskId"], "T1")
+        told = json.loads((self.out / "tasks.json").read_text(encoding="utf-8"))
+        self.assertEqual((told["version"], told["about"]["credit_before"], sorted(told["shots"])), (2, 99999, ["S07"]))
+
+    def test_a_run_killed_while_sending_stops_the_next(self):
+        with mock.patch.object(kie_video, "call", side_effect=lambda key, path, body=None, query="": {"data": 9e9} if "credit" in path
+                               else (_ for _ in ()).throw(KeyboardInterrupt())), self.assertRaises(KeyboardInterrupt):
+            self.submit(*self.spec("S07"))
+        code, said = self.submit(*self.spec("S07"))
+        self.assertEqual((code, self.server.sent), (1, []), said)
+
+    def test_one_name_twice_in_a_batch(self):
+        import unicodedata
+        a, = self.spec("sc1/S07")
+        b, = self.spec("sc2/S07", duration=6)
+        c, = self.spec("sc2/s07b")
+        d, = self.spec("sc1/S07B")
+        e, = self.spec("sc1/" + unicodedata.normalize("NFC", "café"))
+        f, = self.spec("sc2/" + unicodedata.normalize("NFD", "café"))
+        for specs in ((a, b), (a, a), (c, d), (e, f)):
+            for more in (["submit", "--out", self.out, "--yes"], ["submit", "--out", self.out], ["submit", "--out", self.out, "--dry-run"], ["estimate"]):
+                code, said = self.run_main(kie_video.main, more[0], *specs, *more[1:])
+                self.assertEqual((code, self.server.sent), (1, []), said)
+                self.assertIn(a.parent.name if specs[0] == a else specs[0].parent.name, said)
+                self.assertNotIn("US$", said, "no price either")
+        self.assertEqual(self.submit(a)[0], 0)
+        code, said = self.submit(self.spec("sc3/s07")[0])
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("已有 S07", said)
+        code, said = self.submit(b)
+        self.assertEqual((code, len(self.server.sent)), (1, 1), "another film's S07 is not this one: " + said)
+        self.assertIn("秒數和那次送出的不同", said)
+
+    def test_names_that_would_be_lost_stop_before_the_price(self):
+        for name in ("_S07", ".S07", "S=07", "a:b", "長" * 80, "S\x0707"):
+            with self.subTest(name):
+                spec, = self.spec(name)
+                for more in (["submit", "--out", self.out, "--yes"], ["estimate"]):
+                    code, said = self.run_main(kie_video.main, more[0], spec, *more[1:])
+                    self.assertEqual((code, self.server.sent), (1, []), said)
+                    self.assertNotIn("US$", said)
+        for name in ("S07", "鏡 01", "S07-b_2", "café", "第3場（夜）", "a.b", "S07'", "長" * 60):
+            with self.subTest(name):
+                self.assertEqual(self.run_main(kie_video.main, "estimate", *self.spec(name))[0], 0)
+
+    def test_spec_json_typed_inside_its_folder(self):
+        s7, s8 = self.spec("S07", "S08")
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        for spec in (s7, s8):
+            os.chdir(spec.parent)
+            code, said = self.run_main(kie_video.main, "estimate", "spec.json")
+            self.assertEqual((code, spec.parent.name in said), (0, True), said)
+            self.assertEqual(self.submit("spec.json")[0], 0)
+        os.chdir(here)
+        self.assertEqual(sorted(self.tasks()), ["S07", "S08"])
+        self.assertEqual(self.poll()[0], 0)
+        self.assertTrue((self.out / "S08.mp4").is_file())
+
+    def test_a_project_that_was_moved_is_still_paid_for(self):
+        """It was told apart by the path of its spec: after a move it was "another spec", and the way out it named (another --out)
+        paid for it a second time (2027-01-02, last review)."""
+        home = self.d / "h3"
+
+        def moved():
+            home.rename(self.d / "moved")
+            return self.d / "moved" / "S07" / "spec.json"
+
+        def drive_elsewhere():
+            (self.d / "Volumes").mkdir()
+            home.rename(self.d / "Volumes" / "My Drive")
+            return self.d / "Volumes" / "My Drive" / "S07" / "spec.json"
+
+        def through_a_link():
+            (self.d / "link").symlink_to(home)
+            return self.d / "link" / "S07" / "spec.json"
+
+        def own_folder_renamed():
+            (home / "S07").rename(home / "S07 夜景")
+            return home / "S07 夜景" / "spec.json"
+
+        def capitals_only():
+            (home / "S07").rename(home / "tmp")
+            (home / "tmp").rename(home / "s07")
+            return home / "s07" / "spec.json"
+
+        def typed_from_inside():
+            os.chdir(home / "S07")
+            return Path("spec.json")
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        for way in (moved, drive_elsewhere, through_a_link, own_folder_renamed, capitals_only, typed_from_inside):
+            for fetched in (False, True):
+                with self.subTest(f"{way.__name__} {fetched}"):
+                    os.chdir(here)
+                    for left in ("h3", "moved", "Volumes", "out"):
+                        shutil.rmtree(self.d / left, ignore_errors=True)
+                    (self.d / "link").unlink(missing_ok=True)
+                    shutil.rmtree(self.out, ignore_errors=True)
+                    self.server.sent.clear()
+                    self.assertEqual(self.submit(*self.spec("S07"))[0], 0)
+                    if fetched:
+                        self.assertEqual(self.poll()[0], 0)
+                    code, said = self.submit(way())
+                    self.assertEqual(len(self.server.sent), 1, said)
+                    self.assertEqual(code, 1 if way is capitals_only else 0, said)
+                    self.assertIn("改回 tasks.json 裡的寫法" if way is capitals_only else "已送過、不再送", said)
+                    self.assertNotIn("不同的 --out", said)
+                    self.assertEqual(sorted(self.tasks()), ["S07"])
+
+    def test_another_shot_under_a_name_that_was_paid_for(self):
+        self.submit(*self.spec("S07"))
+        folder = self.d / "h3" / "S07"
+        spec = json.loads((folder / "spec.json").read_text(encoding="utf-8"))
+        for change, word in ((lambda: (folder / "first.png").write_bytes(b"\x89PNG drawn again"), "首幀"),
+                             (lambda: (folder / "spec.json").write_text(json.dumps({**spec, "shots": [{"action": "A cat sleeps."}]}), encoding="utf-8"), "提示詞")):
+            change()
+            code, said = self.submit(folder / "spec.json")
+            self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+            self.assertIn(f"{word}和那次送出的不同", said)
+            self.assertIn("會再收一次", said)
+            self.assertNotIn("不同的 --out", said)
+            (folder / "first.png").write_bytes(b"\x89PNG made up")
+        (folder / "spec.json").write_text(json.dumps(spec, indent=8), encoding="utf-8")       # only written in another way
+        (folder / "first.png").unlink()                                                       # no longer there: no say
+        code, said = self.submit(folder / "spec.json")
+        self.assertEqual((code, len(self.server.sent)), (0, 1), said)
+        (folder / "spec.json").write_text("{", encoding="utf-8")
+        self.assertEqual((self.submit(folder / "spec.json")[0], len(self.server.sent)), (0, 1))
+        two = self.spec("S08")[0]                                                             # the same words, and S07 is still there
+        self.assertEqual((self.submit(two)[0], len(self.server.sent)), (0, 2))
+
+    def test_while_another_run_is_sending(self):
+        """It said that no answer had come and how to send the shot again, a second before the other run was done."""
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        s7, s8 = self.spec("S07", "S08")
+        now = {"state": "submitting", "submitted": time.time(), "prompt": "x"}
+        for by, going in (({"pid": other.pid, "host": platform.node()}, True), ({"pid": 1, "host": "another computer"}, True), ({"pid": 2 ** 22 + 1, "host": platform.node()}, False),
+                          (None, False), ({"pid": other.pid, "host": platform.node(), "old": 1}, False)):
+            with self.subTest(str(by)):
+                entry = {**now, "by": by, "submitted": now["submitted"] - (900 if by and by.get("old") else 0)}
+                self.write({"version": 2, "about": {}, "shots": {"S07": entry}})
+                code, said = self.submit(s8)
+                self.assertEqual((code, self.server.sent), (1, []), said)
+                self.assertEqual(("正在送 S07" in said, "沒有收到回應" in said), (going, not going), said)
+                code, said = self.poll()
+                self.assertEqual(code, 1 if going else 7, said)
+                self.assertEqual(("正在送：S07" in said, "沒有收到回應" in said), (going, not going), said)
+                if going:
+                    code, said = self.poll("--task", "S07=T9")
+                    self.assertEqual((code, self.tasks()["S07"]), (1, entry), said)
+                    self.assertIn("正在送 S07", said)
+
+    def test_one_shot_it_may_not_ask_about_does_not_hold_up_the_rest(self):
+        """403 for one task while the key is good for the others; refused for every one it is about the key."""
+        self.submit(*self.spec("S07", "S08"))
+        for how in (403, 402, 401):
+            with self.subTest(how):
+                (self.out / "S08.mp4").unlink(missing_ok=True)
+                kie_video.change_tasks(self.out, lambda t: t["shots"]["S08"].pop("state", None))
+                self.server.states = {"T1": how}
+                code, said = self.poll()
+                self.assertEqual((code, (self.out / "S08.mp4").is_file()), (5, True), said)
+                self.assertIn("S07（任務 T1", said)
+                code, said = self.poll()                               # only S07 is left: nobody can tell for the key
+                self.assertEqual(code, 1, said)
+                self.assertIn("KEY_FAIL", said)
+                self.assertIn("不要重送", said)
+                self.assertEqual(self.tasks()["S07"]["taskId"], "T1")
+
+    def test_records_from_before(self):
+        """Notes and shots lay side by side, a shot called _S07 counted as a note: paid for, never fetched, exit 0."""
+        self.write({"_credit_before": 500, "_tool_evaluation": "x", "_S07": {"taskId": "T9", "mode": "first_frame"},
+                    "S08": {"mode": "first_frame", "state": "fail", "failMsg": {"code": 402, "msg": "no credit"}},
+                    "S10": {"taskId": "T10", "state": "success", "file": "S10.mp4"}})
+        code, said = self.poll()
+        self.assertEqual(code, 1, said)
+        self.assertEqual((self.out / "_S07.mp4").read_bytes(), self.clip)
+        self.assertEqual((self.tasks()["_S07"]["state"], self.tasks()["S08"]["state"]), ("success", "refused"))
+        self.assertEqual(json.loads((self.out / "tasks.json").read_text(encoding="utf-8"))["about"]["credit_before"], 500)
+        self.assertEqual(self.submit(*self.spec("S08"))[0], 0)
+        self.write({"S07": {"mode": "first_frame", "state": "fail", "failMsg": {"code": 200, "msg": "success", "data": None}}})
+        code, said = self.submit(*self.spec("S07"))
+        self.assertEqual(code, 1, "that one may have been paid for: " + said)
+        self.assertIn("--task S07=", said)
+
+    def test_the_task_number_is_said_when_it_cannot_be_written_down(self):
+        real, calls = kie_video.save_tasks, []
+
+        def full(out, tasks):
+            calls.append(1)
+            if len(calls) > 1:
+                raise OSError(28, "No space left on device")
+            return real(out, tasks)
+        with mock.patch.object(kie_video, "save_tasks", full):
+            code, said = self.submit(*self.spec("S07", "S08"))
+        self.assertEqual((code, len(self.server.sent)), (5, 1), said)
+        self.assertIn("--task S07=T1", said)
+        self.assertEqual(self.poll("--task", "S07=T1")[0], 0)
+
+    def test_a_folder_that_cannot_be_written_sends_nothing(self):
+        self.out.mkdir()
+        self.out.chmod(0o555)
+        self.addCleanup(self.out.chmod, 0o755)
+        code, said = self.submit(*self.spec("S07"))
+        self.assertEqual((code, self.server.sent), (1, []), said)
+        self.assertIn("沒有送出", said)
+
+    def test_two_runs_at_once_send_one(self):
+        """Both had looked before either had written anything down."""
+        both, codes = threading.Barrier(2), []
+        real = kie_video.upload
+
+        def upload(*a):
+            both.wait(20)
+            return real(*a)
+        spec, = self.spec("S07")
+        with mock.patch.object(kie_video, "upload", upload), contextlib.redirect_stdout(io.StringIO()):
+            runs = [threading.Thread(target=lambda: codes.append(kie_video.main(["submit", str(spec), "--out", str(self.out), "--yes"]))) for _ in range(2)]
+            for r in runs:
+                r.start()
+            for r in runs:
+                r.join()
+        self.assertEqual((len(self.server.sent), self.tasks()["S07"]["taskId"]), (1, "T1"))
+        self.assertIn(sorted(codes), ([0, 0], [0, 7]), "the one that did not send knows the outcome, or says that it does not")
+
+    def test_a_shot_another_run_began_to_send_meanwhile_is_not_called_done(self):
+        """It looked before the other one had written anything down; how that one ends is not known yet."""
+        real = kie_video.upload
+
+        def meanwhile(*a):
+            kie_video.change_tasks(self.out, lambda t: t["shots"].update({"S07": {"state": "submitting"}}))
+            return real(*a)
+        with mock.patch.object(kie_video, "upload", meanwhile):
+            code, said = self.submit(*self.spec("S07", "S08"))
+        self.assertEqual((code, self.server.sent), (7, []), said)
+        self.assertIn("還不知道結果", said)
+
+    def test_the_second_of_two_runs_does_not_call_a_lost_send_done(self):
+        second = []
+
+        def another():
+            if not second:                       # once: a second run that does send must not start a third
+                second.append(None)
+                second[0] = self.submit(*self.spec("S07"))
+        self.server.before_answer = another
+        self.server.create = "drop"
+        self.assertEqual(self.submit(*self.spec("S07"))[0], 7)
+        self.assertNotEqual(second[0][0], 0, second[0][1])
+
+    def test_two_runs_of_other_shots_keep_each_others(self):
+        a, b = self.spec("S07", "S08")
+        self.server.before_answer = lambda: len(self.server.sent) == 1 and kie_video.change_tasks(
+            self.out, lambda t: t["shots"].update({"S99": {"taskId": "T99"}}))
+        self.assertEqual(self.submit(a, b)[0], 0)
+        self.assertEqual(sorted(self.tasks()), ["S07", "S08", "S99"])
+
+    def test_only_a_film_that_plays_is_done(self):
+        for how in ("page", "empty", "cut", "cut, no size", "gone"):
+            with self.subTest(how):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.submit(*self.spec("S07"))
+                self.server.file = how
+                code, said = self.poll()
+                self.assertEqual(code, 5, said)
+                self.assertIn("不要重送", said)
+                self.assertFalse((self.out / "S07.mp4").exists())
+                self.assertNotEqual(self.tasks()["S07"].get("state"), "success")
+                self.server.file = "whole"
+                code, said = self.poll()
+                self.assertEqual(code, 0, said)
+                self.assertEqual((self.out / "S07.mp4").read_bytes(), self.clip)
+        self.server.file = "no size"
+        shutil.rmtree(self.out)
+        self.submit(*self.spec("S07"))
+        self.assertEqual(self.poll()[0], 0, "a host that names no size is fine when all of it came")
+
+    def test_a_failed_shot_is_no_success(self):
+        self.submit(*self.spec("S07", "S08"))
+        self.server.states = {"T1": "fail"}
+        for _ in range(2):                            # asking once more does not make it one
+            code, said = self.poll()
+            self.assertEqual(code, 1, said)
+            self.assertIn("失敗，沒有片子：S07", said)
+            self.assertNotIn("完成。", said)
+        self.assertTrue((self.out / "S08.mp4").is_file())
+        code, said = self.submit(*self.spec("S07", "S08"))
+        self.assertEqual((code, len(self.server.sent)), (1, 2), "S07 was not sent again, and that is said: " + said)
+        self.assertIn("會再收一次", said)
+
+    def test_still_running(self):
+        self.submit(*self.spec("S07"))
+        self.server.states = {"T1": "generating"}
+        code, said = self.poll()
+        self.assertEqual(code, 1, said)
+        self.assertIn("還在做：S07", said)
+
+    def test_trouble_with_a_query_passes(self):
+        self.submit(*self.spec("S07"))
+        self.server.queries = ["drop", 502, 429, "half an error page", (500,), (429,)]
+        code, said = self.run_main(kie_video.main, "poll", "--out", self.out, "--timeout", "30")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(said.count("查詢沒有成功"), 1)
+
+    def test_a_task_found_on_kie_is_taken_only_when_it_fits(self):
+        self.submit(*self.spec("S07"))
+        self.server.create = "drop"
+        self.submit(*self.spec("S08"))
+        prompt = self.tasks()["S08"]["prompt"]
+        now = time.time()
+        for pair, told, words, ends in (
+                ("S08=TX", "gone", "這不代表沒有這個任務", 7), ("S08=TX", 404, "說沒有任務 TX", 1), ("S08=TX", 422, "說沒有任務 TX", 1), ("S08=TX", 503, "暫時查不到", 7),
+                ("S08=T1", {}, "已經記在 S07", 1), ("S07=T2", {}, "已經有任務", 1), ("S55=T2", {}, "--task 要寫成", 1), ("S08", {}, "--task 要寫成", 1),
+                ("S08=T2", {"model": "ai-music-api/generate"}, "模型是", 1), ("S08=T2", {"createTime": (now - 86400) * 1000}, "建立的", 1),
+                ("S08=T2", {"param": json.dumps({"model": "m", "input": json.dumps({"prompt": "Another shot."})})}, "提示詞和送出的不同", 1),
+                ("S08=T2", {"param": json.dumps({"input": {"prompt": prompt, "duration": 9}})}, "秒數和送出的不同", 1)):
+            with self.subTest(f"{pair} {told}"):
+                self.server.states = {"TX": told} if not isinstance(told, dict) else {}
+                self.server.told = {"T2": told} if isinstance(told, dict) else {}
+                before = self.tasks()
+                code, said = self.poll("--task", pair)
+                self.assertEqual(code, ends, said)
+                self.assertIn(words, said)
+                self.assertEqual(self.tasks(), before)
+        for code in ((500,), (429,)):
+            self.server.queries = [code]
+            ends, said = self.poll("--task", "S08=T2")
+            self.assertEqual(ends, 7, said)
+            self.assertIn("暫時查不到", said)
+        self.server.told = {"T2": {"createTime": now * 1000, "param": json.dumps({"input": {"prompt": prompt + " ", "duration": 4}})}}
+        code, said = self.poll("--task", "S08=T2")
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("沒辦法核對", said)
+
+    def test_nothing_to_compare_is_said(self):
+        self.server.create, self.server.model = "drop", None
+        self.submit(*self.spec("S07"))
+        code, said = self.poll("--task", "S07=T1")
+        self.assertEqual(code, 0, said)
+        self.assertIn("沒辦法核對", said)
+
+    def test_one_shot_that_cannot_be_asked_about_does_not_hold_up_the_rest(self):
+        self.submit(*self.spec("S07", "S08", "S09"))
+        for how in (404, (422,), "gone"):
+            with self.subTest(how):
+                (self.out / "S08.mp4").unlink(missing_ok=True)
+                kie_video.change_tasks(self.out, lambda t: [t["shots"][s].pop("state", None) for s in ("S08", "S09")])
+                self.server.states = {"T1": how if how != (422,) else 422}
+                code, said = self.poll()
+                self.assertEqual(code, 5, said)
+                self.assertTrue((self.out / "S08.mp4").is_file())
+                self.assertIn("S07（任務 T1", said)
+                self.assertIn("不要重送", said)
+                self.assertEqual(self.tasks()["S07"]["taskId"], "T1")
+
+    def test_a_key_that_is_refused_is_about_the_key(self):
+        self.submit(*self.spec("S07"))
+        for how in (401, (401,)):
+            self.server.queries = [how]
+            code, said = self.poll()
+            self.assertEqual(code, 1, said)
+            self.assertIn("KEY_FAIL", said)
+            self.assertNotIn("還在做", said)
+
+    def test_a_shot_sent_again_while_the_old_task_is_asked_about(self):
+        self.submit(*self.spec("S07"))
+        real = kie_video.paid_tasks.receive
+
+        def meanwhile(*a, **k):
+            done = real(*a, **k)
+            kie_video.change_tasks(self.out, lambda t: t["shots"].update({"S07": {"taskId": "T2"}}))
+            return done
+        with mock.patch.object(kie_video.paid_tasks, "receive", meanwhile):
+            code, said = self.poll()
+        self.assertEqual((code, self.tasks()["S07"]), (1, {"taskId": "T2"}), said)
+        self.assertIn("換成了別的任務", said)
+        self.assertEqual(self.poll()[0], 0)
+
+    def test_a_clip_whose_record_cannot_be_written(self):
+        self.submit(*self.spec("S07"))
+        with mock.patch.object(kie_video, "save_tasks", side_effect=OSError(28, "No space left on device")):
+            code, said = self.poll()
+        self.assertEqual(code, 5, said)
+        self.assertIn("不要重送", said)
+        self.assertEqual((self.out / "S07.mp4").read_bytes(), self.clip)
+        self.assertEqual(self.poll()[0], 0)
+        self.assertEqual(list(self.out.glob("*.before-*")), [], "the same clip again is not kept twice")
+
+    def test_a_folder_nothing_was_sent_from_and_a_clip_that_was_taken_away(self):
+        code, said = self.run_main(kie_video.main, "poll", "--out", self.d / "typo", "--timeout", "0")
+        self.assertEqual(code, 1, said)
+        self.assertIn("沒有 tasks.json", said)
+        self.submit(*self.spec("S07"))
+        self.poll()
+        (self.out / "S07.mp4").unlink()
+        code, said = self.poll()
+        self.assertEqual(code, 0, said)
+        self.assertIn("檔案不在這裡了：S07", said)
+        self.assertEqual(self.poll("--task", "S07=T1")[0], 0)
+        self.assertTrue((self.out / "S07.mp4").is_file())
+
+    def test_a_broken_record_sends_nothing(self):
+        for text, words in (('{"S07": {"taskId": "T', "讀不出內容"), ("[]", "不是 kie_video.py"), ('{"S01": "done", "S08": null}', "S01、S08 不是一筆")):
+            with self.subTest(text):
+                self.write(text)
+                for code, said in (self.submit(*self.spec("S08")), self.poll()):
+                    self.assertEqual((code, self.server.sent), (1, []), said)
+                    self.assertIn(words, said)
+
+    def test_an_upload_that_fails_costs_nothing(self):
+        for answer in ((b"busy", 503), ([1],), ({"success": False, "msg": "no"},), ({"success": True, "data": None},), (b"<html>",)):
+            with self.subTest(str(answer)):
+                self.server.upload = answer
+                code, said = self.submit(*self.spec("S07"))
+                self.assertEqual((code, self.server.sent), (1, []), said)
+                self.assertIn("沒有扣款", said)
+        self.server.upload = None
+        self.assertEqual(self.submit(*self.spec("S07"))[0], 0)
+
+    def test_the_clip_before_stays(self):
+        self.submit(*self.spec("S07"))
+        self.poll()
+        old = b"graded by hand"
+        (self.out / "S07.mp4").write_bytes(old)
+        kie_video.change_tasks(self.out, lambda t: t["shots"].pop("S07") and None)
+        self.submit(*self.spec("S07"))
+        self.assertEqual(self.poll()[0], 0)
+        self.assertEqual([p.read_bytes() for p in self.out.glob("S07.before-*.mp4")], [old])
+
+
+class Songs(Case):
+    def setUp(self):
+        super().setUp()
+        self.server.kind, self.server.media, self.server.seconds, self.server.model = "song", self.song, 20.0, "ai-music-api/generate"
+        self.task = self.out / "kie_task_a1.json"
+        for name, text in (("歌詞.txt", "[Verse]\n測試一句"), ("曲風.txt", "soft pop")):
+            (self.d / name).write_text(text, encoding="utf-8")
+
+    def submit(self, **more):
+        given = {"lyrics": self.d / "歌詞.txt", "style": self.d / "曲風.txt", "title": "測試歌", "gender": "f", "out": self.out, **more}
+        return self.run_main(kie_suno.main, "submit", *[a for k, v in given.items() for a in (f"--{k}", v)], "--not-for-video", "--yes")
+
+    def poll(self, *more):
+        return self.run_main(kie_suno.main, "poll", self.task, "--timeout", "0", "--interval", "0", *more)
+
+    def record(self):
+        return json.loads(self.task.read_text(encoding="utf-8"))
+
+    def test_a_lost_answer_is_never_followed_by_a_second_send(self):
+        for how in ("drop", 500, 502, "half an error page", "elsewhere", "page", (200,), (500,)):
+            with self.subTest(how):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.server.sent.clear()
+                self.server.create = how
+                code, said = self.submit()
+                self.assertEqual((code, self.record()["status"]), (7, "submit-unknown"), said)
+                self.server.create = "ok"
+                code, said = self.submit()
+                self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+                self.assertIn("--task-id", said)
+                self.assertEqual(self.poll()[0], 7)
+                code, said = self.poll("--task-id", "T1")
+                self.assertEqual(code, 0, said)
+                self.assertEqual((self.record()["taskId"], "status" in self.record(), len(self.record()["files"])), ("T1", False, 2))
+
+    def test_a_refusal_leaves_the_name_free(self):
+        for how in (402, 422, (422,)):
+            with self.subTest(how):
+                self.server.create = how
+                code, said = self.submit()
+                self.assertEqual((code, self.task.exists()), (1, False), said)
+                self.assertIn("再跑一次同一個指令就會送", said)
+        self.server.create = "ok"
+        self.assertEqual(self.submit()[0], 0)
+
+    def test_it_is_written_down_before_it_goes_out(self):
+        seen = []
+        self.server.before_answer = lambda: seen.append(self.record()["status"])
+        self.assertEqual(self.submit()[0], 0)
+        self.assertEqual((seen, self.record()["taskId"], self.record()["input"]["title"]), (["submitting"], "T1", "測試歌"))
+
+    def test_two_runs_at_once_send_one(self):
+        both, real = threading.Barrier(2), kie_suno.refuse_existing
+        first, ended = threading.local(), []
+
+        def look(path):
+            real(path)
+            if not getattr(first, "done", False):
+                first.done = True
+                both.wait(20)
+
+        def go():
+            try:
+                ended.append(kie_suno.main(["submit", "--lyrics", str(self.d / "歌詞.txt"), "--style", str(self.d / "曲風.txt"), "--title", "x",
+                                            "--gender", "f", "--out", str(self.out), "--not-for-video", "--yes"]))
+            except SystemExit as stop:
+                ended.append("stopped" if stop.code else 0)
+        with mock.patch.object(kie_suno, "refuse_existing", look), contextlib.redirect_stdout(io.StringIO()):
+            runs = [threading.Thread(target=go) for _ in range(2)]
+            for r in runs:
+                r.start()
+            for r in runs:
+                r.join()
+        self.assertEqual((sorted(map(str, ended)), len(self.server.sent)), (["0", "stopped"], 1))
+
+    def test_a_second_chorus_is_sent_once_too(self):
+        self.submit()
+        self.poll()
+        part = self.d / "part.txt"
+        part.write_text("[Verse]\n測試一句", encoding="utf-8")
+        source = self.record()
+        source["raw"]["resultJson"] = json.dumps({"data": [{"id": "a", "audio_url": "x", "duration": 120}]})
+        self.task.write_text(json.dumps(source), encoding="utf-8")
+        again = lambda: self.run_main(kie_suno.main, "replace", self.task, "--version", 1, "--start", 10, "--end", 25, "--part-lyrics", part,
+                                      "--tag", "r1", "--yes")
+        self.server.create = "drop"
+        self.assertEqual(again()[0], 7)
+        self.server.create = "ok"
+        self.assertEqual((again()[0], len(self.server.sent)), (1, 2))
+
+    def test_only_a_song_that_plays_is_done(self):
+        for how in ("page", "empty", "cut", "cut, no size", "gone"):
+            with self.subTest(how):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.server.file = "whole"
+                self.submit()
+                self.server.file = how
+                code, said = self.poll()
+                self.assertEqual(code, 5, said)
+                self.assertIn("不要重送", said)
+                self.assertEqual(list(self.out.glob("*_v1.mp3")), [])
+                self.server.file = "no size" if how == "gone" else "whole"
+                code, said = self.poll()
+                self.assertEqual(code, 0, said)
+                self.assertEqual([p.read_bytes() for p in sorted(self.out.glob("*_v?.mp3"))], [self.song] * 2)
+
+    def test_trouble_with_a_query_and_a_failed_song(self):
+        self.submit()
+        self.server.queries = ["drop", 503]
+        code, said = self.run_main(kie_suno.main, "poll", self.task, "--timeout", "30", "--interval", "0")
+        self.assertEqual(code, 0, said)
+        self.server.queries = [502] * 50
+        self.assertEqual(self.poll()[0], 5)
+        self.server.queries, self.server.states = [], {"T1": "fail"}
+        self.assertEqual(self.poll()[0], 1)
+
+    def test_the_way_on_from_a_song_that_is_there_never_starts_with_paying_again(self):
+        """ "Use another --tag" means another charge: not for a song that is paid for and only has to be fetched."""
+        self.submit()
+        code, said = self.submit()
+        self.assertEqual((code, len(self.server.sent)), (1, 1), said)
+        self.assertIn("還沒取回。先跑 poll", said)
+        self.assertIn("不要換 --tag", said)
+        self.poll()
+        said = self.submit()[1]
+        self.assertIn("已經做好", said)
+        self.assertIn("要再付一次點數", said)
+        whole = self.task.read_text(encoding="utf-8")
+        self.task.write_text(whole[:60], encoding="utf-8")
+        code, said = self.submit()
+        self.assertEqual(code, 1)
+        self.assertIn("不要換 --tag", said)
+        self.assertIn("後台", said)
+        self.task.write_text(json.dumps({**json.loads(whole), "state": "fail", "raw": {"failMsg": "its reason"}}), encoding="utf-8")
+        self.assertIn("its reason", self.submit()[1])
+        self.assertEqual(len(self.server.sent), 1)
+
+    def test_while_another_run_is_sending(self):
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        self.out.mkdir()
+        for pid, going in ((other.pid, True), (2 ** 22 + 1, False)):
+            mark = json.dumps({"status": "submitting", "by": {"pid": pid, "host": platform.node()}, "submitted": time.time(), "input": {"title": "x"}})
+            self.task.write_text(mark, encoding="utf-8")
+            code, said = self.submit()
+            self.assertEqual((code, self.server.sent), (1, []), said)
+            self.assertEqual(("正在送這首" in said, "沒有收到回應" in said), (going, not going), said)
+            code, said = self.poll()
+            self.assertEqual(code, 5 if going else 7, said)
+            if going:
+                self.assertEqual(self.poll("--task-id", "T9")[0], 1)
+            self.assertEqual(self.task.read_text(encoding="utf-8"), mark)
+
+    def test_no_words_lead_to_paying_twice(self):
+        """Nowhere is another --out or --tag named as the way to send what was paid for."""
+        for script in ("kie_suno.py", "kie_video.py"):
+            text = (SCRIPTS / script).read_text(encoding="utf-8")
+            self.assertEqual(re.findall(r"(?<!不要)(?:換一個|換|不同的|另一個) ?--(?:out|tag)[^\n]*", text.replace("同一首重抽時換標籤", "")), [])
+
+    def test_another_songs_task_does_not_settle_this_one(self):
+        self.submit()
+        self.poll()
+        self.server.create = "drop"
+        self.task = self.out / "kie_task_a2.json"
+        self.submit(tag="a2")
+        sent = self.record()["submitted"]
+        for task, told, words, ends in (("T1", {}, "kie_task_a1.json 的", 1), ("TX", "gone", "這不代表沒有這個任務", 7), ("TX", 404, "說沒有任務 TX", 1), ("TX", 500, "暫時查不到", 7),
+                                        ("T2", {"model": "bytedance/seedance-2-5"}, "模型是", 1), ("T2", {"createTime": (sent + 9000) * 1000}, "建立的", 1),
+                                        ("T2", {"param": {"input": {"title": "別首", "lyrics": "x"}}}, "歌名和送出的不同", 1)):
+            with self.subTest(f"{task} {told}"):
+                self.server.states = {"TX": told} if not isinstance(told, dict) else {}
+                self.server.told = {"T2": told} if isinstance(told, dict) else {}
+                before = self.task.read_bytes()
+                code, said = self.poll("--task-id", task)
+                self.assertEqual(code, ends, said)
+                self.assertIn(words, said)
+                self.assertEqual(self.task.read_bytes(), before)
+        self.server.told = {}
+        self.assertEqual(self.poll("--task-id", "T2")[0], 0)
+        code, said = self.poll("--task-id", "T9")
+        self.assertEqual(code, 1)
+        self.assertIn("已經記著任務 T2", said)
+
+    def test_a_finished_song_keeps_its_record(self):
+        """replace needs the ids in it, and Kie.ai forgets them."""
+        self.submit()
+        self.poll()
+        whole = self.record()
+        for how in ("gone", 404, 500, "generating", "fail"):
+            with self.subTest(how):
+                self.server.states = {"T1": how}
+                code, said = self.poll()
+                self.assertNotEqual(code, 0, said)
+                self.assertEqual(self.record(), whole)
+
+    def test_a_song_without_an_address(self):
+        self.submit()
+        for data, kept in (([], 0), ([{"id": "a", "audio_url": None}], 0), ([{"id": "a", "audio_url": None}, {"id": "b", "audio_url": self.server.base + "/f/x.mp3"}], 1),
+                           ("no list", 0)):
+            with self.subTest(str(data)):
+                for old in self.out.glob("*.mp3"):
+                    old.unlink()
+                self.server.told = {"T1": {"resultJson": json.dumps({"data": data})}}
+                code, said = self.poll()
+                self.assertEqual((code, len(list(self.out.glob("*_v?.mp3")))), (5, kept), said)
+                self.assertIn("不要重送", said)
+
+    def test_a_task_file_that_cannot_be_written(self):
+        real = kie_suno.paid_tasks.put
+        with mock.patch.object(kie_suno.paid_tasks, "put", side_effect=OSError(28, "No space left on device")):
+            code, said = self.submit()
+        self.assertEqual(code, 1, said)
+        saved = json.loads(said[said.index("{"):said.rindex("}") + 1])
+        self.assertEqual((saved["taskId"], saved["input"]["title"]), ("T1", "測試歌"), "all that is needed to fetch it is said")
+        self.assertIs(kie_suno.paid_tasks.put, real)
+        self.task.write_text(json.dumps(saved), encoding="utf-8")
+        with mock.patch.object(kie_suno.keep_edits, "update", side_effect=PermissionError(1, "Operation not permitted")):
+            code, said = self.poll()
+        self.assertEqual(code, 5, said)
+        self.assertIn("不要重送", said)
+        self.assertEqual(self.poll()[0], 0)
+
+    def test_a_disk_that_is_full_before_the_send_leaves_the_name_free(self):
+        real = open
+
+        class Full(io.StringIO):
+            def write(self, _text):
+                raise OSError(28, "No space left on device")
+
+        def full(path, mode="r", *a, **k):
+            if mode == "x":
+                real(path, mode).close()
+                return Full()
+            return real(path, mode, *a, **k)
+        with mock.patch.object(kie_suno, "open", full, create=True):
+            code, said = self.submit()
+        self.assertEqual((code, self.server.sent, self.task.exists()), (1, [], False), said)
+        self.assertEqual(self.submit()[0], 0)
+
+    def test_nothing_empty_is_priced_or_sent(self):
+        (self.d / "空.txt").write_text(" \n", encoding="utf-8")
+        for more in ({"style": self.d / "空.txt"}, {"lyrics": self.d / "空.txt"}, {"title": ""}, {"title": "　"}, {"duration": "-5"}, {"duration": "0"}):
+            with self.subTest(more):
+                code, said = self.submit(**more)
+                self.assertNotEqual(code, 0)
+                self.assertNotIn("ESTIMATE", said)
+        self.assertEqual((self.server.sent, self.task.exists()), ([], False))
+        self.assertEqual(self.submit(duration="90")[0], 0)
+
+
+@unittest.skipIf(sys.platform == "win32", "pipes")
+class OnTheShell(Case):
+    """The real commands in processes of their own."""
+
+    def start(self, which, argv, **env):
+        code = ("import sys, pathlib\nsys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True\nimport kie_suno, kie_video, tool_eval_gate\n"
+                "kie_suno.API = sys.argv[2]; kie_video.UPLOAD_URL = sys.argv[2] + '/upload'\n"
+                "tool_eval_gate.gate = lambda *a, **k: (None, pathlib.Path('TOOL_EVALUATION.md'))\n"
+                f"sys.argv = sys.argv[2:]\nsys.exit({which}.main())\n")
+        return [sys.executable, "-B", "-c", code, str(SCRIPTS), self.server.base, *map(str, argv)], {**os.environ, "PYTHONUTF8": "1", **env}
+
+    def orders(self):
+        folder = self.d / "h3" / "S07"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "first.png").write_bytes(b"\x89PNG made up")
+        (folder / "spec.json").write_text(json.dumps({"first_frame": "first.png", "duration": 4, "shots": [{"action": "A ball rolls."}]}), encoding="utf-8")
+        for name, text in (("l.txt", "[Verse]\n測試一句"), ("s.txt", "soft pop")):
+            (self.d / name).write_text(text, encoding="utf-8")
+        return {"kie_video": ["submit", folder / "spec.json", "--out", self.out, "--yes"],
+                "kie_suno": ["submit", "--lyrics", self.d / "l.txt", "--style", self.d / "s.txt", "--title", "歌", "--gender", "f", "--out", self.out,
+                             "--not-for-video", "--yes"]}
+
+    def test_a_key_that_cannot_be_used_is_never_shown(self):
+        secret = "sk-MADE-UP-abcdef0123456789"  # secret-scan: allow
+        orders = self.orders()
+        self.out.mkdir()
+        (self.out / "tasks.json").write_text('{"S01": {"taskId": "T1"}}', encoding="utf-8")
+        (self.out / "kie_task_b.json").write_text('{"taskId": "T1", "input": {"title": "x"}}', encoding="utf-8")
+        asks = [("kie_video", orders["kie_video"]), ("kie_suno", orders["kie_suno"]), ("kie_suno", ["key-check"]), ("kie_video", ["poll", "--out", self.out]),
+                ("kie_suno", ["poll", self.out / "kie_task_b.json"])]
+        for n, key in enumerate((f"{secret}\n# created 2026-12-31", f"# mine\n{secret}", f"{secret} 備註", f"{secret}\u200b")):
+            file = self.d / f"key{n}"
+            file.write_text(key, encoding="utf-8")
+            for env in ({"KIE_API_KEY": key}, {"KIE_API_KEY": "", "KIE_KEY_FILE": str(file)}):
+                for which, argv in asks:
+                    with self.subTest(f"{key!r} {which} {argv[0]}"):
+                        command, full = self.start(which, argv, **env)
+                        done = subprocess.run(command, env=full, capture_output=True, text=True, timeout=60)
+                        self.assertNotEqual(done.returncode, 0)
+                        self.assertNotIn(secret, done.stdout + done.stderr)
+                        self.assertNotIn("Traceback", done.stderr)
+                        self.assertIn("只能有金鑰本身", done.stdout + done.stderr)
+        self.assertEqual(self.server.sent, [])
+
+    def test_an_answer_that_quotes_the_key(self):
+        """Neither said nor written down, whatever the answer looks like."""
+        secret = "sk-MADE-UP-abcdef/0123456789"  # secret-scan: allow
+        words = [({"msg": f"bad key {secret}"}, 401), ({"code": 401, "msg": f"Bearer {secret}"},), ({"code": 422, "msg": f"Bearer {secret}"},), ({"code": 500, "msg": f"Bearer {secret}"},),
+                 ({"x": secret}, 502), (f"<p>{secret}</p>".encode(),), ({"code": 200, "data": {"why": ["bad", {secret: urllib.parse.quote(secret, safe="")}]}},),
+                 (json.dumps({"code": 422, "msg": secret}).replace("/", "\\/").encode(),)]
+        orders = self.orders()
+
+        def run(which, argv):
+            command, env = self.start(which, argv, KIE_API_KEY=secret)
+            done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+            told = done.stdout + done.stderr + "".join(f.read_text(encoding="utf-8") for f in self.d.rglob("*.json"))
+            for form in (secret, urllib.parse.quote(secret, safe=""), secret.replace("/", "\\/"), "Traceback"):
+                self.assertNotIn(form, told)
+            return done.returncode
+        for answer in words:
+            for which, argv in orders.items():
+                with self.subTest(f"{which} {str(answer)[:60]}"):
+                    shutil.rmtree(self.out, ignore_errors=True)
+                    with mock.patch.object(self.server, "answer", answer):
+                        self.assertNotEqual(run(which, argv), 0)
+            with self.subTest(f"asking {str(answer)[:60]}"):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.out.mkdir()
+                (self.out / "tasks.json").write_text('{"S01": {"taskId": "T1"}}', encoding="utf-8")
+                (self.out / "kie_task_b.json").write_text('{"taskId": "T1", "input": {"title": "x"}}', encoding="utf-8")
+                with mock.patch.object(Handler, "do_GET", lambda h, answer=answer: h.reply(*answer)):
+                    run("kie_suno", ["key-check"])
+                    self.assertNotEqual(run("kie_video", ["poll", "--out", self.out, "--timeout", "0"]), 0)
+                    self.assertNotEqual(run("kie_suno", ["poll", self.out / "kie_task_b.json", "--timeout", "0"]), 0)
+            self.server.upload = answer
+            with self.subTest(f"upload {str(answer)[:60]}"):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.assertNotEqual(run("kie_video", orders["kie_video"]), 0)
+            self.server.upload = None
+
+    def test_nobody_reading_the_output_changes_nothing(self):
+        for which, argv in self.orders().items():
+            with self.subTest(which):
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.server.sent.clear()
+                self.server.kind, self.server.media = ("video", self.clip) if which == "kie_video" else ("song", self.song)
+                self.server.seconds = 20.0
+                fetch = ["poll", "--out", self.out, "--timeout", "0"] if which == "kie_video" else ["poll", self.out / "kie_task_a1.json", "--timeout", "0"]
+                for step in (argv, fetch):
+                    read, write = os.pipe()
+                    os.close(read)
+                    command, env = self.start(which, step)
+                    done = subprocess.run(command, env=env, stdout=write, stderr=subprocess.PIPE, timeout=60)
+                    os.close(write)
+                    self.assertEqual(done.returncode, 0, done.stderr.decode())
+                    self.assertNotIn(b"Traceback", done.stderr)
+                self.assertEqual(len(self.server.sent), 1)
+                self.assertTrue(list(self.out.glob("*.mp4")) or len(list(self.out.glob("*.mp3"))) == 2)
+
+
+class Shared(unittest.TestCase):
+    def test_an_older_copy_of_the_rules_stops_both(self):
+        import paid_tasks
+        for main in (kie_suno.main, kie_video.main):
+            with mock.patch.object(paid_tasks, "VERSION", 1), self.assertRaises(SystemExit) as stop:
+                main(["key-check"] if main is kie_suno.main else ["routes"])
+            self.assertIn("舊版", str(stop.exception))
+
+    def test_there_is_one_copy_of_the_rules(self):
+        import minimax_h3
+        import paid_tasks
+        for name in ("outcome_unknown", "put", "whole_mp4", "BadDownload", "UNSETTLED"):
+            self.assertIs(getattr(minimax_h3, name), getattr(paid_tasks, name))
+        for module in (minimax_h3, kie_suno, kie_video):
+            self.assertIs(module.paid_tasks, paid_tasks)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_PAID_PY_3C4EAE3DAB
+
 # media-asset-kit/tests/test_kie_video.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_kie_video.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_kie_video.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_VIDEO_PY_3652066D34'
@@ -29242,8 +30996,8 @@ class Paid(Base):
         self.assertTrue(ref["reference_audio_urls"][0].endswith(".wav"))
         self.assertTrue(sent[1]["input"]["first_frame_url"].startswith("https://files/S02_0_"))
         tasks = json.loads((self.dir / "out" / "tasks.json").read_text(encoding="utf-8"))
-        self.assertEqual(tasks["S01"]["taskId"], "T1")
-        self.assertIn("TOOL_EVALUATION.md", tasks["_tool_evaluation"])
+        self.assertEqual(tasks["shots"]["S01"]["taskId"], "T1")
+        self.assertIn("TOOL_EVALUATION.md", tasks["about"]["tool_evaluation"])
         self.assertEqual(again, 0)
         self.assertIn("已送過、不再送", out2)
 
@@ -38833,18 +40587,15 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/write_sites.json" <<'AGENT_LAZ
   "main | shutil.move": [1, "ComfyUI 剛輸出的片", "搬到暫名檔再換上", "test_local_h3_clips"],
   "start_server | open": [1, "這一次執行的伺服器或模型紀錄", "每次重開；不是作品", ""]},
  "kie_suno.py": {
-  "cmd_poll | Path.write_bytes": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
-  "cmd_poll | keep_edits.update": [1, "付費任務的紀錄", "只加結果，其他照舊；一步換上", "test_songs_from_kie"],
-  "cmd_poll | placing.making": [1, "下載的付費歌曲", "舊檔一律留成 .before-<時間>（見 placing.keep_paid）", "test_songs_from_kie"],
+  "cmd_poll | keep_edits.update": [2, "付費任務的紀錄", "只加結果或認領的編號，其他照舊；一步換上", "test_another_songs_task_does_not_settle_this_one"],
   "cmd_save_key | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "cmd_save_key | Path.write_text": [1, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
   "cmd_save_key | os.chmod": [2, "使用者自己存的金鑰檔", "只在本人下 save-key 時寫入，權限 600；金鑰不留備份", ""],
-  "cmd_submit | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "read_clipboard | command with an output": [1, "（xclip -o，讀剪貼簿）", "不寫檔", ""],
-  "save_task | Path.write_text": [1, "付費任務的紀錄", "同名已存在就先停，不送出", ""]},
+  "send | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
+  "send | Path.unlink": [2, "剛才自己建的紀錄", "寫不完整，或 Kie.ai 確定沒有建立任務、內容也沒人動過才刪", "test_a_refusal_leaves_the_name_free"],
+  "send | open": [1, "付費任務的紀錄", "送出前先建檔佔住名字；同名已存在就先停，不送出", "test_it_is_written_down_before_it_goes_out"]},
  "kie_video.py": {
-  "cmd_poll | Path.write_bytes": [1, "暫名檔", "先寫在旁邊的隱藏資料夾，寫完才換上", ""],
-  "cmd_poll | placing.making": [1, "下載的付費片段", "舊檔一律留成 .before-<時間>（見 placing.keep_paid）", "test_paid_clips"],
   "save_tasks | Path.mkdir": [1, "資料夾", "已存在就沿用，不動裡面的檔", ""],
   "save_tasks | Path.replace": [1, "付費任務的紀錄 tasks.json", "讀進來加上結果再寫回", "test_submit_uploads_creates_tasks_and_skips_sent_shots"],
   "save_tasks | Path.write_text": [1, "暫名檔", "寫完才換上", ""]},

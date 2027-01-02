@@ -17,7 +17,7 @@
 - [ ] 01-02 03:23 提交的第四批（`8685cf3`：防護 hook、`deid`、影片臉框等 14 個技能）還沒有獨立複驗：派沒參與修改的 Agent 做。前三批的複驗已做完，找到的六條高風險缺口就是第四批修的。同一批留下「禁字跨兩條字幕漏判」未修。
 - [x] 影片規劃時一併問個人風格檔裡還沒決定的事：已套用在 `video-creation-automation/references/quick-intake.md`〈個人風格檔裡還沒決定的事〉，`video-tool-evaluation` 有指標（01-02 查到）。
 - [x] `tool-integration-workflow` 0.4.2、`voice-reply` 已同步進安裝包（01-02 逐檔相同）。
-- [ ] Kie.ai 兩支的重複付費修正等 Arry 執行套用腳本（見 `HANDOFF.md`〈Next action〉）；套用後跑 `media-asset-kit` 全套測試（複本上是 853 項）、同步第 53 項、把核對紀錄的未修 A 4、B 2 改成 0。今天以前的 `tasks.json` 沒存內容，鏡的資料夾改名後認不出來，會再送一次。
+- [x] Kie.ai 兩支的重複付費修正：2027-01-02 08:30 Arry 執行套用腳本，`media-asset-kit` 0.43.0 測試 855 項 0 失敗，安裝包第 53 項已同步。留意：更新前建立的 `tasks.json` 沒存內容，鏡的資料夾改名後認不出來，會再送一次；真的 Kie.ai 任務沒驗（要花錢）。
 - [ ] `project-init-sync`：推送前檢查也查個人資料（現在只有 `upstream-refresh` 的閘門查）；commit 訊息剪刀線（`# --- >8 ---`）之後的內容也掃（閘門這邊已補）。週六自我檢查下一輪接著做。
 - [ ] 推送前檢查的兩週紀錄約 01-15 看、紅旗詞計數四週約 01-29 看（都看每週報告）。
 - [ ] MacBook Air：下次在那台開對話時，由那台的 Agent 跑 `snapshot-data-layer.sh --verify`（12-27 那份快照跑超過 300 秒被停，是否完整沒確認），並把 01-01 的讀金鑰防護套到那台的 Claude 設定。
